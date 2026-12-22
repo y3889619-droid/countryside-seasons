@@ -119,7 +119,7 @@
       if(!service){
         az=dest.az??0
         pitch=dest.village ? .104 : dest.pen==='west'?.148:dest.pen ? .095 : .075
-        distance=dest.village?9.5:dest.pen==='west'?3.86:dest.pen?5.7:({terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
+        distance=dest.village?9.5:dest.pen==='west'?3.86:dest.pen?5.7:({floor:5.35,terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
         if(dest.id==='peak'||dest.id==='gully')setCam(5)
         camFollow(1,true)
       }

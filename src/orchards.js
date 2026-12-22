@@ -413,7 +413,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     batch('Courtyard canopy',440)
     // Short runs following each field's own axis. Skip individual trees and
     // occasional whole sections, so the terraces remain open between rows.
-    const orchards=region.groves||[]
+    const orchards=(region.groves||[]).filter(({x,y})=>hypot(x-9,y+29)<3||x< -380||y< -337)
     for(const [index,{x,y,rx,ry,a=0}] of orchards.entries()){
       if(!(rx>0&&ry>0))continue
       const strip=hypot(x-9,y+29)<3,u=cos(a),v=sin(a)
@@ -436,6 +436,33 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
         }
       }
       batch('Orchard '+index,505)
+    }
+    // Narrow orchard plots run parallel to the field, including the bend above the inlet.
+    for(const [index,[shade,fruit,poly]] of (region.parcels||[]).entries()){
+      if(!fruit)continue
+      const [u,v]=region.plotAxis(poly)
+      const uv=poly.map(([x,y])=>[x*u+y*v,y*u-x*v]),ys=uv.map(q=>q[1])
+      const a=min(...ys),b=max(...ys),rows=max(1,Math.round((b-a)/11.9))
+      const species=[APRICOT,PEACH,APPLE,APRICOT,APPLE][index%5]
+      for(let j=0;j<rows;j++){
+        const t=a+(j+.5)*(b-a)/rows,ends=[]
+        for(let i=0;i<uv.length;i++){
+          const [m,k]=uv[i],[w,h]=uv[(i+1)%uv.length]
+          if((k>t)!==(h>t))ends.push(m+(w-m)*(t-k)/(h-k))
+        }
+        ends.sort((a,b)=>a-b)
+        for(let i=1;i<ends.length;i+=2){
+          const width=ends[i]-ends[i-1],n=floor(width/(9+rand()*2))
+          for(let l=0;l<n;l++){
+            if(rand()<.18)continue
+            const r=ends[i-1]+(l+.5)*width/n+.61*(rand()-.5),q=t+sin(r*.086)*.43
+            const x=u*r-v*q,y=v*r+u*q
+            if(hypot(x-9,y+29)<23)continue
+            tree(x,y,2.91+rand()*1.33,species,hypot(x,y)<67)
+          }
+        }
+      }
+      batch('Cropped orchard '+index,611)
     }
     // Small discontinuous stands on the sheltered east and south-east
     // flanks. No added forest on the open northern hilltop.

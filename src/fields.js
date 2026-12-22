@@ -33,7 +33,7 @@ function createFieldEdges(T,scene,ground,valley,settlements){
     }
   }
   function line(point,length,wide,tall,grassiness){
-    const count=Math.ceil(length/.83)
+    const count=Math.max(1,Math.ceil(length/(wide<.4?1.32:1.06)))
     let prev=-1
     for(let j=0;j<=count;j++){
       const t=length*(j/count-.5)
@@ -59,23 +59,47 @@ function createFieldEdges(T,scene,ground,valley,settlements){
   }
   let extent=0
   for(let detail=0;detail<=1;detail++){
-  for(const [x,y,l,w,a,h,bend] of region.crofts){
-    const u=cos(a),v=sin(a),pt=(s,t)=>{
-      const d=t+bend*(1-(2*s/l)**2)+.21*sin(s*.126+x)
-      return [x+s*u-d*v,y+s*v+d*u]
-    }
-    const side=(h%2?1:-1)*l*.5
+  const used=new Set()
+  for(const [h,fruit,polygon] of region.parcels){
+    // Adjacent fields share a bank. Follow every change of direction and leave the lane alone.
+    const edges=polygon.map((p,i)=>[p,polygon[(i+1)%polygon.length]])
+    const dist=([a,b])=>hypot(a[0]-b[0],a[1]-b[1])
+    const mean=polygon.reduce((m,p)=>m+hypot(...p)/polygon.length,0)
     if(!detail){
-    line((s,t)=>pt(s,t-.5*w),l,.65+rand()*.25,.13+rand()*.11,.48)
-    line((t,s)=>pt(side+s+.056*t,t),w,.47,.182,.56)
-    if(w>14&&h!==2)
-      line((s,t)=>pt(s,t+.46*w),l*.93,.4,.112,.22)
-    continue
+      for(const [a,b] of edges){
+        const key=[a.join(','),b.join(',')].sort().join('/')
+        if(used.has(key))continue
+        used.add(key)
+        const len=dist([a,b])
+        if(len<1.2)continue
+        const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len,offset=rand()*6.28
+        const pt=(s,t)=>{
+          s+=len*.5
+          t+=.145*sin(s*.25+offset)*sin(Math.PI*s/len)
+          return [a[0]+s*u-t*v,a[1]+s*v+t*u]
+        }
+        line(pt,len,.48+rand()*.31,.12+rand()*.159,.42)
+      }
+      continue
     }
-    // Short, raised cultivation rows, interrupted at bends and private paths.
-    if(l<82&&h!==3)for(let q=1.22;q<w-1.04;q+=.82+.054*h){
-      const inset=1.7+rand()*2+abs(q-.5*w)*.193
-      line((s,t)=>pt(s,t+q-w*.5),l-2*inset,.236,.059,.024)
+    if(mean>198||fruit||h===3)continue
+    // Clip cultivation rows to each plot's long axis, including concave corners.
+    const [u,v]=region.plotAxis(polygon)
+    const p=polygon.map(([x,y])=>[x*u+y*v,y*u-x*v]),ys=p.map(q=>q[1])
+    for(let y=min(...ys)+1.45;y<max(...ys)-1.1;y+=.96+.09*h){
+      const spans=[]
+      for(let i=0;i<p.length;i++){
+        const [s,t]=p[i],[x,z]=p[(i+1)%p.length]
+        if((t>y)!==(z>y))spans.push(s+(x-s)*(y-t)/(z-t))
+      }
+      spans.sort((a,b)=>a-b)
+      for(let i=1;i<spans.length;i+=2){
+        const width=spans[i]-spans[i-1]-3.36
+        if(width<6)continue
+        const mid=(spans[i]+spans[i-1])*.5
+        line((s,t)=>{s+=mid;t+=y+.104*sin(s*.128)
+          return [s*u-t*v,s*v+t*u]},width,.273,.068,.023)
+      }
     }
   }
   if(!detail)extent=idx.length

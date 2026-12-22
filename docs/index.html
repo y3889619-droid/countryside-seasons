@@ -235,7 +235,7 @@ body[data-mode=ride] .tools>:not(#audio){display:none!important}
 .rateBox button{border-radius:10px;padding:4px 8px;color:#fff}.rateBox button[aria-pressed=true]{color:#233b50;background:#fff}
 @media(max-width:460px){.rateBox{justify-content:center}.skyline #elevation{display:none}#localHour{font-size:11px}#overlay .skyline{gap:2px}}
 
-.journey{width:min(1030px,96vw);bottom:14px;padding:10px 15px;border-radius:15px;max-height:49vh;overflow:auto}
+.journey{width:min(1150px,96vw);bottom:14px;padding:10px 15px;border-radius:15px;max-height:49vh;overflow:auto}
 #mapTabs,.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #mapTabs button,#mapTabs select{font:600 13px "Microsoft YaHei",sans-serif;color:#fff9e5;background:#ffffff18;border-radius:9px;padding:7px 10px;border:0;cursor:pointer}
 #mapTabs select,#mapTabs #panVillage{background:#ffdb95;color:#203e2e}
@@ -260,7 +260,7 @@ body[data-mode=map] .wallet{display:none}
 body[data-skyview] :is(.quest,.actions,#calls,#radar,#destination,#pin,#stick,#helpkeys){display:none!important}
 #skyBack{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#18345199;border:1px solid #ffffff4d;padding:11px 20px;color:white;backdrop-filter:blur(14px);border-radius:24px;font-size:14px}
 body:not([data-skyview]) #skyBack,body[data-preview] #skyBack{display:none}
-@media(max-width:1200px){#mapTabs #road{display:none}}
+@media(max-width:1290px){#mapTabs #road{display:none}}
 @media(min-width:940px) and (max-width:1200px){#mapTabs button{padding:7px 8px}#mapTabs{gap:5px}}
 
 
@@ -376,7 +376,7 @@ body[data-mode=ride] .tools #express{display:inline-flex!important}
 <section id="talk" class="click" hidden>
 <div class="row"><strong id="speaker"></strong><span id="bond"></span><button id="closeTalk" aria-label="结束对话">×</button></div>
 <p id="speech"></p><div id="responses"></div></section>
-<div class="journey click" hidden><div id="mapTabs"><button id="panVillage">Willowbank</button><button id="panYards">俯瞰院落</button><button id="panFoot">坡脚看村</button><button id="panFarm">农院与棚圈</button><button id="panSlope">斜看沟谷</button><button id="panRegion">全部村落</button><button id="mapLabels">隐藏村名</button><select id="villageList" aria-label="选择村庄"></select><button id="moreStops">赶集出行</button><span id="road"></span></div>
+<div class="journey click" hidden><div id="mapTabs"><button id="panVillage">Willowbank</button><button id="panYards">俯瞰院落</button><button id="panBanks">山梁梯田</button><button id="panFoot">坡脚看村</button><button id="panFarm">农院与棚圈</button><button id="panSlope">斜看沟谷</button><button id="panRegion">全部村落</button><button id="mapLabels">隐藏村名</button><select id="villageList" aria-label="选择村庄"></select><button id="moreStops">赶集出行</button><span id="road"></span></div>
 <div id="routes" hidden></div><div id="walking"><label><input type="checkbox" id="navOnly">只标路</label><span id="walkMode">快速步行</span><div id="regions"></div></div><div class="row mapTools"><small>点村名到达 · 拖动旋转 · 右键平移 · 滚轮缩放</small><button id="centerMe">定位</button><button id="findCar">找车</button><button id="rescue">人车回家</button></div></div>
 <div id="ridebar" class="click" hidden><div class="row"><strong id="to"></strong><span id="speed"></span></div><i><b></b></i><div class="row"><small id="keysCar">W 前进　S 倒车　A D 转向</small><button id="manual">接管</button><button id="brake">刹车</button><button id="skip">抵达</button><button id="exitCar">下车 V</button></div></div>
 <button class="frame" id="driveMap" hidden>地图 M</button>
@@ -419,4 +419,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
  -->
-<script src="countryside.js?v=9.1" onerror="document.querySelector('#status span').textContent='下载游戏失败，请检查网络后刷新'"></script></body></html>
+<script src="countryside.js?v=10" onerror="document.querySelector('#status span').textContent='下载游戏失败，请检查网络后刷新'"></script></body></html>

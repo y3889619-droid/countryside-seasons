@@ -313,7 +313,10 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
             pigment=mix(pigment,grass*bright,min(.64,sprouts));
             // Broad arable strips run along the same axis as the land atlas.
             float field=smoothstep(.12,.63,growth)*smoothstep(.91,.99,xjPt.w)*smoothstep(36.,80.,length(xz));
-            float row=mix(dot(xz,normalize(vec2(xz.x<31.?-.19:.81,xz.x<31.?1.:.72))),dot(xz,vec2(.77,.64)),smoothstep(190.,300.,length(xz)))+.16*sin(.13*xz.y)+.27*grain;
+            // Distant cultivation follows the compiled contour banks. At shoe level only,
+            // vary the fine soil ridges with the local patch instead of striping the slopes.
+            field*=1.-smoothstep(13.,49.,xjRange);
+            float row=.61*xz.x+.74*xz.y+.39*sin(.19*xz.y+.15*xz.x)+.31*grain;
             float ridges=sin(9.34*row+.23*patchSoil.g)*(1.-smoothstep(.12,.48,xjPixel));
             pigment*=1.+exposed*(.90*motif+.49*gravel+.135*field*ridges);
           }

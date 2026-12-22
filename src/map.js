@@ -44,12 +44,15 @@
   function centerMap(local=false,view='valley'){
     const p=self(),q=camera.aspect,factor=clamp(1.57/q,1,view==='wide'?2.31:3.25)
     const target=controls.target,span=view==='wide'?7400:view==='slope'?1120:local?215:1740
-    const yards=view==='yards'||view==='farm'||view==='foot'
+    const yards=view==='yards'||view==='farm'||view==='foot'||view==='banks'
     if(yards||body.classList.contains('mapYards')){
       body.classList.toggle('mapBare',yards);body.classList.toggle('mapYards',yards)
       setText('#mapLabels',yards?'显示村名':'隐藏村名')
     }
-    if(view==='foot'){
+    if(view==='banks'){
+      target.set(576,78,-217+(factor-1)*101)
+      camera.position.copy(target).add(new vec(46,654,128).multiplyScalar(Math.max(1,factor*.93)))
+    }else if(view==='foot'){
       target.set(18,7,-3+(factor-1)*22)
       camera.position.copy(target).add(new vec(-127,47,140).multiplyScalar(factor))
     }else if(view==='farm'){
@@ -57,7 +60,7 @@
       camera.position.copy(target).add(new vec(15,117,99).multiplyScalar(factor))
     }else if(yards){
       target.set(20,8,1+(factor-1)*31)
-      camera.position.copy(target).add(new vec(0,423,47).multiplyScalar(factor))
+      camera.position.copy(target).add(new vec(0,419,.12).multiplyScalar(factor))
     }else if(view==='slope'){
       target.set(23,26,12);camera.position.copy(target).add(new vec(672,448,825).multiplyScalar(factor))
     }else{
@@ -68,6 +71,7 @@
     }
     controls.update();forceFrame=true
   }
+  $('#panBanks').onclick=()=>centerMap(false,'banks')
   $('#panFoot').onclick=()=>centerMap(false,'foot')
   $('#panFarm').onclick=()=>centerMap(false,'farm')
   $('#panYards').onclick=()=>centerMap(false,'yards')

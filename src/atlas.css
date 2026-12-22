@@ -1,4 +1,4 @@
-.journey{width:min(1030px,96vw);bottom:14px;padding:10px 15px;border-radius:15px;max-height:49vh;overflow:auto}
+.journey{width:min(1150px,96vw);bottom:14px;padding:10px 15px;border-radius:15px;max-height:49vh;overflow:auto}
 #mapTabs,.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #mapTabs button,#mapTabs select{font:600 13px "Microsoft YaHei",sans-serif;color:#fff9e5;background:#ffffff18;border-radius:9px;padding:7px 10px;border:0;cursor:pointer}
 #mapTabs select,#mapTabs #panVillage{background:#ffdb95;color:#203e2e}
@@ -23,7 +23,7 @@ body[data-mode=map] .wallet{display:none}
 body[data-skyview] :is(.quest,.actions,#calls,#radar,#destination,#pin,#stick,#helpkeys){display:none!important}
 #skyBack{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#18345199;border:1px solid #ffffff4d;padding:11px 20px;color:white;backdrop-filter:blur(14px);border-radius:24px;font-size:14px}
 body:not([data-skyview]) #skyBack,body[data-preview] #skyBack{display:none}
-@media(max-width:1200px){#mapTabs #road{display:none}}
+@media(max-width:1290px){#mapTabs #road{display:none}}
 @media(min-width:940px) and (max-width:1200px){#mapTabs button{padding:7px 8px}#mapTabs{gap:5px}}
 
 

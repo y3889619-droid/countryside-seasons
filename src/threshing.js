@@ -153,9 +153,10 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
       field.foot(u+l*cos(t)-w*sin(t),v+l*sin(t)+w*cos(t),.023),
       field.foot(u-w*sin(t),v+w*cos(t),.023),pick([0xd8b366,0xe4c98a,0xb1894f,0x96713b]),3)
   }
-  function grainStack(x,y,r,h,wrap,center=false){
+  function grainStack(x,y,r,h,wrap,center=false,crop='wheat'){
     if(!clear(x,y,r*1.09,center))return false
-    byres.fodder.add(x,y,r,h,wrap,body,detail)
+    if(crop==='wheat')byres.fodder.add(x,y,r,h,wrap,body,detail)
+    else byres.fodder.maize(x,y,r,h,crop==='row',body,detail)
     shade(x,y,r*1.04);reserve(x,y,r,0)
     return true
   }
@@ -254,11 +255,11 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
   }
   // Corners in the local reference. Keep the western entry and a ten-metre
   // working circle clear for people, tools and the threshing animation.
-  for(const p of [
-    [46.68,24.91,1.95,3.56,false],[50.04,22.09,1.61,2.87,true],
-    [43.12,26.19,1.25,2.53,false],[31.22,24.04,1.21,2.04,false],
-    [49.86,12.57,1.48,2.54,false]
-  ])grainStack(...p,true)
+  for(const [x,y,r,h,kind,tarp=false] of [
+    [46.68,24.91,1.95,3.56,'wheat'],[50.04,22.09,1.61,2.92,'row'],
+    [43.12,26.19,1.25,3.11,'shock'],[31.22,24.04,1.21,2.04,'wheat',true],
+    [49.86,12.57,1.48,2.54,'wheat']
+  ])grainStack(x,y,r,h,tarp,true,kind)
   wood(31.13,13.21,.67,2.87,true)
   wood(34.31,11.91,.32,1.82,true)
   for(const p of [[32.93,23.05,.33,.78],[34.26,24.38,.92,1.02],
@@ -281,7 +282,8 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
     for(const [u,v,rot] of places){
       const x=p.x+u*p.u-v*p.v,y=p.y+u*p.v+v*p.u
       const r=.73+rand()*.48
-      const ok=rand()<(east?.52:.26)?grainStack(x,y,r,r*(1.74+rand()*.51),rand()<.22):
+      const ok=rand()<(east?.52:.26)?grainStack(x,y,r,r*(1.74+rand()*.51),rand()<.22,
+        false,cos(x*10+y)<-.39?'shock':'wheat'):
         wood(x,y,p.a+rot,1.31+.93*rand())
       if(ok&&!--remaining)break
     }
@@ -364,7 +366,7 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
   grain.minFilter=T.LinearMipmapLinearFilter;grain.magFilter=T.LinearFilter
   grain.generateMipmaps=true;grain.needsUpdate=true
   const matter=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  matter.customProgramCacheKey=()=>'yang-straw-and-yard-3'
+  matter.customProgramCacheKey=()=>'yard-fodder-4'
   matter.onBeforeCompile=s=>{
     s.uniforms.thWeather=weather;s.uniforms.thClimate=climate
     s.uniforms.thTexture={value:grain}
@@ -425,6 +427,9 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
         }else if(tag>6.5&&tag<7.5){
           float selvage=1.-smoothstep(.008,.016,abs(abs(uv.y-.5)-.458));
           tone*=1.+.105*sin(103.*uv.x+3.57*sin(4.*uv.y))*nearby-.46*selvage+.25*grit.b;
+        }else if(tag>8.5){
+          float rib=sin(uv.x*6.283+.19*sin(uv.y*3.1));
+          tone*=1.+nearby*(.205*rib+.17*(texture2D(thStraw,uv*vec2(.074,.31)).r-.5));
         }else if(tag>7.5){
           tone*=vec3(1.,.97,.83)*(1.+.43*grit.r+.14*lump.g);
         }
@@ -446,7 +451,7 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
     root.add(o);return o
   }
   const floorMesh=finish(floorPatch,'Compacted loess and wheel marks')
-  const straw=finish(body,'Sheaves, hayricks and firewood')
+  const straw=finish(body,'Sheaves, maize shocks, hayricks and firewood')
   const fine=finish(detail,'Straw ends and willow splints')
   const grainMat=finish(dry,'Raked wheat and drying cloth')
   const rainMat=finish(covered,'Weighted rain cover')

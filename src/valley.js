@@ -33,6 +33,20 @@ function createValley(THREE,scene,world){
     const u=clamp((x-axis[i])/(axis[i+1]-axis[i])),v=clamp((y-axis[j])/(axis[j+1]-axis[j]))
     return (h[k]*(1-max(u,v))+h[k+n+1]*min(u,v)+(u>v?h[k+1]*(u-v):h[k+n]*(v-u)))*.01
   }
+  // A long curved edge may contain many short chords. Fit the plot axis from
+  // evenly spaced boundary samples, shared by the tilled rows and fruit trees.
+  region.plotAxis=poly=>{
+    let x=0,y=0,n=0,xy=0,uu=0,vv=0
+    for(let i=0;i<poly.length;i++){
+      const [a,b]=poly[i],[c,d]=poly[(i+1)%poly.length],m=Math.ceil(hypot(c-a,d-b)/2)
+      for(let j=0;j<m;j++){
+        const p=mix(a,c,(j+.5)/m),q=mix(b,d,(j+.5)/m)
+        x+=p;y+=q;uu+=p*p;vv+=q*q;xy+=p*q;n++
+      }
+    }
+    const angle=.5*Math.atan2(2*(xy-x*y/n),uu-vv+(y*y-x*x)/n)
+    return [cos(angle),sin(angle)]
+  }
   const removed=[]
   world.traverse(o=>{
     if(/^(沿沟村道|沟间疏林|田垄碎草|村宅|沟北|公路两旁)/.test(o.name))removed.push(o)

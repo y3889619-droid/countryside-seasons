@@ -1,5 +1,5 @@
 # SEASONS IN THE COUNTRYSIDE
-Briar Valley · 0.9.1
+Briar Valley · 0.10.0
 
 [在线试玩](https://y3889619-droid.github.io/countryside-seasons/)　[下载离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
 
@@ -8,6 +8,8 @@ Briar Valley · 0.9.1
 自家牛棚在正房旁，鸡鸭白天散养。路边三棚都有外围栏杆，West Fold 有五只羊，Cattle Yard 有六头牛，East Fold 有四只羊。按 J 到门外，按 E 开关栏门并在圈内给牲畜添草、加水。关门时会等出圈的牲畜返回。
 
 从谷地往上走，浅灰水泥路通往村内，黄土便道绕进各院。按 M 点「坡脚看村」可从村前田地望向半坡院落。按 J 选择 Grain Yard 到谷场，一天可翻晒捆草一次。风大、雨雾、霜雪天气无法晾晒。谷场布置、单株树种、路面用料、院墙和坡地细节按游戏场景推定。
+
+按 M 选择「山梁梯田」，可以看山梁上沿沟头回弯的台地。回到「俯瞰院落」观察西侧果园和村南条田。按 J 到 Grain Yard，正前方是金黄的麦草垛，两侧是直立和斜靠捆扎的玉米秆。田界、道路与房屋按局部地形做了调整，远处的地貌、物候和农活保留游戏化处理。
 
 ## 开始游戏
 

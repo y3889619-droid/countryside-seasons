@@ -75,7 +75,7 @@ function createByres(THREE,scene,ground,settlements){
   const fibres=dryStems()
   // Steel, brick, straw and woven covers share the same wetness and snow.
   const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  mat.customProgramCacheKey=()=>'byres-weather-2'
+  mat.customProgramCacheKey=()=>'byres-weather-3'
   mat.onBeforeCompile=s=>{
     s.uniforms.byreWeather=weather
     s.uniforms.byreStraw={value:fibres}
@@ -111,6 +111,8 @@ function createByres(THREE,scene,ground,settlements){
       '    float fold=sin(uv.x*15.+1.7*uv.y+sin(uv.x*9.));',
       '    albedo*=.86+.24*mottled+detail*.081*fold;',
       '  }',
+      '}else if(kind>8.5){',
+      '  albedo*=1.+detail*(.23*sin(uv.x*6.283)+.17*(texture2D(byreStraw,uv*vec2(.074,.31)).r-.5));',
       '}else if(kind>4.5){',
       '  albedo=mix(vec3(.041,.026,.014),albedo,byreWeather.w);',
       '  tilt=0.;',
@@ -502,15 +504,177 @@ function createByres(THREE,scene,ground,settlements){
     for(let j=0;j<n;j++)face(g,last[j],last[(j+1)%n],apex,apex,cover?canvas:straw)
     if(g===main){
       f.block(0,0,0,0,r*.988)
-      anchors.push({x,y,r})
+      anchors.push({x,y,r,crop:'wheat'})
     }
   }
-  for(let row=0;row<6;row++)for(let col=0;col<4;col++){
-    // Stagger rows on either side of the lead-out from the west gate.
-    const x=[-14.71,-9.13,-5.14,-1.31][col]+.3*sin(row+col)+(random()-.5)*.45
-    const y=-94.51+2.917*row+.17*sin(col*2)+(random()-.5)*.143
-    const r=1.015+.279*random()
-    stack(x,y,r,r*(1.76+.59*random()),random()>.434)
+
+  // A maize shock is made of separate, upright tied bundles. In a single
+  // shock the cut ends spread around a pole. Opposed pairs lean together
+  // along a ridge in the longer stacks. Use the same two batches as wheat.
+  function maize(x,y,r,H,ridge=false,g=main,fine=trim){
+    const close=g!==main&&x>25&&x<54&&y>5&&y<31
+    let seed=1+Math.abs(Math.round(38773*x+20549*y))
+    const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+    const pick=a=>a[floor(rnd()*a.length)]
+    const f=frame(x,y,(close&&ridge?-.65:-.28)+(rnd()-.5)*.69),z=f.h(0,0)
+    const stems=[0xa58048,0xc7ad76,0xc09b60,0x96764a,0xc6ae71,0x887443]
+    const bracts=[0xb29756,0xe4c689,0xc6b27b,0xdac58b,0xb28b4d,0xbdaa76,0xcfb384]
+    const core=[0x887043,0x927341,0xa98652,0x977d46,0x836736]
+    const ropes=[0x583924,0x66432c,0x82623a]
+    const knots=pick(ropes)
+    // Dry leaf blades fold over the midrib and hang back along the stalk.
+    function blade(batch,p,a,L,width,lift,curl,paint){
+      const dx=cos(a),dy=sin(a)
+      const point=(t,w,h)=>{
+        const u=L*t,v=width*w
+        return new T.Vector3(p.x+dx*u-dy*v,p.y+h*L,p.z-dy*u-dx*v)
+      }
+      let left=point(0,-.26,0),right=point(0,.26,0)
+      for(const [u,v,h,w] of [[.29,.1,lift,.96],[.58,curl*.63,lift-.14,.76],
+          [.69,curl,lift-.47,.44],[.64,curl*1.64,lift-.74,.028]]){
+        const l=point(u,v-w,h+.044*w),q=point(u,v+w,h-.051*w)
+        face(batch,left,right,q,l,paint)
+        left=l;right=q
+      }
+    }
+    function bunch(bx,by,tx,ty,R,height,orientation){
+      const base=f.h(bx,by),tie=.51+rnd()*.109,bow=(rnd()-.5)*R*.4
+      const dx=cos(orientation),dy=sin(orientation),cap=.76+rnd()*.091
+      const colors=[pick(core),pick(stems),pick(bracts)]
+      function row(t,w,a){
+        const u=bx+(tx-bx)*t/tie,v=by+(ty-by)*t/tie
+        const curve=bow*sin(t*PI)
+        const i=u+cos(a)*R*w-dy*curve,j=v+sin(a)*R*w+dx*curve
+        return f.pt(i,j,base+t*height+(z-base)*t)
+      }
+      const foot=(a,w)=>f.pt(bx+cos(a)*R*w,by+sin(a)*R*w,
+        f.h(bx+cos(a)*R*w,by+sin(a)*R*w)-.061)
+      const count=close?12:8
+      const ks=Array.from({length:count},()=>.79+.16*rnd())
+      let prev
+      // Tightly packed interior and two turns of hemp cord at the waist.
+      const bands=[[0,1],[tie-.031,.581],[tie,.501],[tie+.021,.491],
+        [tie+.083,.594],[cap,.508],[cap+.044,.14]]
+      for(let i=0;i<bands.length;i++){
+        const [t,w]=bands[i]
+        const section=ks.map((d,j)=>{
+          const a=tau*j/count,b=t+(i===5?.032*sin(2.31*j):0)
+          return i===0?foot(a,d):row(b,w*d,a)
+        })
+        if(i)for(let j=0;j<count;j++){
+          const k=(j+1)%count
+          face(g,prev[j],prev[k],section[k],section[j],colors[i>5?2:0],9,
+            2,height*(t-bands[i-1][0]),2*j,bands[i-1][0]*height)
+        }
+        prev=section
+      }
+      const crown=row(cap+.052,0,0)
+      for(let j=0;j<count;j++)face(g,prev[j],prev[(j+1)%count],crown,crown,colors[0])
+      const knotIndex=floor(rnd()*count)
+      for(let j=0;j<count;j++){
+        const a=tau*j/count,b=tau*(j+1)/count
+        const chord=(t,s)=>row(tie+.012*sin(2*t)+s,.582,t)
+        const p=chord(a,0),q=chord(b,0)
+        beam(g,p,q,.017,knots)
+        if(close)beam(fine,chord(a,.014),chord(b,.014),.009,0xb79153)
+        if(j===knotIndex){
+          const knot=row(tie,.655,a)
+          beam(fine,p,knot,.029,0x55351d)
+          beam(fine,knot,row(tie-.176,.88,a+.38),.009,0x80603b)
+          beam(fine,knot,row(tie-.094,.79,a-.33),.012,0xa27e48)
+        }
+      }
+      // Individual canes emerge from the core at different angles. Some
+      // carry the empty husk below the tie and the dry tassel above it.
+      const N=close?24:13
+      for(let i=0;i<N;i++){
+        const a=(i+.35*rnd())*tau/N,b=a+(rnd()-.5)*.61
+        const outer=.884+.24*rnd(),top=.77+rnd()*.221
+        const start=foot(a,outer)
+        const waist=row(tie,.456+.065*rnd(),b)
+        const tip=row(top,.52+.57*rnd(),b+.31*(rnd()-.5))
+        const color=pick(stems),exposed=close?i%3===0:i%4===0
+        const size=.012+.008*rnd()
+        const ribbon=(batch,p,q,angle,r,s,c)=>{
+          const point=(o,w)=>new T.Vector3(o.x-sin(angle)*w,o.y,o.z-cos(angle)*w)
+          face(batch,point(p,-r),point(p,r),point(q,s),point(q,-s),c)
+        }
+        ribbon(fine,start,waist,a,size*1.12,size,color)
+        ribbon(exposed?g:fine,waist,tip,b,size,size*.51,pick(bracts))
+        if(exposed){
+          ribbon(g,start,waist,a+1.3,size,size*.89,color)
+          ribbon(g,waist,tip,b+1.3,size*.85,size*.32,pick(stems))
+          // Segmented stalk with blades alternating at the nodes.
+          for(const t of [.21,.49,.76]){
+            const p=start.clone().lerp(waist,t),q=p.clone()
+            q.y+=.024
+            ribbon(fine,p,q,a,size*1.46,size*1.34,0x71502d)
+            if(close){
+              const shoot=q.clone().lerp(waist,.19)
+              shoot.x+=cos(a)*.023;shoot.z-=sin(a)*.023
+              ribbon(fine,q,shoot,a,size*1.44,.003,0xd2b77e)
+              if(t===.49){
+                const torn=q.clone().lerp(waist,.12)
+                torn.x+=.086*cos(a);torn.z-=.086*sin(a)
+                ribbon(fine,q,torn,a,.011,.026,0xbd9957)
+                const tip=torn.clone()
+                tip.x+=.104*cos(a);tip.z-=.104*sin(a);tip.y-=.15
+                ribbon(fine,torn,tip,a,.026,.001,0xdec58e)
+              }
+            }
+            if(t===.76||t<.3&&rnd()<.43)
+              blade(fine,p,a+(rnd()-.5)*1.6,.21+.31*rnd(),.041,.1+.16*rnd(),rnd()*1.29-.64,pick(bracts))
+          }
+          const p=waist.clone().lerp(tip,.23+rnd()*.43)
+          blade(g,p,b+.68*(rnd()-.5),.32+.33*rnd(),.042+.024*rnd(),.22+.24*rnd(),rnd()*1.8-.9,pick(bracts))
+          if(rnd()<.52){
+            const s=tip.clone(),u=.125+.135*rnd()
+            s.y+=u;s.x+=.04*cos(a);s.z-=.04*sin(a)
+            ribbon(fine,tip,s,a,.009,.001,0x957044)
+            for(let j=0;j<4;j++){
+              const theta=a+1.56*j
+              const q=tip.clone()
+              q.y+=u*(.49+.37*rnd());q.x+=.073*cos(theta);q.z-=.073*sin(theta)
+              ribbon(fine,tip,q,theta,.008,.002,pick([0x85602d,0xac7237,0xb78c49]))
+            }
+          }
+        }else if(rnd()<.67){
+          const p=waist.clone().lerp(tip,.08+rnd()*.49)
+          blade(fine,p,b,.19+.277*rnd(),.045,.129+.21*rnd(),rnd()*1.25-.61,pick(bracts))
+        }
+      }
+    }
+    if(ridge){
+      for(const side of [-1,1])for(let j=-1;j<=1;j++){
+        const u=(j*.512+.043*(rnd()-.5))*r,v=side*(.31+.083*rnd())*r
+        bunch(u,v,u*.93,side*.152*r,r*(.28+.042*rnd()),H*(.863+.165*rnd()),side*PI*.5)
+      }
+    }else{
+      const n=r>.99?5:4
+      bunch(0,0,0,0,r*.323,H*1.056,0)
+      for(let j=0;j<n;j++){
+        const a=tau*(j+.094*rnd())/n,u=cos(a),v=sin(a)
+        const w=r*(.525+.088*rnd())
+        bunch(u*w,v*w,u*r*.235,v*r*.235,r*(.32+.05*rnd()),H*(.805+.21*rnd()),a)
+      }
+    }
+    if(g===main){
+      f.block(0,0,0,0,r*.988)
+      anchors.push({x,y,r,crop:'maize'})
+    }
+  }
+  // Retain the old clearances beside the stock gates. Groups of similar
+  // fodder sit together for handling, leaving the centre lead-out open.
+  for(const [x,y,r,h,form] of [
+    [-14.93,-94.49,1.07,2.04,0],[-8.73,-94.42,1.28,2.86,2],[-4.9,-94.61,1.24,2.68,3],[-1.42,-94.49,1.21,2.65,1],
+    [-14.31,-91.64,1.27,2.84,1],[-9,-91.50,1.26,2.45,2],[-5.29,-91.66,1.18,2.92,3],[-1.33,-91.69,1.27,1.94,0],
+    [-14.65,-88.69,1.11,2.38,1],[-9.06,-88.5,1.25,2.59,0],[-5.29,-88.82,1.05,2.19,0],[-1.61,-88.65,1.28,2.96,2],
+    [-14.51,-85.71,1.26,2.39,3],[-9.38,-85.57,1.02,2.27,1],[-5.27,-85.87,1.03,2.64,2],[-1.23,-85.81,1.27,2.41,3],
+    [-15.12,-82.88,1.02,2.75,3],[-9.44,-82.69,1.17,2.06,0],[-5.32,-82.95,1.14,2.59,1],[-.96,-82.91,1.04,2.15,0],
+    [-15.16,-79.86,1.09,2.11,0],[-9.05,-79.82,1.05,2.77,2],[-5.08,-80.05,1.04,2.33,2],[-1.16,-80.04,1.22,2.64,1]
+  ]){
+    if(form<2)stack(x,y,r,h,form===1)
+    else maize(x,y,r,h,form===3)
   }
 
   function finish(g,name,material){
@@ -549,5 +713,5 @@ function createByres(THREE,scene,ground,settlements){
     cover.visible=(term>=18||term<2||cal.season==='冬'||white>.17)&&hardware.visible
   }
   tick(0,0)
-  return {tick,free,gates,fodder:{anchors,add:stack,fibres}}
+  return {tick,free,gates,fodder:{anchors,add:stack,maize,fibres}}
 }
