@@ -81,7 +81,7 @@
     camFollow(1,true);toast(s.name+' · 海拔约 '+Math.round(homeAltitude+s.z)+' 米',2)
   }
   function lifeFrame(dt){
-    const p=self(),cl=testSky||cal,weather=testSky?.w||w
+    const p=self(),cl=testSky||cal,weather=testSky?.w||F.current()
     const state={x:p.x,y:p.y,w:weather,cal:cl,snow:testSky?.snow??g.snow,pond:testSky?.pond??g.pond,hour:testSky?.hour??skyClock,day:g.day,mode,fields:g.fields,
       people,moisture:g.soil,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
       sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day||g.sheepWater===g.day,sound:sounds.call,

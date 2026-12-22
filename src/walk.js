@@ -34,7 +34,8 @@
     const h=ground(g.x,g.y)+.008
     root.position.set(g.x,h,-g.y);contact.position.set(g.x,h+.005,-g.y)
     moveSpeed+=(speed-moveSpeed)*k
-    pose(elapsed,dt,moveSpeed,job?.type||'',actionT,job?.id||'')
+    pose(elapsed,dt,moveSpeed,job?.type||'',actionT,job?.id||'',
+      {w:testSky?.w||w,cal:testSky||cal,hour:testSky?.hour??g.time,inside:inside(),busy:chatting||job||route.length})
     if(inside()&&job&&['warm','night'].includes(job.id)){
       sit(root,0,.77,actionT)
       root.position.set(8996.45,0,-9000.65);root.rotation.y=0;contact.visible=false

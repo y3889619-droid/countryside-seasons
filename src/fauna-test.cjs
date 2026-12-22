@@ -129,7 +129,7 @@ const residential=village.free
 village.free=(x,y,r=.22)=>residential(x,y,r)&&byres.free(x,y,r)
 const planned=village.yards.filter(p=>p.main)
 assert.equal(planned.length,26)
-assert.equal(planned.reduce((n,p)=>n+p.wings.length,0),34)
+assert.equal(planned.reduce((n,p)=>n+p.wings.length,0),49)
 assert(valley.gatePaths(village)>300)
 for(const p of planned)for(const d of [-1,0,1]){
   const x=p.x+p.gateX*p.u+(p.hd+d)*p.v, y=p.y+p.gateX*p.v-(p.hd+d)*p.u

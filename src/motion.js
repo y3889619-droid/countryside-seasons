@@ -280,8 +280,101 @@ function setupMotion(THREE, root, options={}) {
 
   const wristRotation=new THREE.Quaternion(), aim=new THREE.Euler();
   const handChain=[hips,chest,limbs[1].arm,limbs[1].elbow,palm];
+  // Idle gestures stay in chest space. Solve the two arm segments to keep a
+  // wrist at the brow or beside the other palm on differently scaled actors.
+  const axis=new THREE.Vector3(),pole=new THREE.Vector3(),fore=new THREE.Vector3()
+  const orientation=new THREE.Quaternion(),target=new THREE.Quaternion(),restDir=new THREE.Vector3()
+  function reachWrist(leg,x,y,z,pitch,yaw,roll,amount){
+    const {arm,elbow,hand,side}=leg
+    const a=elbow.position.length(),b=hand.position.length()
+    axis.set(x,y,z).sub(arm.position)
+    const len=clamp(axis.length(),.13,a+b-.001),along=(a*a+len*len-b*b)/(2*len)
+    axis.normalize()
+    pole.set(side*.78,-1,-.45)
+    pole.addScaledVector(axis,-pole.dot(axis)).setLength(sqrt(max(0,a*a-along*along)))
+    pole.addScaledVector(axis,along)
+    fore.copy(axis).multiplyScalar(len).sub(pole)
+    orientation.setFromUnitVectors(restDir.copy(elbow.position).normalize(),pole.normalize())
+    arm.quaternion.slerp(orientation,amount)
+    target.setFromUnitVectors(restDir.copy(hand.position).normalize(),fore.applyQuaternion(orientation.invert()).normalize())
+    elbow.quaternion.slerp(target,amount)
+    target.invert().multiply(orientation)
+    orientation.setFromEuler(aim.set(pitch,yaw,roll,'ZXY'))
+    target.multiply(orientation)
+    hand.quaternion.slerp(target,amount)
+  }
+  const random=Math.random
+  let delay=(options.villager?.84:2.45)+random()*2.35,gesture='',previous='',age=0,duration=0
+  let greetingReady=true,side=1,release=0
+  function atEase(dt,context,still){
+    if(!context){
+      if(gesture||delay<1)delay=1+random()*1.8
+      gesture='';release=0
+      return 0
+    }
+    // Let a walking gait take over promptly without snapping raised hands
+    // back to the hips. Work and seated poses always have full control.
+    if(!still||context.busy||release){
+      if(!gesture){delay=max(delay,.95);return 0}
+      release=min(1,release+dt/.22)
+    }
+    if(!context.near)greetingReady=true
+    const greet=context.near&&greetingReady
+    if(!gesture&&((delay-=dt)<=0||greet)){
+      const type=context.w?.type||'',hour=context.hour??12
+      const cold=/雪|霜/.test(type)||context.w?.high<6||context.cal?.season==='冬'
+      const shield=/雨|风|沙尘|雹/.test(type)||type==='晴'&&hour>8&&hour<17
+      const choices=['scan','loosen','stretch']
+      if(!context.inside&&cold)choices.push('warm','warm','warm')
+      if(!context.inside&&shield)choices.push('shade','shade','shade')
+      if(greet){
+        gesture='wave';greetingReady=false
+      }else{
+        const available=choices.filter(name=>name!==previous)
+        gesture=available[Math.floor(random()*available.length)]
+      }
+      age=0;duration=(gesture==='wave'?1.92:2.54)+random()*.72
+      side=random()<.5?-1:1
+    }
+    if(!gesture)return 0
+    age+=dt
+    const u=age/duration,k=pulse(u,0,.26,.74,1)*(1-ease(release))
+    if(u>=1||release===1){
+      previous=gesture;gesture='';release=0;delay=(options.villager?3.45:4.3)+random()*4.6
+      return 0
+    }
+    if(gesture==='wave'){
+      const swing=sin(u*tau*2.55)
+      reachWrist(limbs[1],-.398+.063*swing,.644,.203,0,-PI/2,PI+.43*swing,k)
+      head.rotation.z+=.084*k;head.rotation.x+=.095*k*sin(u*tau*2)
+    }else if(gesture==='shade'){
+      reachWrist(limbs[1],-.153,.683,.238,0,PI,PI/2+.08*sin(tau*u),k)
+      head.rotation.x-=.08*k;chest.rotation.y+=side*.36*k*cos(PI*u)
+    }else if(gesture==='warm'){
+      const rub=.038*k*sin(15*age)
+      for(const leg of limbs)reachWrist(leg,-.014+leg.side*.033,.32+leg.side*rub,.242+leg.side*rub,-2.24,0,0,k)
+      head.rotation.x+=.39*k;chest.rotation.x+=.112*k
+    }else if(gesture==='stretch'){
+      chest.rotation.x-=.13*k;head.rotation.x-=.18*k;chest.rotation.z+=side*.1*k
+      for(const leg of limbs){
+        leg.arm.rotation.z+=leg.side*1.92*k
+        leg.arm.rotation.x-=.23*k;leg.elbow.rotation.x-=.44*k
+      }
+    }else if(gesture==='loosen'){
+      const swing=sin(2*tau*u)
+      chest.rotation.y+=side*.26*swing*k;head.rotation.x+=.22*k
+      for(const leg of limbs){
+        leg.arm.rotation.x+=leg.side*.52*swing*k
+        leg.arm.rotation.z+=leg.side*.17*k;leg.elbow.rotation.x-=.37*k
+      }
+    }else{
+      const gaze=side*k*cos(PI*u)*1.2
+      head.rotation.y+=gaze;chest.rotation.y+=.42*gaze;head.rotation.x-=.15*k
+    }
+    return k
+  }
   let cycle=.15, velocity=0;
-  return function pose(time,delta,speed,action,phase,operation) {
+  return function pose(time,delta,speed,action,phase,operation,context) {
     const dt=clamp(delta||0,0,.125), t=clamp(phase||0);
     speed=clamp(speed||0,0,4.8);
     const feed=action==='feed', harvest=action==='harvest';
@@ -401,7 +494,8 @@ function setupMotion(THREE, root, options={}) {
       rotate(leg.elbow,elbow,0,elbowTurn);
       rotate(leg.hand,wrist,wristRoll,wristYaw);
     }
-    if(options.villager)return
+    const gestureWeight=atEase(dt,action?null:context,speed<.06&&walk<.045)
+    if(options.villager)return gestureWeight
     if(shovel){
       if(!spade)spade=buildSpade()
       spade.poseTool(t,snow,bank)

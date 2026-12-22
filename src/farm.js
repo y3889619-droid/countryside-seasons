@@ -8,6 +8,15 @@ function makeFarm(saved,seed){
   g.coal??=7;g.heat??=0;g.kang??=0;g.veg??=3;g.watered??=-1;g.warmDay??=-1;g.pickedDay??=-1;g.sheepFeed??=-1;g.hotMeal??=-1
   g.channel??='natural';g.yardClear??=false;g.pond??=0;g.banks??={potato:0,corn:0}
   const c=meadowClimate(g.seed,{elevation:1815}),cal=()=>c.calendar(g.day),weather=()=>c.weather(g.day)
+  // Instantaneous conditions are derived, never written to the save or applied twice to fields.
+  let observedDay,observedHour,observation
+  function current(){
+    if(observedDay!==g.day||observedHour!==g.time){
+      observation=c.hourly(g.day,g.time)
+      observedDay=g.day;observedHour=g.time
+    }
+    return observation
+  }
   const clip=(n,a=0,b=100)=>Math.min(b,Math.max(a,n)),round=Math.round
   const stamp=day=>{const a=c.calendar(day);return a.month+'月'+a.date+'日'}
   const write=(txt,day=g.day)=>{g.log.unshift(stamp(day)+'　'+txt);g.log.length=Math.min(16,g.log.length)}
@@ -246,7 +255,7 @@ function makeFarm(saved,seed){
     const start=Array.from({length:14},(_,i)=>76+i).find(day=>{const w=c.weather(day);return !heavy(w)&&w.low>=2&&w.wind<6&&!w.mm&&w.high+w.low>=16})
     g.day=start??80;write('谷雨开局 · 赠种两份，仓库有往年余粮')
   }
-  return {g,c,cal,weather,road,ops,run,advance,stamp,keys,cropNames,waterName,stage,potential,ready,yieldOf,forecast,next,until,sum,write,income,total,quote,heavy}
+  return {g,c,cal,weather,current,road,ops,run,advance,stamp,keys,cropNames,waterName,stage,potential,ready,yieldOf,forecast,next,until,sum,write,income,total,quote,heavy}
 }
 
 

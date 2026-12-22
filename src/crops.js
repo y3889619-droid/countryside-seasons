@@ -256,3 +256,106 @@ function createCrops(THREE,world){
     growth(corn,fields?.corn,day,obscureCorn)
   }
 }
+
+// A shared pair of meshes per crop. Change their size and pigments once per
+// calendar change, leaving all the instance transforms anchored in the soil.
+function villagePlant(T,kind){
+  const {sin,cos,min,max,sqrt}=Math,wheat=kind==='wheat',corn=kind==='corn'
+  const green=new T.Color(wheat?0x79a038:corn?0x5c922e:0x477c35)
+  const ripe=new T.Color(wheat?0xd8ac4d:corn?0xb79441:0x997239)
+  const head=new T.Color(wheat?0xf1ca71:corn?0xe4b859:0xf4e1ff)
+  const frost=new T.Color(0xc5d4cc),tone=new T.Color()
+  const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+  function model(near){
+    const p=[],light=[],idx=[]
+    const tip=(x,y,z,k)=>{p.push(x,y,z);light.push(k);return light.length-1}
+    const face=(...v)=>idx.push(...v)
+    function leaf(x,y,z,a,r,w,lift,drop,k){
+      const u=cos(a),v=sin(a),i=tip(x,y,z,k*.52)
+      const b=x+.53*r*u,c=z+.53*r*v,h=y+lift
+      tip(b-v*w,h,c+u*w,k*.92)
+      tip(b,h+w*.54,c,k*1.26)
+      tip(b+v*w,h,c-u*w,k*.84)
+      tip(x+r*u,h-drop,z+r*v,k*1.15)
+      face(i,i+1,i+2,i,i+2,i+3,i+1,i+4,i+2,i+2,i+4,i+3)
+    }
+    function stem(x,y,z,h,w,k){
+      for(let j=0;j<3;j++){
+        const a=j*2.094,b=(j+1)*2.094,i=tip(x+cos(a)*w,y,z+sin(a)*w,k*.47)
+        tip(x+cos(b)*w,y,z+sin(b)*w,k*.54)
+        tip(x+cos(a)*w*.58,y+h,z+sin(a)*w*.58,k*1.1)
+        tip(x+cos(b)*w*.58,y+h,z+sin(b)*w*.58,k)
+        face(i,i+1,i+2,i+1,i+3,i+2)
+      }
+    }
+    const top=corn?1.79:wheat?.83:.43
+    if(!near){
+      // A ridged canopy with a dark foot. The long axis follows the furrow.
+      const w=corn?.41:wheat?.36:.39
+      tip(-1.17,-.1,0,.39);tip(1.17,-.1,0,.48)
+      tip(-1.13,.86*top,-.01,1.15);tip(1.13,.95*top,.04,1.12)
+      tip(-.13,.69*top,w,.77);tip(.11,.64*top,-w,.73)
+      face(0,2,1,2,3,1,2,4,3,2,3,5)
+    }else if(corn){
+      stem(0,-.08,0,top+.08,.029,.97)
+      for(let j=0;j<9;j++){
+        const l=.41+.25*sin(j*.5)
+        leaf(0,.18+j*.17,0,j*2.87,l,.067,l*.46,l*.39, .83+j*.04)
+      }
+    }else if(wheat){
+      for(let i=0;i<4;i++){
+        const x=(i%2-.5)*.178,z=(Math.floor(i/2)-.5)*.147,h=.74+.08*cos(i*4.21)
+        stem(x,-.08,z,h+.08,.011,.92)
+        for(let j=0;j<4;j++)leaf(x,.045+j*.137,z,i*2.37+j*2.94,.23-j*.021,.027,.24,.09,.87+.09*j)
+      }
+    }else{
+      for(let j=0;j<6;j++){
+        const a=2.4*j,h=.21+.049*sin(j*4)
+        const x=.163*cos(a),z=.163*sin(a)
+        leaf(0,-.05,0,a,.163,.052,h+.05,0,.83)
+        for(let k=-1;k<=1;k++)leaf(x,h,z,a+k*1.22,k?.15:.19,.078,.091,.084,1+.16*cos(j*4+k))
+      }
+    }
+    const prefix=idx.length,foliage=light.length
+    if(near&&corn){
+      stem(.045,.81,0,.29,.068,1.1)
+      for(let i=0;i<4;i++)leaf(0,top-.09,0,1.57*i,.087,.012,.155,-.04,1)
+    }else if(near&&wheat){
+      for(let i=0;i<4;i++)stem((i%2-.5)*.178,.736+.08*cos(i*4.21),(Math.floor(i/2)-.5)*.147,.136,.028,1.35)
+    }else if(near){
+      for(let i=0;i<5;i++){
+        const a=i*2.4
+        for(let j=0;j<5;j++)leaf(.264*cos(a),.343+.049*sin(i*4),.264*sin(a),j*1.257,.038,.019,.012,-.002,1.2)
+      }
+    }
+    const g=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(p,3),color=new T.Float32BufferAttribute(p,3)
+    g.setAttribute('position',pos);g.setAttribute('color',color);g.setIndex(idx)
+    g.computeBoundingSphere()
+    function grow(height,width,bloom,ice){
+      for(let i=0;i<light.length;i++){
+        const k=light[i],c=i<foliage?tone:head
+        pos.setXYZ(i,p[i*3]*width,p[i*3+1]<0?p[i*3+1]:p[i*3+1]*height,p[i*3+2]*width)
+        const f=ice*max(0,k-.53)
+        color.setXYZ(i,c.r*k*(1-f)+f*frost.r,c.g*k*(1-f)+f*frost.g,c.b*k*(1-f)+f*frost.b)
+      }
+      g.setDrawRange(0,bloom?idx.length:prefix)
+      pos.needsUpdate=color.needsUpdate=true;g.computeVertexNormals()
+    }
+    return {g,grow}
+  }
+  const close=model(true),far=model(false)
+  function season(t,wet,ice,dry){
+    const start=wheat?3.22:corn?4.78:4.61,end=wheat?11.7:corn?16.5:15.7
+    if(t<=start||t>=end)return false
+    const maturity=min(1,(t-start)/(wheat?4.92:corn?6:4.14))
+    const gold=max(0,min(1,(t-end+2.54)/2.1))
+    const growth=(wheat?.125:corn?.104:.226)+(wheat?.875:corn?.896:.774)*maturity
+    const bloom=wheat?t>8.4:corn?t>10.3:t>8.2&&t<10.5
+    tone.copy(green).lerp(ripe,min(1,gold+dry*.19)).multiplyScalar(1.14-.25*wet)
+    const h=growth*(1-.17*dry-(corn||wheat?.05:.31)*gold)
+    close.grow(h,.52+.48*sqrt(growth),bloom,ice)
+    far.grow(h,.78+.22*sqrt(growth),false,ice)
+    return true
+  }
+  return {close:close.g,far:far.g,material,season}
+}

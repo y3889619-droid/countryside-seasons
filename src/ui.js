@@ -7,7 +7,7 @@
   const setText=(s,v)=>$(s).textContent=v
   function sync(){
     const t=nextTask(),busy=!!(job||autoDest||route.length)
-    Object.assign(body.dataset,{mode,day:g.day,area:g.area,term:cal.term,season:cal.season,weather:w.type,energy:g.energy,stock:F.sum(g.stock),coins:g.coins,busy:+busy,x:g.x.toFixed(2),y:g.y.toFixed(2)})
+    Object.assign(body.dataset,{mode,day:g.day,area:g.area,term:cal.term,season:cal.season,weather:testSky?.w.type||F.current().type,energy:g.energy,stock:F.sum(g.stock),coins:g.coins,busy:+busy,x:g.x.toFixed(2),y:g.y.toFixed(2)})
     const sig=[job?.id,autoDest?.id,near?.id,+busy,mode,camStyle].join('|')
     if(sig===lastTask)return
     lastTask=sig
@@ -75,7 +75,7 @@
     if(mode!=='play'||job||chatting||testSky)return
     keys.clear();stick.onpointerup();cancel();sync()
     panel.classList.toggle('skySheet',tab==='calendar')
-    panel.dataset.skyTone=skyToneName(w,g.time)
+    panel.dataset.skyTone=currentSky().tone
     $('#almanac').setAttribute('aria-expanded',String(tab==='calendar'))
     const action=home()?'农事':'活动'
     setText('#place','第 '+cal.year+' 年 · '+dateLine()+'　'+hour())
@@ -104,12 +104,13 @@
       panel.classList.remove('skySheet')
       page.innerHTML='<h3>等到今天 '+pad(Math.floor(h))+':'+pad(Math.round(h%1*60))+'</h3><p>时间会写进存档。天黑后不能下地干活，回家休息就能进入明天。</p><div class="spread"><button id="waitUntil" class="solid">确认等待</button><button class="soft" data-tab="calendar">返回天气</button></div>'
       page.scrollTop=0
-      $('#waitUntil').onclick=()=>{closePanel();g.time=h;skyClock=h;refresh();sync();save();forceFrame=true;toast(hour()+' · '+w.type)}
+      $('#waitUntil').onclick=()=>{closePanel();g.time=h;skyClock=h;refresh();sync();save();forceFrame=true;toast(hour()+' · '+F.current().type)}
     }
     else if(b.id==='lookSky'){closePanel();realSky()}
     else if(b.id==='jumpTerms')$('#solarTerms').scrollIntoView({block:'start',behavior:'smooth'})
     else if(b.id==='waterJump')page.querySelector('[data-op^="channel-"]')?.scrollIntoView({block:'center'})
     else if(b.id==='seeSky'){closePanel();previewWeather('晚霞')}
+    else if(b.id==='randomSky'){closePanel();previewWeather('随机天气')}
     else if(d.tab)openPanel(d.tab)
     else if(d.go){closePanel();if(inside())door();else toggle()}
     else if(d.op)requestOp(d.op)

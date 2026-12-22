@@ -180,6 +180,21 @@ function createFauna(THREE,scene,world,ground,valley){
   const counts={dog:'守院',cows:6,sheep:9,hens:3,rabbits:0,ducks:0,geese:0,birds:0,feeding:0,drinking:0,sleeping:0,butting:0,visible:0}
   const cooldown=new Map()
   const dist=(x,y)=>hypot(x-S.x,y-S.y)
+  // Give each animal its own short bouts. These only pose the joints and
+  // never advance a route, push a neighbour, or delay a return to shelter.
+  function bout(a,ready,length=1.8,gap=4){
+    if(a.again==null)a.again=clock+.38+Math.random()*gap
+    if(clock>=a.again&&ready){
+      a.began=clock
+      a.span=length*(.86+.29*Math.random())
+      a.again=clock+a.span+gap*(.64+Math.random())
+      a.flank=Math.random()<.5?-1:1
+      a.variant=Math.random()<.5
+    }
+    if(a.began==null)return 0
+    const u=(clock-a.began)/a.span
+    return pulse(u,0,.24,.68,1)
+  }
   function call(name,x,y,gain=1,delay=6){
     if((cooldown.get(name)??-1)>clock||dist(x,y)>70||S.mode==='map')return
     cooldown.set(name,clock+delay)
@@ -187,7 +202,7 @@ function createFauna(THREE,scene,world,ground,valley){
   }
   function nearby(o,x,y,limit=52,shadow=17){
     const d=dist(x,y)
-    o.visible=S.mode==='map'?S.range<290&&d<115:d<limit
+    o.visible=S.mode==='map'?S.range<455&&d<115:d<limit
     if(o.visible){
       visible++
       if(o.isMesh)o.castShadow=d<shadow
@@ -299,7 +314,10 @@ function createFauna(THREE,scene,world,ground,valley){
         a.index=(a.index+1)%dogRoute.length;a.delay=2.5+3.47*rnd(clock)
       }
     }
-    counts.dog=bark?'吠叫':rest?'休息':stride?'散步':d<2.6?'警戒':'守院'
+    const free=!rest&&!bark&&!stride
+    const curious=bout(a,free,1.64,2.85)*(free?1:0)
+    const shake=rough||a.variant?curious:0,tilt=curious-shake
+    counts.dog=bark?'吠叫':rest?'休息':stride?'散步':shake?'甩头':tilt?'歪头打量':d<2.6?'警戒':'守院'
     site(o,a.x,a.y,a.yaw,false,.002)
     shade(o,.247,.46,.006)
     a.step+=stride*11.8
@@ -307,11 +325,14 @@ function createFauna(THREE,scene,world,ground,valley){
     a.next=clock+(d>16?.165:.034)
     const talk=bark?sin((barkEnd-clock)*11):0
     const look=bark?.017:clamp(angle(aim-a.yaw),-.48,.48)*clamp(1-d/10)
-    a.pose(1,0,.439,.196,(rest?.63:.25)+.06*sin(2.8*clock)-talk*.161,look,.08*sin(clock*1.7),0,.009*talk)
-    a.pose(2,0,.411,-.238,0,(bark||d<3?.65:.31)*sin(clock*(bark?13:7.35)),.17)
+    const wag=shake*sin(20*clock)
+    a.pose(1,0,.439,.196,(rest?.63:.25)+.06*sin(2.8*clock)-talk*.161-.29*tilt,
+      look+.45*wag,.08*sin(clock*1.7)+.39*tilt*(a.flank||1)+.23*wag,0,.009*talk)
+    a.pose(2,0,.411,-.238,0,((bark||d<3?.65:.31)+.22*curious)*sin(clock*(bark?13:7.35)),.17)
     for(let i=0;i<4;i++){
       const t=a.step+[0,PI,PI,0][i],w=clamp(stride/max(.001,dt)*1.37)
-      a.pose(i+3,0,.32,0,0,0,0,0,.049*max(0,cos(t))*w,.095*sin(t)*w)
+      const paw=i===(a.flank>0?0:1)?tilt:0
+      a.pose(i+3,0,.32,0,0,0,0,0,.049*max(0,cos(t))*w+.091*paw,.095*sin(t)*w+.065*paw)
     }
     a.pose(0)
   }
@@ -400,7 +421,9 @@ function createFauna(THREE,scene,world,ground,valley){
       yardBirdStep(h,n,shelter)
       const floorY=max(.006,ground(h.x,h.y)),size=o.scale.y
       const t=clock+h.seed,w=h.walk,rest=h.rest
-      const peck=(1-rest)*(1-w)*soft(sin(t*(h.duck?4.18:5.43)+.44*sin(6*t)),.02,.93)
+      const pause=bout(h,w<.08&&rest<.05&&h.delay>.7&&!shelter,1.62,2.25)*(1-w)*(1-rest)
+      const preen=h.variant?pause:0,scratch=pause-preen
+      const peck=(1-pause)*(1-rest)*(1-w)*soft(sin(t*(h.duck?4.18:5.43)+.44*sin(6*t)),.02,.93)
       if(peck>.73)counts.foraging++
       if(h.duck&&n===3&&!shelter&&sin(t*1.41)>.86)call('duck',h.x,h.y,.48,11.7)
       o.position.set(h.x,floorY+(h.duck?size*(.19-.074*rest):.001),-h.y)
@@ -409,18 +432,24 @@ function createFauna(THREE,scene,world,ground,valley){
       if(clock<h.next)continue
       h.next=clock+(d>12?.16:.036)
       if(h.duck){
-        const ruffle=soft(sin(t*.77),.94,1)*.19*(1-rest)
-        h.pose(1,0,.076,.124,.056+.069*cos(2*h.step)*w+1.34*peck+.31*rest,.2*sin(1.5*t)+1.74*rest,0,0,0,.017*w*sin(2*h.step))
+        const ruffle=soft(sin(t*.77),.94,1)*.19*(1-rest)+scratch*(.42+.24*sin(14*t))
+        h.pose(1,0,.076,.124,.056+.069*cos(2*h.step)*w+1.34*peck+.31*rest+preen*(.6+.19*sin(11*t)),
+          .2*sin(1.5*t)+1.74*rest+2.44*preen*(h.flank||1),0,0,0,.017*w*sin(2*h.step))
         h.pose(6,0,.074,-.14,0,(.05+ruffle)*sin(11*t))
         for(let i=0;i<2;i++){
           const s=i?-1:1,f=h.step+i*PI
-          h.pose(2+i,.084*s,.091,.058,0,s*ruffle*sin(9*t),s*ruffle)
+          h.pose(2+i,.084*s,.091,.058,0,-s*ruffle,s*ruffle)
           h.pose(4+i,0,-.04,-.041,0,0,0,0,.049*max(0,sin(f))*w+.074*rest,.068*cos(f)*w)
         }
       }else{
-        h.pose(1,0,.20,.042,.23*w+1.321*peck+.28*rest,.21*sin(t*2.3)+.89*rest,0,0,-.019*peck)
-        h.pose(2,0,.233,-.116,.18*sin(t*3))
-        for(let i=0;i<2;i++)h.pose(i+3,0,.1,0,0,0,0,0,.027*w*max(0,sin(h.step+i*PI)),.048*w*cos(h.step+i*PI))
+        h.pose(1,0,.20,.042,.23*w+1.321*peck+.28*rest+preen*(.71+.23*sin(11*t))+.54*scratch,
+          .21*sin(t*2.3)+.89*rest+1.71*preen*(h.flank||1),0,0,-.019*peck)
+        h.pose(2,0,.233,-.116,.18*sin(t*3)+.27*scratch*sin(13*t))
+        for(let i=0;i<2;i++){
+          const rake=i===(h.flank>0?0:1)?scratch:0
+          h.pose(i+3,0,.1,0,0,0,0,0,.027*w*max(0,sin(h.step+i*PI))+.035*rake*max(0,cos(13*t)),
+            .048*w*cos(h.step+i*PI)+.061*rake*sin(13*t))
+        }
       }
       h.pose(0)
     }
@@ -476,14 +505,17 @@ function createFauna(THREE,scene,world,ground,valley){
       if(a.drink>.9&&S.yardWater)call('splash',a.x,a.y,.39,13)
       if(clock<a.next)continue
       a.next=clock+(d>32?.44:d>16?.146:.055)
+      const idle=(1-a.move)*(1-a.drink)*(1-graze)
+      const toss=bout(a,idle>.83&&!late,2.35,5.5)*idle
+      const turn=toss*(a.flank||1)
       for(let j=3;j<=6;j++){
         const f=a.step+(j===3||j===6?0:PI)
         a.pose(j,0,.46*k,j>4?-.604*k:.54*k,.06*a.move*sin(f),0,0,0,
           .087*k*a.move*max(0,cos(f)),.179*k*sin(f)*a.move)
       }
-      const nod=.047*sin(t*1.74)+.38*graze+.27*a.drink
-      a.pose(1,0,1.18*k,.873*k,nod,.19*sin(.73*t),.006*cos(t*7),0,-.029*graze-.044*a.drink,.066*graze)
-      a.pose(2,0,1.219*k,-.86*k,.032*sin(t),0,.32*sin(t*2.65))
+      const nod=.047*sin(t*1.74)+.38*graze+.27*a.drink-.23*toss
+      a.pose(1,0,1.18*k,.873*k,nod,.19*sin(.73*t)+.42*turn,.006*cos(t*7)+.13*turn,0,-.029*graze-.044*a.drink,.066*graze)
+      a.pose(2,0,1.219*k,-.86*k,.032*sin(t),0,.32*sin(t*2.65)+.46*toss*sin(t*7))
       a.pose(7,0,1.14*k,0,0,0,.004*sin(t*1.4),0,.005*sin(t*1.87))
       a.pose(0)
     }
@@ -532,14 +564,19 @@ function createFauna(THREE,scene,world,ground,valley){
       a.mood=lerp(a.mood,drink,.22)
       const nod=front?.286*nibble+.018*sin(t*1.4):i===4?-.235*(1-a.mood):.103*sin(.86*t)+.13*doze
       const turn=(front?.094:.174)*sin(t*.808)*(1-nibble*.58)
+      const idle=(1-walk)*(1-a.mood)*(1-doze)*(1-nibble)
+      const alert=bout(a,idle>.93&&!a.drink&&!late,2.28,4.1)*idle
+      const watch=alert*(a.flank||1)
+      const stamp=a.variant?alert*soft(sin(t*6.7),-.44,.98):0
       for(const [joint,sign] of [[3,1],[4,-1],[5,1],[6,-1]]){
         const f=a.step+PI*(sign<0)+(joint>4?PI:0)
         const fold=(joint>4?-1:1)*doze
         a.pose(joint,0,.46*k,joint>4?-.604*k:.54*k,fold*.95,0,0,0,
-          .062*walk*max(0,cos(f))+.218*k*doze,.13*sin(f)*walk+.079*k*fold)
+          .062*walk*max(0,cos(f))+.218*k*doze+(joint<5&&sign===a.flank?.094*k*stamp:0),
+          .13*sin(f)*walk+.079*k*fold)
       }
-      a.pose(1,0,1.18*k,.873*k,nod,turn,chew,0,-.022*nibble+chew-.054*a.mood,.115*nibble+.078*a.mood)
-      a.pose(2,0,1.221*k,-.86*k,.025*sin(t),0,.37*sin(t*2.49)*soft(sin(t*.64),-.3,.8),0,0)
+      a.pose(1,0,1.18*k,.873*k,nod-.18*alert,turn+.36*watch,chew+.13*watch,0,-.022*nibble+chew-.054*a.mood,.115*nibble+.078*a.mood)
+      a.pose(2,0,1.221*k,-.86*k,.025*sin(t),0,.37*sin(t*2.49)*soft(sin(t*.64),-.3,.8)+.49*alert*sin(7*t),0,0)
       a.pose(7,0,1.14*k,0,0,0,.004*sin(t*2),0,.006*sin(t*1.51))
       a.pose(0)
       if(i===5)o.position.y=.015-sole(o)
@@ -612,6 +649,7 @@ function createFauna(THREE,scene,world,ground,valley){
     const b=batch(),{oval,tube,bone}=b
     // Barrel, loin, brisket and loose curls laid along their surface.
     b.fleece(body,n)
+    bone(2)
     oval(0,.588,-.479,.09,.17,.071,body,.37,10,7,.07)
     for(let side of [-1,1])for(let i=0;i<2;i++){
       const x=side*.132,z=i?-.315:.282
@@ -686,7 +724,7 @@ function createFauna(THREE,scene,world,ground,valley){
     return stride
   }
   function pasture(){
-    const limit=S.mode==='map'?(S.range<290?115:0):84
+    const limit=S.mode==='map'?(S.range<455?115:0):84
     ranch.visible=folds.some(p=>dist(p.x,p.y-6)<limit)
     for(const p of folds){
       const fed=p===east?S.eastFeed:S.sheepFeed
@@ -783,7 +821,12 @@ function createFauna(THREE,scene,world,ground,valley){
       if(r<26)shade(o,.44*size,.69*size,o.position.y-(a.sink||0))
       if(clock<a.last+(r>28?.24:r>14?.086:.035))continue
       a.last=clock
-      a.rig(1,0,.636,.16,a.graze+.019*sin(t*4.63),fight?0:.086*sin(.95*t),.021*sin(1.27*t))
+      const alert=bout(a,!rest&&!drink&&!fight&&!eating&&a.walk<.1,1.96,4.8)
+        *(fight||drink||eating?0:(1-a.walk)*(1-lie))
+      const listen=alert*(a.flank||1)
+      a.rig(1,0,.636,.16,lerp(a.graze,-.086,alert)+.019*sin(t*4.63),
+        fight?0:.086*sin(.95*t)+.51*listen,.021*sin(1.27*t)+listen*(.16+.09*sin(12*t)))
+      a.rig(2,0,.72,-.467,0,0,alert*.69*sin(15*t))
       for(let j=0;j<4;j++){
         const f=a.beat+[0,PI,PI,0][j]
         a.rig(3+j,0,.407,j>1?-.315:.282,(j>1?1:-1)*lie*1.21+
@@ -1002,7 +1045,9 @@ function createFauna(THREE,scene,world,ground,valley){
       }
       site(a.o,a.x,a.y,a.yaw,true,spring*.197)
       shade(a.o,.14,.245,a.o.position.y-spring*.197)
-      a.rig(1,0,.213,.116,spring*-.33+(a.jump?0:.3*soft(sin(clock*1.21+a.n))),.17*sin(clock*1.73))
+      const listen=bout(a,!a.jump,1.44,2.6)*(1-spring)
+      a.rig(1,0,.213,.116,spring*-.33+(a.jump?0:.3*soft(sin(clock*1.21+a.n)))-.37*listen,
+        .17*sin(clock*1.73)+.51*listen*(a.flank||1),.14*listen*sin(14*clock))
       a.rig(2,0,.131,.124,-.92*spring);a.rig(3,0,.186,-.125,1.26*spring);a.rig(0)
     }
   }
@@ -1038,7 +1083,7 @@ function createFauna(THREE,scene,world,ground,valley){
       const side=k?-1:1
       if(!winged){
         const wing=domestic?(pied?0x725b4b:0xe9dfc9):goose?0xcba974:0x665345
-        if(domestic)bone(2+k)
+        bone(2+k)
         oval(side*.099,.081,-.044,.059,.075,.217,wing,.228)
         for(let j=0;j<6;j++)oval(side*(.094+.011*j),.13-.01*j,-.137,.017,.013,.144,j===4&&!goose&&!domestic?0x39495c:body,.23,7,4)
         for(let i=0;i<4;i++)for(let j=0;j<3;j++){
@@ -1134,7 +1179,12 @@ function createFauna(THREE,scene,world,ground,valley){
         }
         if(d<33){
           const dip=pulse(((clock+3.3*j+x*2+100)%15+15)%15,3,4.2,4.5,5.24)
-          a.rig(1,0,.102,.116,(kind?1.55:1.47)*dip+.075*sin(clock*2.47+j),.26*sin(t*4+j))
+          const fluff=bout(a,!rough&&!late&&dip<.1,1.65,8)*(1-dip)
+          a.rig(1,0,.102,.116,(kind?1.55:1.47)*dip+.075*sin(clock*2.47+j)-.19*fluff,.26*sin(t*4+j))
+          for(let i=0;i<2;i++){
+            const side=i?-1:1,spread=side*fluff*(.54+.29*sin(14*clock+j))
+            a.rig(2+i,side*.084,.091,.058,0,-spread,spread)
+          }
           a.rig(0)
         }
         if(j===0&&!late&&sin(t*3)>.91)call(kind?'goose':'duck',cx,cy,.72,8.9)

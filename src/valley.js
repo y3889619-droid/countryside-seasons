@@ -59,6 +59,20 @@ function createValley(THREE,scene,world){
   if(map){map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4}
   const material=new T.MeshStandardMaterial({map,roughness:.97})
   // Each tile uses the same indexed diagonal and finite differences as the walking surface.
+  const bluff=material.clone();bluff.vertexColors=true
+  const footings=region.yardAnchors.filter(p=>p.main).map(p=>[p.x,p.y,p.w/2,p.d/2,cos(p.a),sin(p.a)])
+  footings.push([0,1,13.9,5.7,1,0],[10,-58,30.4,4.9,cos(-.16),sin(-.16)],[-62,6,12.5,10.4,cos(-.085),sin(-.085)])
+  function apronShade(x,y){
+    if(abs(x)>170||abs(y)>190)return 1
+    let dark=1
+    for(const [a,b,w,d,u,v] of footings){
+      const dx=x-a-1.02,dy=y-b+.76
+      if(abs(dx)>w+d+6||abs(dy)>w+d+6)continue
+      const edge=max(abs(u*dx+v*dy)-w,abs(u*dy-v*dx)-d)
+      if(edge<5)dark=min(dark,.56+.44*smooth(-1.15,4.95,edge))
+    }
+    return dark
+  }
   const tiles=[]
   for(let y0=0;y0<n-1;y0+=82)for(let x0=0;x0<n-1;x0+=82){
     const a=min(n-1,x0+82),b=min(n-1,y0+82),w=a-x0+1,count=w*(b-y0+1)
@@ -75,7 +89,24 @@ function createValley(THREE,scene,world){
     const g=new T.BufferGeometry()
     for(const [key,value,size] of [['position',p,3],['uv',u,2],['normal',j0,3]])g.setAttribute(key,new T.BufferAttribute(value,size))
     g.setIndex(new T.BufferAttribute(idx,1));g.computeBoundingSphere()
-    const tile=new T.Mesh(g,material);tile.name='LoessTile_'+x0+'_'+y0;tile.receiveShadow=true;world.add(tile);tiles.push(tile)
+    // Bare loess darkens below a cut bank, the cut face is warmer than the tilled bench.
+    // Use the graded normals shared with the collision surface, including across tile seams.
+    const localBench=axis[x0]<370&&axis[a]>-345&&axis[y0]<435&&axis[b]>-310
+    if(localBench){
+      const tint=new Uint8Array(count*3)
+      for(let i=0;i<count;i++){
+        const k=3*i,x=p[k],y=-p[k+2],slope=1-j0[k+1]
+        const strength=smooth(.017,.204,slope)*smooth(340,212,hypot(x-15,y-31))
+        const light=clamp(.62-.52*j0[k]+.41*j0[k+2],.1,1.07)
+        const shade=.83*light+.15+.035*sin(.7*x+1.17*y)
+        const contact=255*apronShade(x,y)
+        tint[k]=contact*clamp(mix(1,shade*.99,strength))
+        tint[k+1]=contact*clamp(mix(1,shade*.84,strength))
+        tint[k+2]=contact*clamp(mix(1,shade*.67,strength))
+      }
+      g.setAttribute('color',new T.BufferAttribute(tint,3,true))
+    }
+    const tile=new T.Mesh(g,localBench?bluff:material);tile.name='LoessTile_'+x0+'_'+y0;tile.receiveShadow=true;world.add(tile);tiles.push(tile)
   }
   // Retain an invisible bounding volume as a reference for map-wide drainage.
   model.geometry=new T.BoxGeometry(limit*2,470,limit*2);model.geometry.computeBoundingBox();model.visible=false

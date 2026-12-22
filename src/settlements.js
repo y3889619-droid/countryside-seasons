@@ -508,20 +508,20 @@ function createSettlements(THREE,scene,world,ground,region={}){
     ['yard','lime',.92,3.19,0x88a8bd,.29,'bay'],
     ['return','earth',1.12,2.91,0x989488,.15,'store'],
     ['bare','adobe',.68,2.73,0xa89c83,.21,'plain'],
-    ['lime','wash',1.54,3.12,0xa45641,.14,'lintel'],
+    ['lime','wash',1.54,3.12,0x934942,.14,'lintel'],
     ['stakes','brick',.84,2.86,0x6588a1,-.09,'plain'],
     ['corner','brick',1.74,3.29,0x8e4937,.055,'timber'],
-    ['return','lime',1.24,3.14,0x9c9f96,-.223,'store'],
+    ['return','lime',1.24,3.14,0x85a6bc,-.223,'store'],
     ['breach','earth',.96,2.85,0x8c4c37,.155,'timber'],
     ['court','wash',1.63,3.24,0xb4aea1,-.115,'lintel'],
     ['bank','adobe',.81,2.91,0xa79b88,-.253,'plain'],
     ['wood','earth',.93,2.71,0x92816e,.19,'timber'],
-    ['return','brick',1.29,2.83,0xa39887,.02,'plain'],
+    ['return','brick',1.29,2.83,0x849fb7,.02,'plain'],
     ['yard','lime',.77,3.26,0x618ab2,-.214,'bay'],
     ['break','earth',1.01,2.86,0x948b77,-.067,'timber'],
     ['bare','brick',.74,2.98,0x889fae,.14,'store'],
-    ['brick','cream',1.72,3.21,0x5c81a8,-.24,'lintel'],
-    ['bank','adobe',.84,2.79,0x8e573d,.213,'plain'],
+    ['brick','cream',1.72,3.21,0x749ac2,-.24,'lintel'],
+    ['bank','adobe',.84,2.79,0x738eaa,.213,'plain'],
     ['lime','lime',1.47,3.36,0x7497b4,.107,'bay'],
     ['breach','earth',1.06,2.89,0xafa089,-.219,'timber'],
     ['return','adobe',1.23,2.92,0x985741,.185,'store'],
@@ -902,6 +902,31 @@ function createSettlements(THREE,scene,world,ground,region={}){
     panel(entrance,f-.037,z+.01,dw,dh,p.door,old?18:store?19:8)
   }
 
+  // Keep the whole edge on the bank side of an existing wall. The road-facing
+  // edge and gate are open. Only lots cut into a slope need this masonry.
+  function underpin(p,m){
+    if(p.planIndex===undefined)return
+    const {quad,point}=m
+    for(const side of [-1,1,0]){
+      const span=(side?p.hd:p.hw)-.41
+      const at=(u,d)=>side?[side*(p.hw+d),u]:[u,p.hd+d]
+      const cnt=ceil(2*span/.94)
+      for(let j=0;j<cnt;j++){
+        const u=-span+(j+.5)*span*2/cnt
+        const rim=level(p,...at(u,0)),lo=level(p,...at(u,2.18))
+        if(rim-lo<.39)continue
+        const w=span/cnt-.008
+        const z0=level(p,...at(u-w,0)),z1=level(p,...at(u+w,0))
+        const end=min(1.26,.72*(rim-lo))
+        const courses=ceil(end/.227)
+        const pt=(s,t)=>point(...at(u+s*w,.03+.095*t),s===1?z1+.11-t*end:z0+.11-t*end)
+        for(let r=0;r<courses;r++){
+          const col=[0x92765c,0x95846c,0x836f58,0xa99278,0x99826c][(r+j*7+p.planIndex)%5]
+          quad(pt(-1,(r+1)/courses),pt(1,(r+1)/courses),pt(1,r/courses),pt(-1,r/courses),col,14)
+        }
+      }
+    }
+  }
   function build(p,m){
     const {box,panel,top,point,quad,rod}=m
     const room=p.house
@@ -927,6 +952,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
     }
     m.keep(false)
     courtyard(p,m,p.floorPaint)
+    m.keep(true);underpin(p,m)
     m.keep(true)
     block(p,x,y,w+.25,d+.23)
     box(x,y,base,w+.052,d+.05,z-base+.235,p.belt,14,true)
@@ -1205,6 +1231,21 @@ function createSettlements(THREE,scene,world,ground,region={}){
   for(const [id,groupYards] of perVillage){
     const basic=batch()
     for(const p of groupYards)build(p,basic)
+    // Detached utility roofs visible on the upper approach to the store and the western bend.
+    if(groupYards.some(p=>p.planIndex===0)){
+      const ref=groupYards.find(p=>p.planIndex===10)
+      const returns=[
+        [75.25,-7.53,.79,14.6,5.91,'blue'],
+        [65.32,.18,-.79,8.48,4.38,'brick'],
+        [97.51,-6.26,-.67,7.12,4.42,'brick'],
+        [143.92,-13.52,-.7,8.88,4.37,'flat'],
+        [-127.82,4.64,-.24,6.93,5.23,'blue']
+      ]
+      for(const [x,y,a,w,d,kind] of returns){
+        const frame={...ref,x,y,a,u:cos(a),v:sin(a),old:kind==='brick'}
+        wingBuilding(frame,basic,[0,0,w,d,kind])
+      }
+    }
     const base=basic.finish(id,false)
     const {center,radius}=base.geometry.boundingSphere
     clusters.push({base,yards:groupYards,id,detail:null,center,radius})

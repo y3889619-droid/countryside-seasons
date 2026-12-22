@@ -9,7 +9,7 @@
       F.advance(Math.floor(end/24))
       g.time=end%24
       refresh();save()
-      toast(F.stamp(g.day)+' · '+termName()+' · '+w.type)
+      toast(F.stamp(g.day)+' · '+termName()+' · '+F.current().type)
     }else g.time=end
     if(day===g.day&&Math.floor(old*6)!==Math.floor(g.time*6)&&mode==='play')refresh()
     if(trip)trip.factor=F.road()
@@ -20,7 +20,7 @@
       printedMinute=stamp
       setText('#clock',m);setText('#localHour',F.stamp(g.day)+'  '+m)
     }
-    const skyStamp=[g.day,w.type,Math.floor(g.time*12),testSky?.w?.type].join('/')
+    const skyStamp=[g.day,F.current().type,Math.floor(g.time*12),testSky?.w?.type].join('/')
     if(skyStamp!==printedWeather){printedWeather=skyStamp;paintWeather()}
     // Regular motion follows solar time. Large time skips ease through twilight.
     const gap=(g.time-skyClock+36)%24-12
@@ -113,7 +113,7 @@
   function atmosphere(dt){
     if(!inside()&&(forceFrame||elapsed-lastHud>.23)){
       lastHud=elapsed;const s=self()
-      const state=testSky||{...cal,w,snow:g.snow,moisture:g.soil,pond:g.pond,hour:skyClock,cleared:g.cleared===g.day,yardClear:g.yardClear}
+      const state=testSky||{...cal,w:F.current(),snow:g.snow,moisture:g.soil,pond:g.pond,hour:skyClock,cleared:g.cleared===g.day,yardClear:g.yardClear}
       sun.target.position.set(s.x,s.z,-s.y)
       skyFX.update({...state,rumble:()=>sounds.call("thunder"),high:camStyle===5||camStyle===6,range:mode==='map'?camera.position.distanceTo(controls.target):null,mode,x:s.x,y:s.y})
     }

@@ -501,8 +501,11 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
       }
       const f=a.full||(a.full=assemble(p,s,n))
       f.rig.visible=true
-      f.pose(T0,dt,a.walk/s.h,'',0,'')
-      const talk=a.talk,listen=clamp(1-a.walk*1.7)
+      const gesture=f.pose(T0,dt,a.walk/s.h,'',0,'',{
+        w,cal:state.cal,hour:state.hour,near:!driving&&distance<2.34,
+        busy:active||avoid||abs(facing)>.36||a.talk>.15
+      })
+      const talk=a.talk,listen=clamp(1-a.walk*1.7)*(1-gesture)
       const conversing=talk*clamp(.53+.88*sin(T0*2.15))
       const reach=listen*(.107+.11*sin(T0*.9)+.52*conversing)
       const stoop=clamp((s.age-49)/20)*.085+(raining?.046:0)

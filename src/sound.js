@@ -100,7 +100,9 @@ function createSounds(){
     set(loops.engine.s.playbackRate,rev,.064);set(loops.engine.f.frequency,580+speed*49)
     volume('engine',s.driving?.30+Math.min(.16,speed*.013)+(s.gas?.06:0):0)
     const damp=s.inside?.095:1
-    volume('rain',damp*(/雨/.test(s.w.type)?Math.min(.18,.045+s.w.mm*.004):0))
+    const precipitation=/雨|冰雹/.test(s.w.system||s.w.type)
+    const rain=s.w.shower===undefined?Math.min(.18,.045+s.w.mm*.004):Math.min(.18,.055*s.w.shower+.049*Math.sqrt(s.w.mm))
+    volume('rain',damp*(precipitation?rain:0))
     volume('wind',damp*(.016+s.w.wind**2*.006)*(.72+.25*Math.sin(t*.83)))
     volume('brook',s.river?.104:0);volume('hearth',s.inside?s.heat*.0016:0)
     if(t>lastBird&&!s.inside&&s.hour<19&&s.cal.season!=='冬'&&s.w.wind<6){

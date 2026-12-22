@@ -1,10 +1,28 @@
   let testSky=null,returnCam=null
   const seasons={'春花':['春',5],'夏野':['夏',10],'秋色':['秋',15],'雪原':['冬',20]}
-  const samples={'春花':[2,0,0],'夏野':[2,0,0],'秋色':[3,0,0],'雪原':[2,0,0],'晴':[1,0,0],'小雨':[2,2,6],'大雨':[5,38,82],'雷雨':[6,45,94],'大雾':[1,0,13],'霜冻':[2,0,0],'小雪':[2,1.6,0],'大雪':[5,13,0]}
+  const samples={'春花':[2,0,0],'夏野':[2,0,0],'秋色':[3,0,0],'雪原':[2,0,0],'晴':[1,0,0],'卷云':[3,0,0],'积云':[2,0,0],'阴':[3,0,0],'小雨':[2,2,6],'大雨':[5,38,82],'雷雨':[6,45,94],'大雾':[1,0,13],'霜冻':[2,0,0],'小雪':[2,1.6,0],'大雪':[5,13,0]}
+  const sampleClouds={
+    晴:{cover:.015,cirrus:.15,stratus:0,scale:1.18},
+    卷云:{cover:.115,cirrus:1,stratus:0,scale:1.29},
+    积云:{cover:.34,cirrus:.07,stratus:0,scale:.85},
+    阴:{cover:.74,cirrus:0,stratus:.96,scale:1.22},
+    小雨:{cover:.76,cirrus:0,stratus:.86,scale:1.16},
+    雷雨:{cover:.98,cirrus:0,stratus:1,scale:.66}
+  }
+  let choices=[]
+  function randomSky(){
+    const previous=testSky?.name||F.current().type
+    if(!choices.some(k=>k!==previous))choices=['晴','卷云','积云','阴','小雨','雷雨','大雾','大雪','晚霞']
+    const available=choices.filter(k=>k!==previous)
+    const name=available[Math.floor(Math.random()*available.length)]
+    choices=choices.filter(k=>k!==name)
+    return name
+  }
   function weatherSample(type){
     const [wind,mm,pond]=samples[type],snow=type.includes('雪'),frost=type==='霜冻'||snow
     const amount=snow?['大雪','雪原'].includes(type)?94:12:0
-    const climate={type:seasons[type]?"晴":type,wind,mm,frost,low:frost?-9:11,high:frost?0:23}
+    const climate={type:seasons[type]?'晴':type==='卷云'||type==='积云'?'多云':type,
+      wind,mm,frost,low:frost?-9:11,high:frost?0:23,...sampleClouds[type]}
     const sample={...cal,w:climate,pond,snow:amount,season:snow?'冬':frost?'秋':'夏',term:snow?20:frost?17:10,offset:5,length:15,hour:12,moisture:pond?88:42}
     if(seasons[type])[sample.season,sample.term]=seasons[type]
     return sample
@@ -26,18 +44,28 @@
       else if(home()){setCam(0);distance=14.7;pitch=.255}
       else if(camStyle!==5){camStyle=1;distance=Math.max(5.4,distance)}
     }
+    const random=type==='随机天气'
+    if(random)type=randomSky()
     const h=hoursPreview[type]
     if(h!==undefined){
       const a=weatherSample('晴');a.hour=h
-      if(type!=='星空')a.w.type='多云'
+      if(type!=='星空')Object.assign(a.w,{type:'多云',cover:.31,cirrus:.52,scale:.89})
       applySample(a);lookUpSky(h,a.term,true)
     }else{
       applySample(weatherSample(type))
-      if(camStyle===6){setCam(home()?0:1);pitch=.14;camFollow(1,true)}
+      if(!seasons[type]){
+        lookUpSky(testSky.hour,testSky.term,true)
+        pitch=type==='卷云'||type==='积云'||type==='晴'?-.31:-.083
+        distance=9
+        camFollow(1,true)
+      }else if(camStyle===6){setCam(home()?0:1);pitch=.14;camFollow(1,true)}
     }
-    $('#preview span').textContent=h!==undefined?'天空预览 · '+pad(Math.floor(h))+':'+pad(Math.round(h%1*60))+'　拖动环顾':'预览 · 不改变存档'
+    testSky.name=type
+    $('#preview span').textContent=type+'预览 · 不改变存档'
     $('#sunChoices').innerHTML=Object.keys(hoursPreview).map(name=>'<button data-sky="'+name+'" class="'+(name===type?'selected':'')+'">'+name+'</button>').join('')
-    $('#skyChoices').innerHTML=Object.keys(samples).map(name=>'<button data-sky="'+name+'" class="'+(name===type?'selected':'')+'">'+name+'</button>').join('')
+    $('#skyChoices').innerHTML='<button data-sky="随机天气">随机天气</button>'+Object.keys(samples).map(name=>'<button data-sky="'+name+'" class="'+(name===type?'selected':'')+'">'+name+'</button>').join('')
+    $('#endSky').textContent='返回实况'
+    paintWeather()
   }
   function endPreview(){
     if(mode==='map')return setMapWeather('实况')
@@ -89,7 +117,7 @@
       }
       applySample(sky)
     }
-    setText('#road',testSky?'预览 · '+testSky.w.type+'　不改存档':w.type+' · 车速 '+pct(F.road()))
+    setText('#road',testSky?'预览 · '+testSky.w.type+'　不改存档':F.current().type+' · 车速 '+pct(F.road()))
     paintWeather()
     mapClimate.dataset.skyTone=currentSky().tone
     $('#mcHeader').innerHTML='<div class="mcCap">'+(testSky?'天气预览 · 不改变存档':'游戏实况 · '+hour())+'<button id="foldSky" aria-label="收起天气">×</button></div>'+skyHero(true)
@@ -122,7 +150,7 @@
   },true)
   function enterMapWeather(){
     const b=mapClimate.querySelector('[data-map-sky="实况"]')
-    b.innerHTML=skyIcon(w.type,g.time)+'实况';b.title='恢复游戏天气 · '+w.type
+    b.innerHTML=skyIcon(F.current().type,g.time)+'实况';b.title='恢复游戏天气 · '+F.current().type
     setMapWeather('实况');showMapSky(false)
   }
   function leaveMapWeather(){

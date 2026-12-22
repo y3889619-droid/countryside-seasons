@@ -40,6 +40,40 @@ calendar(0).year=123;
 assert.deepEqual(weather(0),saved[0]);
 assert.equal(calendar(0).year,1);
 
+// Intraday forecasts can be read in any order. A 15-minute trapezoid rule
+// integrates each symmetric smoothstep segment exactly, even during storms.
+const skies=new Set(),clouds=new Set();
+let changing=0;
+for(let day=0;day<365*3;day++){
+  const daily=weather(day),types=new Set();
+  let total=0;
+  for(let quarter=0;quarter<96;quarter++){
+    const a=climate.hourly(day,quarter/4);
+    assert.ok(allowed.includes(a.type));
+    assert.equal(precipitation.has(a.type),a.mm>0);
+    assert.ok(a.mm>=0&&a.wind>=0&&a.wind<=8);
+    for(const k of ['cover','stratus','cirrus','shower','mist','dust','rime'])assert.ok(a[k]>=0&&a[k]<=1);
+    types.add(a.type);skies.add(a.type);clouds.add(a.shape);
+    total+=a.mm/4;
+  }
+  assert.ok(Math.abs(total-daily.mm)<1e-10,'降水总量不符，第 '+day+' 天');
+  if(types.size>1)changing++;
+  const dusk=climate.hourly(day,24),midnight=climate.hourly(day+1,0);
+  for(const k of ['cover','stratus','cirrus','scale','wind','shower','mist','dust','rime']){
+    assert.equal(dusk[k],midnight[k],'午夜天空突变 '+k);
+  }
+  const before=climate.hourly(day,15.47);
+  for(let j=1;j<=5;j++)climate.hourly(day+j,9);
+  assert.deepEqual(climate.hourly(day,15.47),before);
+  assert.deepEqual(replay.hourly(day,15.47),before);
+  assert.deepEqual(weather(day),daily);
+}
+assert.ok(changing>365*2);
+for(const type of ['晴','多云','阴','雷雨','小雪'])assert.ok(skies.has(type));
+for(const shape of ['卷云','层云','积云','雨层云'])assert.ok(clouds.has(shape));
+for(const hour of [-.1,24.1,NaN,Infinity])assert.throws(()=>climate.hourly(0,hour),RangeError);
+console.log('通过逐时天气变化、预报重放、跨午夜连续性和每日雨雪总量检查。');
+
 const round=n=>Math.round(n*100)/100;
 function stats(model,years,full=false){
   let sum=0,mm=0,summer=0,winter=0,wet=0,pairs=0,square=0;

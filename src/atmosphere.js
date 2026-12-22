@@ -453,11 +453,13 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
   // celestial discs remain at infinity even during a cross-valley drive.
   const cloud=U(new THREE.Vector4()),sunDir=U(new V()),zenith=U(C(0x78abd5))
   const solar=U(new THREE.Vector4()),beam=new V()
+  const decks=U(new THREE.Vector4()),advection=U(new THREE.Vector2())
   const vault=new THREE.ShaderMaterial({
-    uniforms:{cloud,sunDir,zenith,horizon:skyTone,strike,solar,skyNoise:earth},side:THREE.BackSide,depthWrite:false,fog:false,
+    uniforms:{cloud,sunDir,zenith,horizon:skyTone,strike,solar,skyNoise:earth,decks,advection},side:THREE.BackSide,depthWrite:false,fog:false,
     vertexShader:oldDome.vertexShader,
     fragmentShader:`
-      uniform vec4 cloud,solar;
+      uniform vec4 cloud,solar,decks;
+      uniform vec2 advection;
       uniform vec3 sunDir,zenith,horizon,strike;
       uniform sampler2D skyNoise;
       varying vec3 dir;
@@ -517,30 +519,59 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
           col=mix(col,vec3(.80,.88,1.)*(.73+.40*maria),moon*night*openSky);
         }
         col=mix(col,mix(vec3(1.),vec3(1.,.943,.68),dusk),blaze*(1.-smoothstep(disk-.0015,disk+.0015,dr)));
-        // A projected cumulus deck. Sampling the density toward the light
-        // gives opaque bases, bright tops and a glowing edge against the sun.
-        vec2 windShift=vec2(cloud.x,.38*cloud.x);
-        vec2 p=2.36*v.xz/(h+.166)-windShift;
-        float body=loft(p);
-        float fine=gust(p*27.+windShift*1.9);
-        float front=.64*gust(p*.52+48.2)+.36*gust(p*.95+23.);
-        float opacity=.84*body+.16*front+.046*(fine-.5)+.44*cloud.y;
-        float clearing=1.-smoothstep(.05,.38,min(dr,mr));
-        opacity-=clearing*openSky*.46;
-        float mass=smoothstep(.538,.656,opacity);
-        float thickness=smoothstep(.57,.86,opacity);
-        vec2 probe=p+(.13+.09*thickness)*(sunDir.xz-v.xz*sunDir.y/(h+.23));
-        float side=.65*gust(probe)+.35*gust(mat2(1.76,1.17,-1.17,1.76)*probe+33.7);
-        float lit=clamp(.68+.94*(side-body)-.40*thickness+.23*(fine-.5),0.,1.);
-        float edge=(1.-thickness)*reach;
-        vec3 base=mix(vec3(.31,.427,.61),vec3(.53,.31,.42),dusk);
-        vec3 top=mix(vec3(.894,.92,.965),vec3(1.,.51,.23),dusk);
-        vec3 vapor=mix(base,top,smoothstep(.04,.74,lit));
-        vapor+=corona*(.14+.55*dusk)*edge;
-        vec3 rainCloud=mix(horizon*.98,zenith*.41,smoothstep(.49,.98,opacity)*.77+.23*body);
-        vapor=mix(vapor,rainCloud,smoothstep(.37,.87,cloud.y));
-        vapor=mix(vapor,vec3(.008,.014,.035)*(.59+lit)+vec3(.07,.085,.16)*exp(-4.*mr),night);
-        col=mix(col,vapor,mass*smoothstep(.008,.155,h)*mix(.97,.62,night));
+        // High ice filaments, a broad low ceiling and sunlight on bubbling
+        // cloud tops travel at different speeds. All use the existing noise tile.
+        if(h>.004){
+          float sheet=decks.x,ice=decks.y,storm=cloud.w;
+          float disc=1.-smoothstep(.028,.33,min(dr,mr));
+          vec2 plane=v.xz/(h+.145);
+          mat2 slant=mat2(.90,.436,-.436,.90);
+          vec2 shear=vec2(cloud.x,-.53*cloud.x);
+          if(ice>.012){
+            vec2 q=slant*(v.xz/(h+.32)-advection*.165);
+            float bend=gust(q*1.08+shear*.12);
+            q.y+=.34*bend+.05*sin(q.x*4.2+2.4*bend);
+            vec2 ribbon=q*vec2(1.64,13.6);
+            float threads=.46*gust(ribbon)+.31*gust(ribbon*2.3-shear)+.23*gust(ribbon*5.6+shear);
+            float veil=smoothstep(.32,.82,threads)*smoothstep(.26,.79,bend+.1);
+            vec3 wisps=mix(vec3(.95,.97,1.),vec3(1.,.48,.29)+.28*reach,dusk);
+            col=mix(col,mix(wisps,vec3(.039,.053,.098),night),ice*veil*arc*(.75-.54*disc));
+          }
+          if(sheet>.01){
+            vec2 q=slant*(plane*vec2(.82,1.36)-advection*.56);
+            float bank=gust(q*.69+37.);
+            float rolls=gust(q*vec2(1.1,3.73)+bank*1.7-shear*.43);
+            float billow=.48*bank+.32*rolls+.2*gust(q*7.43+rolls*.74);
+            vec3 overcast=mix(horizon*1.15,zenith*.48,smoothstep(.17,.86,billow));
+            overcast*=1.-storm*.42;
+            float layer=smoothstep(.045,.48,billow+.31*sheet-.19);
+            col=mix(col,overcast,sheet*layer*smoothstep(.004,.117,h));
+          }
+          // Blend the broad base into smaller cells without sliding the
+          // projection about the zenith as the forecast changes.
+          vec2 p=plane*1.88-advection;
+          float front=gust(p*.49+shear*.41+48.2);
+          p+=vec2(.46*front,.33*gust(p*.7+shear*.64));
+          float body=loft(p);
+          float fine=gust(p*26.+shear*2.);
+          float opacity=mix(front,body,clamp(.72+.64*(decks.z-1.),.42,.98))
+            +.042*(fine-.5)+.51*cloud.y-.16*ice-.16*sheet-.12*storm;
+          opacity-=disc*openSky*.34;
+          float mass=smoothstep(.568,.677,opacity);
+          float thickness=smoothstep(.57,.88,opacity);
+          vec2 probe=p+(.2+.09*thickness)*(sunDir.xz-v.xz*sunDir.y/(h+.26));
+          float side=.65*gust(probe)+.35*gust(mat2(1.76,1.17,-1.17,1.76)*probe+33.7);
+          float lit=clamp(.73+1.14*(body-side)-.57*thickness+.12*(fine-.5),0.,1.);
+          float edge=(1.-thickness)*reach;
+          vec3 base=mix(vec3(.275,.39,.57),vec3(.31,.144,.235),dusk);
+          vec3 top=mix(vec3(.971,.978,.998),vec3(1.,.405,.129),dusk);
+          vec3 vapor=mix(base,top,smoothstep(.03,.76,lit));
+          vapor+=corona*(.14+.55*dusk)*edge;
+          vec3 lead=mix(horizon*.94,zenith*.29,smoothstep(.19,.78,body)*.78+.22*front);
+          vapor=mix(vapor,lead*(1.-.22*storm),sheet);
+          vapor=mix(vapor,vec3(.008,.014,.035)*(.59+lit)+vec3(.07,.085,.16)*exp(-4.*mr),night);
+          col=mix(col,vapor,mass*smoothstep(.008,.145,h)*mix(.985,.66,night));
+        }
         float flash=pow(max(0.,dot(v,strike)),18.);
         col+=cloud.z*vec3(.42,.51,.69)*(.26+flash*1.28)*arc;
         gl_FragColor=vec4(col,1.);
@@ -712,7 +743,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
       geom.setDrawRange(0,i);attr.needsUpdate=true
     }
   }
-  const strengths=[0,0,0,0]
+  const strengths=[0,0,0,0],fallDistance=[0,0,0,0]
   let state=null,lastKey='',clock=0,windLevel=0,dir=0,light=1,thunder=false,burst=0,until=2.25,leafStep=-1
   let driftX=0,driftZ=0,veil=0
   const clouds={晴:.032,多云:.39,阴:.76,小雨:.68,中雨:.81,大雨:.95,雷雨:1,雷暴:1,小雪:.73,大雪:.94,雨夹雪:.85,大风:.32,冰雹:.88,沙尘:.75,霜冻:.18,雾:.77,大雾:.86}
@@ -722,7 +753,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
     state=next
     const {w={},term=0,season:q='春',offset=0,length=15,hour=12,mode='play',snow=0,moisture=45,pond=0}=next
     const type=w.type||'晴'
-    const stamp=[type,q,term,offset,length,next.high,Math.round(hour*600),mode,Math.round(snow),Math.round(moisture),Math.round(pond),w.wind,w.mm,w.frost,next.cleared,next.yardClear].join('/')
+    const stamp=[type,q,term,offset,length,next.high,Math.round(hour*600),mode,Math.round(snow),Math.round(moisture),Math.round(pond),w.wind,w.mm,w.frost,w.cover,w.cirrus,w.stratus,w.scale,next.cleared,next.yardClear].join('/')
     if(stamp===lastKey)return
     lastKey=stamp
     const k=Math.max(0,['春','夏','秋','冬'].indexOf(q)),t=clamp(((term%6)+offset/Math.max(1,length))/6)
@@ -734,7 +765,11 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
       leafStep=step
       renderer.shadowMap.needsUpdate=true
     }
-    const cloudiness=clouds[type]??.38,dust=type==='沙尘',snowing=/雪/.test(type)
+    const cloudiness=w.cover??clouds[type]??.38,system=w.system||type
+    const dust=w.dust??+(type==='沙尘'),snowing=/雪/.test(system)
+    const shower=w.shower??1,mist=w.mist??+(/雾/.test(type)),rime=w.rime??+(type==='霜冻')
+    const sheet=w.stratus??clamp((cloudiness-.39)*2.5)
+    decks.value.set(sheet,w.cirrus??.33*(1-sheet),w.scale??1,0)
     sunDir.value.fromArray(meadowSunDirection(hour,term))
     const altitude=sunDir.value.y
     const ramp=(l,h,x)=>{const t=clamp((x-l)/(h-l));return t*t*(3-2*t)}
@@ -744,47 +779,48 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
     solar.value.set(warm,dark,clear,0)
     beam.copy(sunDir.value).multiplyScalar(altitude<0?-1:1)
     beam.y=Math.max(.036,beam.y);beam.normalize()
-    const storm=/大雨|雷雨|雷暴|冰雹/.test(type),mist=/雾/.test(type),electric=/雷雨|雷暴/.test(type)
-    windLevel=Math.max(Number(w.wind)||0,/大风|沙尘/.test(type)?6:storm?4:1)
+    const storm=/大雨|雷雨|雷暴|冰雹/.test(system)?shower:0,electric=/雷雨|雷暴|冰雹/.test(system)
+    windLevel=Math.max(Number(w.wind)||0,6*dust,4*storm,.65)
     dir=.42+Math.sin(term*.63+offset*.14)*.86
     wind.value.y=Math.cos(dir)*windLevel*.21
     wind.value.z=Math.sin(dir)*windLevel*.21
     wind.value.w=+!!next.yardClear
-    const rain=/雨|雷暴/.test(type),ice=type==='冰雹'
-    const cover=Math.max(clamp(Math.sqrt(Math.max(0,snow)/50)),type==='大雪'?.74:type==='小雪'?.31:0)
-    wet.value.set(cover,clamp((moisture-36)/81+(rain?.58:ice?.39:0)),type==='霜冻'?1:w.frost?.46:0,+!!next.cleared)
-    strengths[0]=rain?(storm?1:type==='中雨'?.55:type==='雨夹雪'?.25:.19):0
-    strengths[1]=snowing?(type==='大雪'?1:.24):0
-    strengths[2]=ice?.91:0;strengths[3]=dust?1:0
-    const pools=clamp(Math.max(pond/100,(moisture-79)/34,storm&&rain?.59:strengths[0]*.55))
+    const ice=system==='冰雹',rain=/雨|雷暴/.test(system)||ice
+    const cover=Math.max(clamp(Math.sqrt(Math.max(0,snow)/50)),shower*(system==='大雪'?.74:system==='小雪'?.31:0))
+    wet.value.set(cover,clamp((moisture-36)/81+(rain?.58*shower:0)),Math.max(rime,w.frost?.34:0),+!!next.cleared)
+    strengths[0]=rain?shower*(ice?.45:storm?1:system==='中雨'?.55:system==='雨夹雪'?.25:.19):0
+    strengths[1]=snowing?shower*(system==='大雪'?1:.24):0
+    strengths[2]=ice?.91*ramp(.42,.76,shower):0;strengths[3]=dust
+    const pools=clamp(Math.max(pond/100,(moisture-79)/34,storm*.59,strengths[0]*.55))
     waterFX.value.set(pools,strengths[0],clock,clamp(cover*cover*1.22))
     const map=mode==='map'
-    airFX.value.set(cloudiness,mist?1:0,Math.max(strengths[0],strengths[2]),strengths[1])
+    airFX.value.set(cloudiness,mist,Math.max(strengths[0],strengths[2]),strengths[1])
     effects[0].obj.material.opacity=(.235+strengths[0]*.153)*(map?.86:1.)
     effects[1].obj.material.size=(.044+strengths[1]*.031)*(map?1.19:1.)
     effects[1].obj.material.opacity=map?.8:.94
     if(thunder&&map!==!!flowFX.value.w){burst=0;until=1.25}
     flowFX.value.w=+map
-    thunder=electric
+    thunder=electric&&storm>.54
     if(!thunder){burst=0;until=2.25}
     cloud.value.y=cloudiness
-    cloud.value.w=electric?1:storm?.82:rain?.26:0
-    light=(1-.82*dark-.29*warm)*(1-.31*cloudiness)*(storm?.83:1)
+    cloud.value.w=storm*(electric?1:.82)||strengths[0]*.26
+    light=(1-.82*dark-.29*warm)*(1-.31*cloudiness)*(1-.17*storm)
     haze.set(0xc9e2f2).lerp(C(hour<13?0xffc58d:0xffab75),glow).lerp(C(0xb5c2cd),cloudiness)
     zenith.value.set(0x2678c8).lerp(C(0x36356f),glow).lerp(C(0x8795a3),cloudiness*cloudiness)
-    if(dust){haze.set(0xc4a37b);zenith.value.set(0xa79073)}
-    if(storm){haze.lerp(C(0x59677b),electric?.82:.53);zenith.value.set(electric?0x303d52:0x516178)}
-    if(mist){haze.set(0xc1cdd1);zenith.value.set(0xbac6cb)}
-    if(type==='霜冻'){haze.lerp(C(0xc0d4e0),.66);zenith.value.lerp(C(0x90afcf),.52)}
+    if(dust){haze.lerp(C(0xc4a37b),dust);zenith.value.lerp(C(0xa79073),dust)}
+    if(storm){haze.lerp(C(0x59677b),storm*(electric?.82:.53));zenith.value.lerp(C(electric?0x303d52:0x516178),storm)}
+    if(mist){haze.lerp(C(0xc1cdd1),mist);zenith.value.lerp(C(0xbac6cb),mist)}
+    if(rime){haze.lerp(C(0xc0d4e0),.66*rime);zenith.value.lerp(C(0x90afcf),.52*rime)}
     haze.lerp(C(0x293754),dark)
     zenith.value.lerp(C(0x040922),dark)
     fog.color.copy(haze)
-    veil=dust?.032:type==='大雾'?(next.high?.009:.027):mist?.019:storm?.014:type==='大雪'?.026:rain||snowing?.008:(next.high?.00074:.00114)+.0011*cloudiness
+    veil=(next.high?.00074:.00114)+.0011*cloudiness+.03*dust+mist*(next.high?.007:.025)
+      +.012*storm+.006*(rain||snowing?shower:0)+(system==='大雪'?.018*shower:0)
     fog.density=veil
     sun.color.set(0xfff1dd).lerp(C(0xff9b53),glow).lerp(C(0xe2edff),cloudiness*.84).lerp(C(0xb5ceff),dark)
     sun.intensity=(2.34*ramp(-.008,.147,altitude)+.33*dark)*(1-.93*cloudiness)
     sky.color.set(0xfffcf7).lerp(C(0xd6e8ff),cloudiness*.79).lerp(C(0xffc5bb),glow*.58).lerp(C(0x9bb5e7),dark)
-    if(dust)sky.color.set(0xfcd7aa)
+    if(dust)sky.color.lerp(C(0xfcd7aa),dust)
     sky.groundColor.set(0xe3c9ac).lerp(C(0xdfedf8),Math.max(wet.value.x,k===3?.55:0))
     sky.groundColor.lerp(C(0x969ec2),dark)
     back.intensity=.44*light;fill.intensity=.215*light
@@ -807,7 +843,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
     }
     banks.visible=!!(map||state.high)&&airFX.value.x>.19
     waterFX.value.z=clock
-    cloud.value.x+=step*(.008+.004*windLevel)
+    cloud.value.x+=step*(.031+.006*windLevel)
     sun.position.copy(sun.target.position).addScaledVector(beam,46)
     if(thunder){
       until-=step
@@ -825,6 +861,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
     const air=windLevel*(.89+.15*Math.sin(clock*.79))
     driftX+=Math.cos(dir)*air*step
     driftZ+=Math.sin(dir)*air*step
+    advection.value.set(.016*driftX,.016*driftZ)
     flowFX.value.x=driftX*1.92
     flowFX.value.y=driftZ*1.92
     for(let k=0;k<effects.length;k++){
@@ -836,12 +873,13 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
       const cx=camera.position.x+forward.x*lead,cz=camera.position.z+forward.z*lead
       const floor=camera.position.y+(map?forward.y*lead-extent*.5:-11.5)
       const fall=[6.7+4.8*strengths[0],1.15,12.85,.18][k]
+      fallDistance[k]+=fall*step
       const drag=[.64,.37,.38,1.52][k],gust=drag*air
       const dx=Math.cos(dir)*gust,dz=Math.sin(dir)*gust
       geom.setDrawRange(0,N*(lines?2:1))
       const wrap=x=>x-span*Math.floor(x/span+.5)
       for(let i=0,j=0;i<N;i++){
-        const weight=.83+.39*seeds[4*i+3],t=clock*weight,dy=seeds[4*i+1]*extent-fall*t
+        const weight=.83+.39*seeds[4*i+3],t=clock*weight,dy=seeds[4*i+1]*extent-fallDistance[k]*weight
         let y=dy-extent*Math.floor((dy-floor)/extent)
         const x=cx+wrap(seeds[4*i]*span+driftX*drag*weight-cx+(k===1?.32*Math.sin(t*2+y):0))
         const z=cz+wrap(seeds[4*i+2]*span+driftZ*drag*weight-cz)
@@ -851,7 +889,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
         if(Math.abs(y-camera.position.y)<near&&Math.abs(x-camera.position.x)<near&&Math.abs(z-camera.position.z)<near)y=floor
         p[j++]=x;p[j++]=y;p[j++]=z
         if(lines){
-          const exposure=(.016+.014*strengths[0])*(.77+seeds[i*4+3]*.46)*(map?1.36:1.)
+          const exposure=(.012+.009*strengths[0])*(.77+seeds[i*4+3]*.46)*(map?1.36:1.)
           p[j++]=x-dx*exposure;p[j++]=y+fall*exposure;p[j++]=z-dz*exposure
         }
       }

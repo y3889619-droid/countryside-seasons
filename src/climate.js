@@ -45,7 +45,7 @@ function meadowClimate(seed, site = {}) {
   const boundaries = raw.map(([m,d])=>(starts[m-1]+d-1-origin+365)%365);
   boundaries.push(365);
 
-  // 月降水分配参考夏寨水库流域表 2.2-1，年总量按县域平均缩放。
+  // 月降水按年总量缩放。
   // 气温、日较差、降水日数及波动幅度为月中插值锚点。
   const rain = [3.2,4.8,10.6,22.2,37.8,55.2,86.4,84.5,59.2,27.2,7.2,1.7];
   const rainyDays = [3.3,4.1,5.6,6.5,8.3,10.1,12.7,12.2,11.3,7.8,3.8,2.4];
@@ -145,5 +145,70 @@ function meadowClimate(seed, site = {}) {
     '小雪':[1.16,.73], '大雪':[1.44,.45], '雨夹雪':[1.28,.59],
     '大风':[1.26,.76], '沙尘':[1.42,.49], '霜冻':[1.09,.92], '大雾':[1.17,.44]
   };
-  return {terms,weather,calendar};
+  // 平滑连接每小时的天空。午夜共用同一个节点，预报、快进和读档按种子重放。
+  // 阵雨在白天达到峰值，持续性雨雪可以有第二波。总量只交给原有的每日结算。
+  const curves=new Map();
+  function dayCurve(day){
+    const daily=weather(day), season=almanac[day%365].season;
+    const summer=season==='夏', winter=season==='冬', electric=/雷雨|冰雹/.test(daily.type);
+    const peak=floor(electric?13+6*u(day,20):6+14*u(day,20));
+    const width=1.25+u(day,21)*1.8+min(4,daily.mm*.16);
+    const other=peak>12?peak-8:peak+9;
+    const pulse=(x,r)=>max(0,1-(x/r)**2);
+    const base=daily.type==='阴'?.61:daily.type==='晴'?.13:daily.mm?.51:.35;
+    const points=[];
+    let total=0;
+    for(let i=0;i<=24;i++){
+      const edge=i===0||i===24,d=i===24?day+1:day;
+      const random=k=>u(d,40+10*(i%24)+k);
+      const heat=pulse(i-14,6);
+      const shower=!daily.mm||edge?0:max(pulse(i-peak,width),
+        daily.mm>4?.65*pulse(i-other,width*.74):0);
+      total+=shower;
+      const bank=daily.mm?max(pulse(i-peak,width+1.3),
+        daily.mm>4?.77*pulse(i-other,width*.74+1.3):0):0;
+      const mist=daily.type==='大雾'?pulse(i-6,4):0;
+      const frost=daily.type==='霜冻'?pulse(i-5,5):0;
+      const dust=daily.type==='沙尘'?pulse(i-14,8):0;
+      const wind=edge?1+random(1)*2:bound(daily.wind*(.42+.44*random(1)+.19*heat+.29*shower),.7,8);
+      // 午后积云增多，冷季多薄卷云、平展的层云。阵雨前云先变厚。
+      const morning=i===8&&(daily.type==='晴'||daily.type==='多云');
+      const cover=edge?.12+.45*random(0):morning?base+(random(0)-.5)*.13:bound(max(base+(random(0)-.5)*.68+.1*heat,
+        .75*bank+.23*shower,.85*mist,.68*dust),.015,.99);
+      const stratus=edge?.25:bound(max((cover-.38)*1.86+.28*random(2)+(winter?.12:0),
+        .76*bank,mist),0,1);
+      const cirrus=bound(random(3)*1.12+(edge?0:winter?.17:summer?-.24*heat:0),0,1)*(1-stratus);
+      const scale=.77+.66*random(4);
+      points.push({cover,stratus,cirrus,scale,wind,shower,mist,frost,dust});
+    }
+    if(curves.size>=4)curves.delete(curves.keys().next().value);
+    const curve={daily,points,total};
+    curves.set(day,curve);
+    return curve;
+  }
+  function hourly(day,hour){
+    if(!Number.isFinite(hour)||hour<0||hour>24)throw new RangeError('游戏时间应在 0 至 24 时之间');
+    const {daily,points,total}=curves.get(day)||dayCurve(day);
+    const i=min(23,floor(hour)),f=hour-i,t=f*f*(3-2*f);
+    const at=k=>points[i][k]*(1-t)+points[i+1][k]*t;
+    const cover=at('cover'),stratus=at('stratus'),cirrus=at('cirrus'),scale=at('scale');
+    const shower=at('shower'),mist=at('mist'),frost=at('frost'),dust=at('dust'),wind=at('wind');
+    // Smoothstep 的区间积分为两端平均值。逐时降水率积分恰好等于当日总量。
+    const mm=total?daily.mm*shower/total:0;
+    let type=cover<.21?'晴':cover<.59?'多云':'阴';
+    if(shower>0){
+      type=daily.type;
+      if(shower<.55){
+        if(type==='大雪')type='小雪';
+        else if(type==='大雨'||type==='中雨'||type==='雷雨'||type==='冰雹')type=mm>2?'中雨':'小雨';
+      }
+    }else if(mist>.28)type='大雾';
+    else if(frost>.3)type='霜冻';
+    else if(dust>.2)type='沙尘';
+    else if(daily.type==='大风'&&wind>=4)type='大风';
+    const shape=mist>.4?'雾层':shower>.45?'雨层云':stratus>.58?'层云':
+      cirrus>.56?'卷云':cover<.09?'少云':scale>1.16?'碎积云':'积云';
+    return {...daily,type,mm,cover,stratus,cirrus,scale,wind,shower,mist,rime:frost,dust,shape,system:daily.type};
+  }
+  return {terms,weather,calendar,hourly};
 }
