@@ -34,7 +34,8 @@ for(const n of json.nodes)if(/^(Cattle\d|Dog\.001|Hen\d|Loess|沟间疏林)$/.te
 const valley=Function(source('survey.js')+'\n'+source('valley.js')+'\nreturn createValley')()(T,scene,world)
 const fauna=Function(source('fauna.js')+'\nreturn createFauna')()(T,scene,world,valley.ground,valley)
 const sounds=[]
-const state={x:9,y:-66,w:{type:'晴'},cal:{season:'秋'},day:0,hour:8,mode:'play',people:[],watered:true,feed:false,sound:name=>sounds.push(name)}
+const westGate={id:'west',x:-11.8,y:-75,open:false},eastGate={id:'east',x:30.2,y:-81,open:false}
+const state={x:-11.7,y:-64,w:{type:'晴'},cal:{season:'秋'},day:0,hour:8,mode:'play',people:[],watered:true,feed:false,sound:name=>sounds.push(name),gates:[westGate,{id:'center',x:9,y:-78,open:false},eastGate]}
 let time=0
 function step(t=.1){time+=t;valley.tick(t,time,state);fauna.tick(t,time,state);return fauna.stats()}
 const v=new T.Vector3()
@@ -72,13 +73,14 @@ assert.equal(stock.rabbits,6)
 assert.equal(stock.geese,4)
 assert.equal(stock.ducks,9)
 assert.equal(stock.birds,17)
-assert.deepEqual(stock.trough,{x:9,y:-64,z:valley.ground(9,-64)})
+assert.deepEqual(stock.trough,{x:-11.7,y:-61,z:valley.ground(-11.7,-61)})
+assert.deepEqual(stock.troughs,[stock.trough,{x:30,y:-67,z:valley.ground(30,-67)}])
 for(let i=1;i<=stock.sheep;i++){
   const p=scene.getObjectByName('Sheep '+i).position
-  assert(p.x>1&&p.x<16&&p.z>=64&&p.z<76,'Sheep outside southern pasture')
+  assert(i<=5?p.x> -20&&p.x< -2&&p.z>=59&&p.z<73:p.x>20.5&&p.x<39&&p.z>=65&&p.z<79,'Sheep outside its pasture')
 }
 for(const k in seen)assert(seen[k]>0,'Missing behaviour '+k)
-state.x=5;state.y=-43;step()
+state.x=-17;state.y=-40;step()
 assert(ram.visible&&ram.geometry.index.count<close,'Pasture LOD')
 state.x=0;state.y=0
 step()
@@ -133,10 +135,59 @@ for(const p of planned)for(const d of [-1,0,1]){
   const x=p.x+p.gateX*p.u+(p.hd+d)*p.v, y=p.y+p.gateX*p.v-(p.hd+d)*p.u
   assert(village.free(x,y,.32),'Gate blocked at '+p.x+' '+p.y)
 }
-for(const [x,y] of [[9,-65.1],[10.35,-65.24],[4,-78],[-1,-66]])assert(village.free(x,y,.32),'Sheepfold blocked')
+for(const [x,y] of [[-11.7,-62.1],[-8.14,-62.2],[30,-68.1],[33.56,-68.2]])assert(village.free(x,y,.32),'Sheepfold blocked')
 for(const r of region.roads)for(let j=1;j<r.points.length;j++){
   const [x,y]=r.points[j-1],[u,v]=r.points[j],n=Math.ceil(Math.hypot(u-x,v-y)*3)
   for(let k=0;k<n;k++)assert(village.free(x+(u-x)*k/n,y+(v-y)*k/n,r.width*.5-.03),'Road blocked')
+}
+// Simulate the real animated doors, including a close request while grazing.
+{
+  Object.assign(state,{gates:byres.gates,x:9,y:-77,mode:'play',hour:10,w:{type:'晴'},cal:{season:'夏'},snow:0})
+  const [west,center,east]=byres.gates
+  const herd=Array.from({length:9},(_,i)=>scene.getObjectByName('Sheep '+(i+1)))
+  function runYards(seconds){
+    for(let i=0;i<seconds*10;i++){
+      byres.tick(.1,time,state)
+      fauna.tick(.1,time+=.1,state)
+      for(const [n,o] of herd.entries()){
+        const gate=n<5?west:east,{x,z}=o.position
+        assert(byres.free(x,-z,.27),'Sheep overlapped pen structure')
+        if(Math.abs(-z-gate.y)<1.1)assert(gate.passable&&Math.abs(x-gate.x)<1.4,'Closed gate crossed')
+      }
+    }
+  }
+  west.open=east.open=true
+  runYards(20)
+  assert.deepEqual([west.sheepOut,east.sheepOut,center.sheepOut,fauna.stats().outsideSheep],[2,2,0,4])
+  west.open=false;runYards(1)
+  assert(west.passable&&west.sheepOut>0,'Gate closed on returning sheep')
+  runYards(16)
+  assert(!west.passable&&fauna.stats().outsideSheep===2)
+  state.w.type='雷雨';runYards(14)
+  assert.equal(fauna.stats().outsideSheep,0)
+  east.open=false;state.w.type='晴'
+  for(const isEast of [true,false]){
+    Object.assign(state,{sheepFeed:!isEast,eastFeed:isEast,sheepWatered:isEast,eastWater:!isEast})
+    runYards(14)
+    for(const [i,id] of ['west','east'].entries()){
+      const fed=!!i===isEast
+      assert.equal(scene.getObjectByName('Sheep fodder '+id).visible,fed)
+      const level=scene.getObjectByName('Sheep water '+id).position.y-stock.troughs[i].z
+      assert(Math.abs(level-(fed?.234:.337))<.001)
+      if(fed)assert(Math.abs(herd[i?7:4].position.z+stock.troughs[i].y)<1.1,'Sheep missed hay rack')
+    }
+  }
+  state.x=5;state.y=-78.5
+  center.open=true
+  runYards(18)
+  const lead=scene.getObjectByName('Stockyard cow 3')
+  assert(lead&&lead.position.z>79&&center.passable&&center.sheepOut===1)
+  center.open=false;runYards(1)
+  assert(center.passable,'Bull still in the passage')
+  runYards(18)
+  assert(lead.position.z<76&&!center.passable&&center.sheepOut===0)
+  for(const door of byres.gates)assert(!byres.free(door.x,door.y,.25))
+  console.log('PASS independent sheepfolds, open grazing, gate return, water and fodder')
 }
 assert.deepEqual(village.omitted,[])
 for(const {id} of region.villages){

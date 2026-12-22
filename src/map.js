@@ -1,7 +1,7 @@
   function mapUI(){
     $('#villageList').innerHTML='<option value="">选村到达 · '+villageSpots.length+' 处</option>'+villageSpots.map(s=>'<option value="'+s.id+'">'+s.name+'　'+meters(d2(s,self()))+'</option>').join('')
     $('#villageList').onchange=e=>{if(e.target.value)visitSpot(e.target.value)}
-    $('#regions').innerHTML=spots.filter(s=>!s.village).map(s=>'<button data-landmark="'+s.id+'" title="海拔约 '+Math.round(homeAltitude+s.z)+' 米">'+s.name+'</button>').join('')
+    $('#regions').innerHTML=spots.filter(s=>!s.village&&(!s.pen||s.pen==='center')).map(s=>'<button data-landmark="'+s.id+'" title="海拔约 '+Math.round(homeAltitude+s.z)+' 米">'+s.name+'</button>').join('')
     $('#regions').onclick=e=>{if(e.target.dataset.landmark)visitSpot(e.target.dataset.landmark)}
     const label=$('#navOnly');label.disabled=!!trip;label.parentNode.hidden=!!trip
     label.onchange=()=>setText('#walkMode',trip||label.checked?'选点导航':'快速步行');label.onchange()

@@ -27,6 +27,13 @@ function createByres(THREE,scene,ground,settlements){
     return {x,y,c,s,xy,pt,h,block}
   }
   function free(x,y,r=.22){
+    if(y>-84-r&&y<-74+r&&x>-15-r&&x<33+r){
+      for(const wing of leaves){
+        const dx=(x-wing.hx)*wing.sign,dy=wing.y-y
+        const t=max(0,min(2.155,dx*wing.c+dy*wing.s))
+        if((dx-wing.c*t)**2+(dy-wing.s*t)**2<=(r+.066)**2)return false
+      }
+    }
     const bucket=obstacles.get(floor(y/8)*65536+floor(x/8))
     if(!bucket)return true
     for(const q of bucket){
@@ -139,7 +146,7 @@ function createByres(THREE,scene,ground,settlements){
     const skirt=high+.49
     box(main,f,0,rear,low-.23,2*span,.231,skirt-low+.23,0xa86145,2)
     box(main,f,0,rear,skirt,2*span,.211,top-skirt,fold?0xddd4bd:style==='storage'?0xb88963:0xab6746,tall?2:0)
-    if(fold){
+    if(fold||tall&&w>16){
       // In the cold season clear film is tied up above head height. Leave
       // the middle bay open all year so the animals can reach water.
       for(let k=0;k<count;k++)if(k!==floor(count/2)){
@@ -202,9 +209,9 @@ function createByres(THREE,scene,ground,settlements){
     return f
   }
   const farmAngle=-.16
-  const pen=shelter(10,-56,farmAngle,20,11,0x99aebe,'fold')
-  shelter(-10.8,-52.8,farmAngle,20,12,0x85929a,'storage')
-  shelter(31.1,-59,farmAngle,20,10,0x7c9eb8,'storage')
+  const pen=shelter(10,-56,farmAngle,20,11,0x99aebe,'cattle')
+  const left=shelter(-10.8,-52.8,farmAngle,20,12,0x85929a,'fold')
+  const right=shelter(31.1,-59,farmAngle,20,10,0x7c9eb8,'fold')
   // The long cross-wing sits against the west face of the home enclosure.
   shelter(-14.37,2.77,-PI*.5,14.12,5.56,0x8ba4bd,'storage')
   const west=frame(-62,6,-.085)
@@ -213,33 +220,132 @@ function createByres(THREE,scene,ground,settlements){
     shelter(x,y,-.085,11.76,9.56,row===col?0x658abd:0x899eaf,'cattle')
   }
 
-  // Steel pipe rails sit on individual feet so they follow the fall of the
-  // outdoor run. The south-west double gate and the west wicket stay open.
-  function rail(from,to){
+  // The pens share two continuous partitions. Each partition joins both
+  // outside walls of the adjoining sheds, including the short uphill jog.
+  function rail(from,to,cattle=false){
     const [x,y]=from,[a,b]=to,l=hypot(a-x,b-y)
-    if(l<.09)return
-    const f=frame(x,y,Math.atan2(b-y,a-x)),n=ceil(l/2.56)
+    if(l<.045)return
+    const f=frame(x,y,Math.atan2(b-y,a-x)),n=ceil(l/(cattle?2.16:2.5))
+    const height=cattle?1.55:1.21,post=cattle?.143:.099
     let prev
     for(let j=0;j<=n;j++){
-      const u=l*j/n,z=f.h(u,0),end=j===0||j===n
-      box(main,f,u,0,z-.2,.09,.094,end?1.42:1.34,0x6a7472)
-      box(trim,f,u,0,z-.148,.191,.201,.286,cement)
-      box(trim,f,u,0,z+(end?1.214:1.135),.126,.132,.042,0x596061)
+      const u=l*j/n,z=f.h(u,0),top=z+height+(j===0||j===n?.075:0)
+      box(main,f,u,0,z-.213,post,post,top-z+.213,cattle?0x596568:0x6a7472)
+      box(trim,f,u,0,z-.148,post+.099,post+.106,.286,cement)
+      box(trim,f,u,0,top,post+.027,post+.029,.041,0x596061)
       if(prev){
-        for(const height of [.29,.663,1.024]){
-          beam(main,f.pt(prev.u,0,prev.z+height),f.pt(u,0,z+height),.029,galv)
+        for(const h of cattle?[.235,.538,.842,1.146,1.45]:[.212,.46,.75,1.061]){
+          beam(main,f.pt(prev.u,0,prev.z+h),f.pt(u,0,z+h),cattle?.037:.026,galv)
         }
         if(n>=3&&(j===1||j===n)){
-          beam(trim,f.pt(prev.u,0,prev.z+.289),f.pt(u,0,z+1.022),.023,0x777469)
+          beam(trim,f.pt(prev.u,0,prev.z+.241),f.pt(u,0,z+height-.119),cattle?.035:.023,0x777469)
         }
       }
       prev={u,z}
     }
-    f.block(l*.5,0,l+.116,.125)
+    f.block(l*.5,0,l+post,post+.034)
   }
-  const SW=pen.xy(-9.58,-5.11),SE=pen.xy(9.58,-5.11)
-  rail(SW,[-1,-64.81]);rail([-1,-67.31],[-1,-78])
-  rail([-1,-78],[1.9,-78]);rail([6.13,-78],[19,-78]);rail([19,-78],SE)
+  const W=[-1,-60.29],E=[19,-63.13]
+  rail(pen.xy(-9.58,-5.11),W,true);rail(pen.xy(9.58,-5.11),E,true)
+  rail(W,[-1,-78],true);rail(E,[19,-78],true)
+  rail([-1,-78],[6.8,-78],true);rail([11.2,-78],[19,-78],true)
+  rail(left.xy(9.58,-5.61),W,true)
+  rail(left.xy(-9.58,-5.61),[-21.5,-57.45]);rail([-21.5,-57.45],[-21.5,-75])
+  rail([-21.5,-75],[-14,-75]);rail([-9.6,-75],[-1,-75])
+  rail(right.xy(-9.58,-4.61),E,true);rail([19,-78],[19,-81])
+  rail(right.xy(9.58,-4.61),[41.6,-65.31]);rail([41.6,-65.31],[41.6,-81])
+  rail([19,-81],[28,-81]);rail([32.4,-81],[41.6,-81])
+
+  // A four-metre walk-in opening faces the lane, clear of the market.
+  for(const sign of [-1,1]){
+    const edge=sign*12.08
+    rail(west.xy(sign*11.58,10.08),west.xy(edge,10.08))
+    rail(west.xy(edge,10.08),west.xy(edge,-11.56))
+    rail(west.xy(edge,-11.56),west.xy(sign*2.055,-11.56))
+  }
+  rail(west.xy(-.66,10.08),west.xy(.66,10.08))
+
+  // Each pair of steel leaves is drawn in the same dynamic batch. Collision
+  // follows the moving steel and is independent of distance or camera mode.
+  const gates=[['west',-11.8,-75],['center',9,-78],['east',30.2,-81]].map(([id,x,y])=>
+    ({id,x,y,open:false,progress:0,passable:false,sheepOut:0}))
+  const leaves=[],gateParts=buffers()
+  for(const gate of gates){
+    const {x,y}=gate,cattle=gate.id==='center'
+    const z=max(ground(x-2.2,y),ground(x,y),ground(x+2.2,y)),height=cattle?1.45:1.082
+    for(const sign of [-1,1]){
+      const hx=x-sign*2.2,f=frame(hx,y)
+      const start=gateParts.p.length,tint=cattle?0x4c6469:0x667b7a
+      for(const h of [.32,height-.076])box(trim,f,0,0,z+h-.074,.207,.203,.154,0x4e5759)
+      const l=.106*sign,r=2.139*sign
+      for(const edge of [l,r])box(gateParts,f,edge,0,z+.143,.072,.094,height-.109,tint)
+      for(const h of cattle?[.182,.483,.81,1.129,height]:[.182,.479,.781,height]){
+        beam(gateParts,f.pt(l,0,z+h),f.pt(r,0,z+h),cattle?.036:.028,tint)
+      }
+      beam(gateParts,f.pt(l,0,z+.192),f.pt(r,0,z+height),.024,galv)
+      box(gateParts,f,r-.136*sign,-.058,z+height-.175,.299,.054,.068,0xb49c6a)
+      leaves.push({gate,hx,y,sign,start,end:gateParts.p.length,c:1,s:0})
+    }
+  }
+  const doors=finish(gateParts,'Stockyard gates',mat)
+  const pos=doors.geometry.attributes.position,nrm=doors.geometry.attributes.normal
+  pos.setUsage(T.DynamicDrawUsage);nrm.setUsage(T.DynamicDrawUsage)
+  doors.geometry.boundingSphere.radius+=2.5
+  function swing(dt){
+    let changed=false
+    for(const gate of gates){
+      const target=gate.open||gate.sheepOut>0?1:0
+      if(gate.progress===target)continue
+      const jump=max(0,dt||0)/.69
+      const t=gate.progress=clamp(gate.progress+(target?jump:-jump))
+      gate.passable=t>.72
+      const angle=PI*.5*t*t*(3-2*t)
+      for(const wing of leaves){
+        if(wing.gate!==gate)continue
+        const {hx,y,start,end,sign}=wing
+        const c=wing.c=cos(angle),s=wing.s=sin(angle)
+        for(let k=start;k<end;k+=3){
+          const dx=gateParts.p[k]-hx,dz=gateParts.p[k+2]+y
+          pos.array[k]=hx+c*dx-sign*s*dz
+          pos.array[k+2]=-y+sign*s*dx+c*dz
+          nrm.array[k]=c*gateParts.normals[k]-sign*s*gateParts.normals[k+2]
+          nrm.array[k+2]=sign*s*gateParts.normals[k]+c*gateParts.normals[k+2]
+        }
+      }
+      changed=true
+    }
+    if(changed){pos.needsUpdate=true;nrm.needsUpdate=true}
+  }
+
+  // The sheep racks and water troughs are drawn with the flock. Keep them
+  // solid for people and vehicles even outside the animal rendering range.
+  for(const [x,y] of [[-11.7,-61],[30,-67]]){
+    const f=frame(x,y)
+    f.block(0,0,3.72,.67)
+    f.block(3.56,0,2.33,.74)
+  }
+  // The cattle trough has a concrete rim and a separate moving water line.
+  const tank=frame(8.5,-64.6),waterSurface=buffers()
+  const tankFloor=max(tank.h(-1.85,0),tank.h(0,0),tank.h(1.85,0))+.126
+  {
+    const f=tank,z=tankFloor
+    for(const sign of [-1,1]){
+      const x=sign*1.26,foot=f.h(x,0)-.176
+      box(main,f,x,0,foot,.36,.62,z-foot+.04,0x817766)
+      box(main,f,0,.327*sign,z,3.7,.081,.442,0x9f9787)
+      box(main,f,1.808*sign,0,z,.084,.577,.442,0x8a8579)
+      box(trim,f,0,.327*sign,z+.431,3.717,.098,.039,0xc2baa8)
+      box(trim,f,1.808*sign,0,z+.431,.096,.571,.039,0xaea692)
+    }
+    box(main,f,0,0,z,3.69,.596,.088,0x595647)
+    f.block(0,0,3.707,.743)
+    const a=f.pt(-1.776,-.293,z),b=f.pt(1.776,-.293,z)
+    const c=f.pt(1.776,.293,z),d=f.pt(-1.776,.293,z)
+    face(waterSurface,a,b,c,d,0x6c98a2)
+  }
+  const drinking=finish(waterSurface,'Cattle water',new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.235,metalness:.077,side:T.DoubleSide
+  }))
 
   // Slatted hay manger close to the pen's service point. It is independent
   // of the timber drinking trough in the animal simulation.
@@ -297,7 +403,7 @@ function createByres(THREE,scene,ground,settlements){
   }
   for(let row=0;row<6;row++)for(let col=0;col<4;col++){
     const x=-13.61+4.13*col+(row%2)*.72+(random()-.5)*.46
-    const y=-91.52+3.006*row+(random()-.5)*.247
+    const y=-94.71+2.903*row+(random()-.5)*.151
     stack(x,y,1.19+.176*random(),2.27+.65*random(),random()>.172)
   }
 
@@ -320,6 +426,11 @@ function createByres(THREE,scene,ground,settlements){
   function tick(dt,elapsed,state={}){
     const {x=0,y=0,w={},snow=0,pond=0,mode='play',cal={}}=state
     const map=mode==='map',d=min(hypot(x-9,y+70),hypot(x+62,y-6))
+    swing(dt)
+    doors.visible=map?(state.range??0)<600:d<255
+    doors.castShadow=!map&&d<72
+    drinking.visible=doors.visible
+    drinking.position.y=state.yardWater?.391:.118
     root.visible=map||d<2340
     if(!root.visible)return
     hardware.visible=map?(state.range??0)<340:d<142
@@ -327,10 +438,10 @@ function createByres(THREE,scene,ground,settlements){
     hardware.castShadow=!map&&d<55
     const white=max(Math.sqrt(max(0,snow)/50),w.type==='大雪'?.74:w.type==='小雪'?.31:0)
     const rain=/雨|雷|冰雹/.test(w.type||'')?max(.36,Math.sqrt(max(0,w.mm||0)/24)):0
-    weather.value.set(clamp(white),clamp(max(rain,pond/135)),w.type==='霜冻'?.48:w.frost?.18:0,state.sheepFeed?1:.083)
+    weather.value.set(clamp(white),clamp(max(rain,pond/135)),w.type==='霜冻'?.48:w.frost?.18:0,state.yardFed?1:.083)
     const term=cal.term??state.term??5
     cover.visible=(term>=18||term<2||cal.season==='冬'||white>.17)&&hardware.visible
   }
   tick(0,0)
-  return {tick,free}
+  return {tick,free,gates}
 }

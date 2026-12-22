@@ -154,8 +154,14 @@ function makeFarm(saved,seed){
       add('night','在炕上睡到明早','warm',0,0,'炉火和炕会逐渐冷下来','',0,true)
       add('out','出门','out',0,0,'回到院里','',0,true)
     }else if(place==='pasture'){
-      add('flock','给羊添草','flock',6,.45,'草料 −1 · 九只羊',g.sheepFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
-      add('trough','往羊槽加水','trough',4,.27,'给河边的羊群添水',g.sheepWater===g.day?'已经加过水':'')
+      add('flock','给西棚的羊添草','flock',5,.35,'草料 −1 · 五只羊',g.sheepFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
+      add('trough','给西棚的羊加水','trough',3,.23,'给西棚水槽加满水',g.sheepWater===g.day?'已经加过水':'')
+    }else if(place==='eastpen'){
+      add('eastfeed','给东棚的羊添草','eastfeed',5,.35,'草料 −1 · 四只羊',g.eastFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
+      add('eastwater','给东棚的羊加水','eastwater',3,.23,'给东棚水槽加满水',g.eastWater===g.day?'已经加过水':'')
+    }else if(place==='midpen'){
+      add('yardfeed','给中棚的牛添草','yardfeed',7,.5,'草料 −1 · 六头牛',g.yardFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
+      add('yardwater','给中棚的牛加水','yardwater',4,.25,'给中棚水槽加满水',g.yardWater===g.day?'已经加过水':'')
     }else if(place==='coop'){
       add('seed','买种薯和玉米种','seed',1,.2,'两种各 1 份','',36,true)
       add('fert','买肥料','fert',1,.2,'肥料 2 袋','',28,true)
@@ -193,6 +199,10 @@ function makeFarm(saved,seed){
       case 'groceries':g.veg+=5;g.stock.potato+=10;break
       case 'fuel':g.coal+=8;g.wood+=4;break
       case 'garden':g.veg+=3;g.pickedDay=g.day;break
+      case 'eastfeed':g.eastFeed=g.day;g.hay--;break
+      case 'eastwater':g.eastWater=g.day;break
+      case 'yardfeed':g.yardFeed=g.day;g.hay--;break
+      case 'yardwater':g.yardWater=g.day;break
       case 'flock':g.sheepFeed=g.day;g.hay--;break
       case 'trough':g.sheepWater=g.day;break
       case 'drink':g.watered=g.day;break

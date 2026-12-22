@@ -51,6 +51,18 @@
   const ground=(x,y)=>x>8000?0:land.ground(x,y),wild={id:'wild',name:'Backcountry',actions:[],blocks:[],x:0,y:0,z:0,entry:[0,0]}
   const settlements=createSettlements(THREE,scene,world,ground,region)
   const byres=createByres(THREE,scene,ground,settlements)
+  const penStops=[
+    {id:'pasture',name:'West Fold',pen:'west',label:'西羊圈'},
+    {id:'midpen',name:'Cattle Yard',pen:'center',label:'牛圈'},
+    {id:'eastpen',name:'East Fold',pen:'east',label:'东羊圈'}
+  ]
+  g.penGates??={}
+  for(const p of penStops){
+    const gate=p.door=byres.gates.find(q=>q.id===p.pen)
+    gate.open=g.penGates[p.pen]===true
+    p.x=gate.x;p.y=gate.y-1.62;p.az=0
+  }
+  const penAt=()=>penStops.find(p=>p.id===locationId)
   const yardFree=settlements.free
   settlements.free=(x,y,r=.22)=>yardFree(x,y,r)&&byres.free(x,y,r)
   valley.gatePaths(settlements)
@@ -63,7 +75,7 @@
     const pt=v.id==='ham0'?{x:0,y:-1.69,yaw:.26}:settlements.landings[v.id]||v
     return {...v,village:true,x:pt.x,y:pt.y,az:(pt.yaw??3.14)+Math.PI}
   })
-  const spots=[...valley.spots,{id:'pasture',name:'South Fold',x:9,y:-65.1,az:.174},...villageSpots]
+  const spots=[...valley.spots,...penStops,...villageSpots]
   for(const s of spots)s.z=ground(s.x,s.y)
   const nowSpot=()=>spots.find(p=>p.id===locationId)
   let barriers=site().blocks
@@ -103,14 +115,15 @@
   function detectArea(){
     if(inside())return
     const next=land.area(g.x,g.y)
-    const nextSpot=next==='wild'?spots.filter(p=>Math.hypot(p.x-g.x,p.y-g.y)<(p.village?p.radius:12)).sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y))[0]?.id||'':''
+    const inRun=next==='wild'&&g.x> -22.7&&g.x<42.5&&g.y< -48&&g.y> -86
+    const nextSpot=inRun?(g.x< -1?'pasture':g.x<19?'midpen':'eastpen'):next==='wild'?spots.filter(p=>Math.hypot(p.x-g.x,p.y-g.y)<(p.village?p.radius:12)).sort((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)-Math.hypot(b.x-g.x,b.y-g.y))[0]?.id||'':''
     if(next!==g.area||nextSpot!==locationId){locationId=nextSpot;g.area=next;barriers=site().blocks;refresh()}
   }
   const labels={room:'煤炉、灶台和火炕',wild:'在村子周围自由探索',home:'农田、牛圈和家',market:'卖粮、买干粮',coop:'买农资、帮工挣钱',lookout:'歇脚、远眺村庄'}
   const findSpot=id=>site().actions.find(a=>a.id===id)
   function motion(op){
     const [v,k]=op.id.split('-')
-    if(v==='feed'||v==='flock')return 'feed'
+    if(v==='feed'||v==='flock'||v==='eastfeed'||v==='yardfeed')return 'feed'
     if(['rest','sleep','eat','view','inside','out','warm','night'].includes(v))return 'rest'
     if(k||['clear','yard','ditch','wood'].includes(v))return 'harvest'
     if(v==='sell')return 'sell'
@@ -125,9 +138,12 @@
     wild.actions=[];wild.name=nowSpot()?.name||'Backcountry';wild.z=nowSpot()?.z||0
     if(g.area==='wild'&&nowSpot()){
       const p=nowSpot()
-      if(p.id==='pasture'){
-        operations=F.ops('pasture')
-        wild.actions=[spot('flock',10.35,-65.24,10.35,-64,1,Math.PI),spot('trough',9,-65.1,9,-64,.85,Math.PI)]
+      if(p.pen){
+        operations=F.ops(p.id)
+        const point=(id,x,y)=>spot(id,x,y,x,y+1.12,1,Math.PI)
+        wild.actions=p.pen==='west'?[point('flock',-8.14,-62.2),point('trough',-11.7,-62.14)]:
+          p.pen==='east'?[point('eastfeed',33.56,-68.2),point('eastwater',30,-68.12)]:
+          [point('yardfeed',12.9,-66.52),point('yardwater',8.5,-65.65)]
       }else if(['plain','terrace'].includes(p.id)){
         const k=p.id==='plain'?'corn':'potato',dir=k==='corn'?-2.52:-1.37
         operations=F.ops('home').filter(t=>t.target===k)
@@ -143,13 +159,29 @@
     if(g.area==='lookout'&&camStyle===3)op=operations.find(t=>t.id==='rest'&&!t.block)
     const viewTip={peak:'顺着山路下坡回村，也可沿步道抄近路。',bridge:'沿坝顶向北去 Fox Hollow，向南去 Reed End。',river:'库湾岸边有野鸭和黄鹅，远处可望见对岸的梯田。',ford:'支沟大多只有浅滩，雨天低处会更湿。',gully:'沿北沟向西南走，低处连接库湾。'}
     recommended=op?target(op):g.area==='wild'&&d2(g,transit.position())>4?{x:g.x,y:g.y,px:g.x,py:g.y,h:1.9,id:'scenery',label:wild.name,note:viewTip[locationId]||'按 J 传送，或沿山路自由探索。'}:departures()
+    const pen=penAt()
+    if(pen&&g.area==='wild'&&!pen.door.open&&g.y<=pen.door.y+.15)recommended=gateChoice(pen)
     near=null;lastTask='';forceFrame=true;lastHud=-1
   }
   refresh()
   const nextTask=()=>recommended
   function toast(s,life=3.8){$('#tip').textContent=s;$('#tip').hidden=false;toastUntil=elapsed+life}
+  function gateChoice(p){
+    const q=p.door
+    return {id:'door-'+q.id+'-'+Number(q.open),penDoor:p,label:(q.open?'关上':'打开')+p.label+'门',note:'西边养羊 · 中间养牛 · 东边养羊',x:q.x,y:q.y-1.46,px:q.x,py:q.y,h:1.67}
+  }
+  function handleGate(p){
+    const q=p.door
+    if(d2(q,g)>2.94)return follow(gateChoice(p))
+    if(q.open&&Math.abs(g.y-q.y)<.64)return toast('先往门里或门外走两步，再关门')
+    cancel()
+    q.open=!q.open;g.penGates[q.id]=q.open
+    refresh();save();sync()
+    toast(p.label+(q.open?'已打开，走到槽边按 E 喂养':q.sheepOut?'正在收群，牲畜回来后自动关门':'正在关门'),2.1)
+  }
   function choose(q){
     if(mode!=='play'||job)return
+    if(q.penDoor)return handleGate(q.penDoor)
     if(q.id==='ride')return getIn()
     if(q.npc)return visit(q.npc)
     const op=operations.filter(t=>t.target===q.id)
@@ -161,11 +193,18 @@
     if(!t||t.block||mode!=='play'||job)return
     closePanel()
     if(!t.target){toast(F.run(t.id));refresh();save();sync();return}
+    const pen=penAt()
+    if(pen&&!pen.door.passable&&g.y<=pen.door.y+.1){
+      if(!pen.door.open)handleGate(pen)
+      else toast('等栏门打开再进去')
+      return
+    }
     follow(target(t))
   }
   function begin(t){
     if(!t||job)return
     cancel()
+    if(t.penDoor)return handleGate(t.penDoor)
     if(t.npc)return converse(t.npc)
     if(t.destination)return board(t.destination,t.guest)
     if(t.id==='inside'||t.id==='out'){switchRoom(t.id==='inside');return}
@@ -173,7 +212,7 @@
   }
   function finish(){
     const act=job;job=null
-    const source=g.area==='wild'?(locationId==='pasture'?'pasture':locationId==='plain'||locationId==='terrace'?'home':'wild'):g.area
+    const source=g.area==='wild'?(penAt()?locationId:locationId==='plain'||locationId==='terrace'?'home':'wild'):g.area
     toast(F.run(act.id,source))
     if(act.id==='night')setCam(0)
     if(act.id==='sleep'){flash=.36;setCam(0)}

@@ -72,8 +72,8 @@
     navGoal=null
     const angle=s.az??0
     onFoot(where,angle+Math.PI)
-    az=angle;pitch=id==='peak'?.27:id==='pasture'?.124:.075
-    distance=({peak:9.8,terrace:9.4,pasture:5.3,bridge:8,river:6})[id]||7
+    az=angle;pitch=id==='peak'?.27:s.pen?.095:.075
+    distance=s.pen?5.7:({peak:9.8,terrace:9.4,pasture:5.3,bridge:8,river:6})[id]||7
     if(id==='peak'||id==='gully')setCam(5)
     if(s.village){distance=9.5;pitch=.104;if(s.id==='ham0')setCam(0)}
     camFollow(1,true);toast(s.name+' · 海拔约 '+Math.round(homeAltitude+s.z)+' 米',2)
@@ -81,7 +81,8 @@
   function lifeFrame(dt){
     const p=self(),cl=testSky||cal,weather=testSky?.w||w
     const state={x:p.x,y:p.y,w:weather,cal:cl,snow:testSky?.snow??g.snow,pond:testSky?.pond??g.pond,hour:testSky?.hour??skyClock,day:g.day,mode,fields:g.fields,
-      people,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day||g.sheepWater===g.day,sound:sounds.call,
+      people,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
+      sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day||g.sheepWater===g.day,sound:sounds.call,
       heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside()}
     lamps.tick(dt,elapsed,state)
     sounds.tick({...state,driving:!!trip,speed:trip?.speed||0,gas:keys.has('w')||touchGas.size>0,river:!inside()&&valley.lakeside(p.x,p.y)},elapsed)

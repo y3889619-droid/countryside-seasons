@@ -339,3 +339,13 @@ test('羊场和牛圈各自记录喂养，每天只能扣一次草料',()=>{
   f.advance(1);assert.equal(g.hay,4)
   assert(!f.ops('pasture').find(a=>a.id==='trough').block)
 })
+
+test('路边三棚分别喂养，重复操作不多扣草料',()=>{
+ const f=makeFarm(null,37),g=f.g
+ g.time=9;g.energy=100;g.hay=6
+ for(const [place,id,drink,foodKey,waterKey] of [['midpen','yardfeed','yardwater','yardFeed','yardWater'],['eastpen','eastfeed','eastwater','eastFeed','eastWater'],['pasture','flock','trough','sheepFeed','sheepWater']]){
+   f.run(id,place);f.run(id,place);f.run(drink,place)
+   assert.equal(g[foodKey],g.day);assert.equal(g[waterKey],g.day)
+ }
+ assert.equal(g.hay,3)
+})

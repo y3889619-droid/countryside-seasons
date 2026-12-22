@@ -20,7 +20,7 @@
     setText('#date',dateLine());setText('#stamina','体力 '+g.energy)
     $('.energy b').style.width=g.energy+'%';setText('#clock',hour())
     $('#inventory').innerHTML=box+'家底　'+(F.sum(g.bag)?'待入库 '+F.sum(g.bag):'存粮 '+F.sum(g.stock))+' 斤'
-    btn.textContent=job?'正在干活…':busy?'停止前往':t.id==='scenery'?(camStyle===5?'回到身边 C':'登高望远 C'):t.id==='ride'?'找到三轮车':inside()?t.label:(t.price?t.price+' 元 · ':t.cost?t.cost+' 体力 · ':'')+({'sell':'去卖粮','sleep':'到明早','view':'去观景'}[t.id]||(t.price?'去选购':'去干活'))+''
+    btn.textContent=job?'正在干活…':busy?'停止前往':t.penDoor?t.label:t.id==='scenery'?(camStyle===5?'回到身边 C':'登高望远 C'):t.id==='ride'?'找到三轮车':inside()?t.label:(t.price?t.price+' 元 · ':t.cost?t.cost+' 体力 · ':'')+({'sell':'去卖粮','sleep':'到明早','view':'去观景'}[t.id]||(t.price?'去选购':'去干活'))+''
     btn.disabled=!!job;setText('#work',home()?'农事':inside()?'家事':'活动')
     setText('#interact span',job?'干活中':near?near.label:'附近互动')
     setText('#map .caption',mode==='map'?'收起地图':'出行')
@@ -127,7 +127,8 @@
     if(job)return
     if(autoDest||route.length){cancel();sync();return}
     const a=nextTask()
-    if(a.id==='scenery')$('#camera').click()
+    if(a.penDoor)handleGate(a.penDoor)
+    else if(a.id==='scenery')$('#camera').click()
     else if(a.id==='ride')getIn()
     else if(a.price||a.id==='sell')openPanel('ops')
     else requestOp(a.id)

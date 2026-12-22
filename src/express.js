@@ -18,7 +18,7 @@
     function renderDestinations(){
       content.replaceChildren();targets.clear()
       const origin=inside()?farm:self()
-      for(const [heading,items] of [['农院与服务点',places],['村庄',spots.filter(s=>s.village)],['地标',spots.filter(s=>!s.village)]]){
+      for(const [heading,items] of [['农院与服务点',places],['村庄',spots.filter(s=>s.village)],['路边棚圈',spots.filter(s=>s.pen)],['地标',spots.filter(s=>!s.village&&!s.pen)]]){
         if(!items.length)continue
         const title=document.createElement('h3'),grid=document.createElement('div')
         title.textContent=heading;grid.className='exGrid'
@@ -55,7 +55,7 @@
     // Prefer the local road tangent. A dry, driveable patch is the fallback.
     function parking(p){
       const safe=(x,y,yaw)=>{
-        if(x>-22.8&&x<42&&y< -46.4&&y> -80)return false
+        if(x>-22.8&&x<42&&y< -46.4&&y> -83.5)return false
         const heading=p.az||0,along=(x-p.x)*Math.sin(heading)-(y-p.y)*Math.cos(heading)
         const across=(x-p.x)*Math.cos(heading)+(y-p.y)*Math.sin(heading)
         if(along>0&&along<14&&Math.abs(across)<2.85)return false
@@ -118,8 +118,8 @@
       onFoot(landing,yaw,!!service)
       if(!service){
         az=dest.az??0
-        pitch=dest.village ? .104 : dest.id==='pasture' ? .124 : .075
-        distance=dest.village?9.5:({terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
+        pitch=dest.village ? .104 : dest.pen==='west'?.148:dest.pen ? .095 : .075
+        distance=dest.village?9.5:dest.pen==='west'?3.86:dest.pen?5.7:({terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
         if(dest.id==='peak'||dest.id==='gully')setCam(5)
         camFollow(1,true)
       }

@@ -36,6 +36,6 @@ const webjs=js.replace(/  async function unpack\(\)\{[\s\S]*?  const asset=await
   }
   const asset=await`)
 new Function(webjs)
-fs.writeFileSync(path.join(dist,'index.html'),header+'<script src="countryside.js?v=8" onerror="document.querySelector(\'#status span\').textContent=\'下载游戏失败，请检查网络后刷新\'"></script></body></html>')
+fs.writeFileSync(path.join(dist,'index.html'),header+'<script src="countryside.js?v=8.1" onerror="document.querySelector(\'#status span\').textContent=\'下载游戏失败，请检查网络后刷新\'"></script></body></html>')
 fs.writeFileSync(path.join(dist,'countryside.js'),webjs)
 
