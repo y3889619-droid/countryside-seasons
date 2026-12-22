@@ -78,6 +78,15 @@ function createSounds(){
         emit(t,.2,.32,null,815,2,'sawtooth',.035)
         emit(t,.25,.25,[188,366,242,160,107],1116,3)
       }
+    }else if(name==='leaves'){
+      // A sole brushes the litter, presses down, then lifts through brittle leaves.
+      // Short overlapping filtered bursts use the same noise bank as the wind.
+      const grit=Math.random()
+      emit(0,.081,.104,null,712+grit*315,.85,'sine',.16)
+      emit(.009,.151,.166,null,2210+grit*820,1.06,'sine',.22)
+      emit(.062,.115+.068*grit,.083,null,4210-grit*640,.98,'sine',.11)
+      for(let j=0;j<3;j++)emit(.031+j*.041+.018*Math.random(),.019+.017*Math.random(),
+        .068+.049*Math.random(),null,2800+3100*Math.random(),1.72,'sine',.055)
     }else if(name==='bird'){
       const f0=1950+Math.random()*1820
       for(let i=0;i<3;i++)emit(i*.173,.137,.124,[f0*.9,f0*1.2,f0*.81+210*i],f0,1.3,'sine',.18)

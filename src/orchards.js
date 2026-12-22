@@ -362,10 +362,11 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
   const region=valley.region
   const wallTrees=[[14.53,2.1,3.43,APRICOT],[17.61,3.43,12.69,POPLAR],[19.34,-4.66,8.92,ELM]]
   function protectedSite(x,y,r){
+    if(region?.homeBeds?.contains(x,y,r+.72))return true
     if((x> -5.6&&x<10.5&&y> -25.5&&y< -20)||(abs(x)<1.3&&y> -30&&y< -19))return true
     if(hypot(x-40,y-18)<16+r)return true
     if(x> -27-r&&x<44+r&&y> -99-r&&y< -43+r)return true
-    if(x> -80-r&&x< -45+r&&y> -10-r&&y<21+r)return true
+    if(x> -93-r&&x< -45+r&&y> -10-r&&y<21+r)return true
     if(x>176-r&&x<196+r&&y> -233-r&&y< -213+r)return true
     if(x>232-r&&x<254+r&&y> -34-r&&y< -15+r)return true
     if(region.spots?.some(p=>hypot(x-p.x,y-p.y)<6+r))return true

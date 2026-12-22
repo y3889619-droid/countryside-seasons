@@ -45,7 +45,7 @@ function elevation(name){
  o.traverse(m=>{if(!m.geometry)return;const p=m.geometry.attributes.position
  for(let i=0;i<p.count;i++){
  v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld)
- const g=name.startsWith('Cattle')?.015:name.startsWith('Sheep')?valley.ground(v.x,-v.z):.006
+ const g=name.startsWith('Cattle')||name.startsWith('Sheep')?valley.ground(v.x,-v.z):.006
  low=Math.min(low,v.y-g)
  }
  })
@@ -66,7 +66,7 @@ simulate(36,['Sheep 1','Sheep 2','Sheep 3','Sheep 6','Sheep 8'])
 const stock=fauna.stats(),ram=scene.getObjectByName('Sheep 1')
 const close=ram.geometry.index.count
 assert.equal(stock.sheep,9)
-assert.equal(stock.cows,6)
+assert.equal(stock.cows,15)
 assert.equal(stock.hens,3)
 assert.equal(stock.farmDucks,3)
 assert.equal(stock.rabbits,6)
@@ -129,7 +129,7 @@ const residential=village.free
 village.free=(x,y,r=.22)=>residential(x,y,r)&&byres.free(x,y,r)
 const planned=village.yards.filter(p=>p.main)
 assert.equal(planned.length,26)
-assert.equal(planned.reduce((n,p)=>n+p.wings.length,0),49)
+assert.equal(planned.reduce((n,p)=>n+p.wings.length,0),50)
 assert(valley.gatePaths(village)>300)
 for(const p of planned)for(const d of [-1,0,1]){
   const x=p.x+p.gateX*p.u+(p.hd+d)*p.v, y=p.y+p.gateX*p.v-(p.hd+d)*p.u

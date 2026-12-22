@@ -14,7 +14,7 @@ const snow={...cold,type:'大雪',mm:7,wind:3,cost:1.52,travel:.38};
 const rain={...clear,type:'小雨',mm:4,travel:.85,cost:1.12};
 const storm={...clear,type:'雷雨',mm:39,wind:5,cost:1.43,travel:.44};
 const fog={...clear,type:'大雾',cost:1.17,travel:.44};
-const option=(f,id)=>f.ops().find(o=>o.id===id);
+const option=(f,id)=>f.ops(id==='yardfeed'?'midpen':undefined).find(o=>o.id===id);
 function run(f,id){
   const op=option(f,id);
   assert.ok(op,'未提供操作 '+id);
@@ -63,16 +63,16 @@ test('清院与清车道互不代替，残雪持续期间保持效果，再次�
   set(1,snow,cold,cold,snow,clear);
   f.advance(2);
   assert.ok(g.snow>=15);
-  const road=f.road(),feeding=option(f,'feed').cost,wood=option(f,'wood').cost;
+  const road=f.road(),feeding=option(f,'yardfeed').cost,wood=option(f,'wood').cost;
   const opposite=load(g);
   run(f,'yard');
   assert.equal(f.road(),road);
-  assert.ok(option(f,'feed').cost<feeding&&option(f,'wood').cost<wood);
+  assert.ok(option(f,'yardfeed').cost<feeding&&option(f,'wood').cost<wood);
   assert.ok(g.yardClear);
   locked(f,'yard');
   run(opposite,'clear');
   assert.ok(opposite.road()>road);
-  assert.equal(option(opposite,'feed').cost,feeding);
+  assert.equal(option(opposite,'yardfeed').cost,feeding);
   assert.equal(opposite.g.yardClear,false);
   run(f,'clear');
   assert.ok(f.road()>road);
@@ -234,9 +234,9 @@ test('气候引擎生成的大雾降低车速，积水和积雪在雾天叠加�
   run(f,'clear');
   assert.equal(f.road(),puddles);
   const ordinary=history();
-  const sunny=option(ordinary.f,'feed').cost;
+  const sunny=option(ordinary.f,'yardfeed').cost;
   ordinary.set(0,fog);
-  assert.ok(option(ordinary.f,'feed').cost>sunny);
+  assert.ok(option(ordinary.f,'yardfeed').cost>sunny);
 });
 
 test('跨节气快进、逐日结算与中途读档得到相同水文状态',()=>{

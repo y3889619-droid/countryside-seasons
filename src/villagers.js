@@ -13,9 +13,9 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
       {age:56,build:1.069,h:.971,coat:0x766542,arms:0x635637,pants:0x353834,hair:0x413831,cap:0x293b39,stubble:.54,mouth:1,vest:0x63573d}],
     ['aunt','孙婶','菜农','home',[9.63,-3.52,12.27,-2.31],-1.02,
       {woman:1,age:49,build:.91,h:.916,coat:0x893f4e,arms:0x783745,pants:0x38313b,hair:0x282325,bun:1,scarf:0xb57562,floral:1}],
-    ['vendor','周姐','菜摊摊主','market',[-49.36,1.78,-48.07,1.78],-.28,
+    ['vendor','周姐','菜摊摊主','market',[128.68,-66.84,130.55,-66.84],2.98,
       {woman:1,age:41,build:.954,h:.939,coat:0x335951,arms:0x3b6862,pants:0x343737,hair:0x221d1d,tail:1,apron:0xb68c56,band:0x914736}],
-    ['trader','马师傅','粮食收购员','market',[-55.84,-.96,-53.49,-1.36],.8,
+    ['trader','马师傅','粮食收购员','market',[133.49,-66.82,135.65,-66.82],-2.88,
       {age:52,build:1.086,h:.989,coat:0x3f4858,arms:0x8a7759,pants:0x46483d,hair:0x373433,glasses:1,vest:0x384351,flat:0x635949,stubble:.28}],
     ['tech','赵技术员','农技员','coop',[81.96,-16.46,81.38,-17.02],-2.13,
       {woman:1,age:31,build:.85,h:.965,coat:0x87a295,arms:0x759184,pants:0x3e4651,hair:0x221d1b,bob:1,glasses:1,badge:1}],
@@ -32,7 +32,7 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
     ['orchard','吴姨','果农','road',[-112,1,-101],0,
       {woman:1,age:53,build:.932,h:.927,coat:0x605274,arms:0x645678,pants:0x35333d,hair:0x3b3030,bun:1,scarf:0xac8260,apron:0x5f6c53}]
   ]
-  const lane=new T.CatmullRomCurve3([[-145,-10],[-90,-10],[-43,-11],[-25,-13],[0,-16],[32,-17],[60,-21],[84,-25],[106,-22],[127,-46],[141,-58]].map(([x,y])=>new V(x,y,0)),false,'catmullrom',.5).getPoints(820)
+  const lane=new T.CatmullRomCurve3([[-145,-10],[-90,-10],[-43,-11],[-25,-13],[-12,-15.18],[0,-16],[12,-14.81],[24,-12.7],[32,-12.35],[43,-15.47],[60,-21],[84,-25],[106,-22],[127,-46],[141,-58]].map(([x,y])=>new V(x,y,0)),false,'catmullrom',.5).getPoints(820)
   function shoulder(x,side){
     let l=0,r=lane.length-1
     while(l+1<r){const n=l+r>>1;if(lane[n].x<x)l=n;else r=n}

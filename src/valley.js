@@ -99,10 +99,11 @@ function createValley(THREE,scene,world){
         const strength=smooth(.017,.204,slope)*smooth(340,212,hypot(x-15,y-31))
         const light=clamp(.62-.52*j0[k]+.41*j0[k+2],.1,1.07)
         const shade=.83*light+.15+.035*sin(.7*x+1.17*y)
-        const contact=255*apronShade(x,y)
+        const churn=smooth(-91,-89,x)*smooth(-48,-50,x)*smooth(-6,-4,y)*smooth(17,15,y)
+        const contact=255*apronShade(x,y)*(1-.15*churn)
         tint[k]=contact*clamp(mix(1,shade*.99,strength))
-        tint[k+1]=contact*clamp(mix(1,shade*.84,strength))
-        tint[k+2]=contact*clamp(mix(1,shade*.67,strength))
+        tint[k+1]=contact*clamp(mix(1-.18*churn,shade*.84,strength))
+        tint[k+2]=contact*clamp(mix(1-.25*churn,shade*.67,strength))
       }
       g.setAttribute('color',new T.BufferAttribute(tint,3,true))
     }
@@ -148,7 +149,7 @@ function createValley(THREE,scene,world){
     }
   }
   // The short paved spur beside the western yard meets the through road downhill.
-  roads.push({points:[[-14.26,-4.38],[-14.51,-6.36],[-15.08,-8.16],[-16.32,-10.69],[-18.15,-12.83],[-19.48,-13.83]],width:2.78,surface:'concrete',excludeHomes:true})
+  roads.push({points:[[-14.26,-4.38],[-14.52,-6.51],[-14.65,-9.06],[-14.04,-11.7],[-13.2,-13.68],[-12,-15.18]],width:2.78,surface:'concrete',excludeHomes:true})
   const paths=[]
   for(const r of roads){
     const p=r.points.filter((a,i,l)=>!i||hypot(a[0]-l[i-1][0],a[1]-l[i-1][1])>.13)
@@ -168,10 +169,14 @@ function createValley(THREE,scene,world){
     }
     return road?{edge,road}:null
   }
-  region.clear=(x,y,r=.2)=>abs(x)<limit-r&&abs(y)<limit-r&&
+  // The playable beds occupy their own bench beyond the vegetable garden.
+  // All imported details, waterworks and action points share this offset.
+  const beds=region.homeBeds={y:-24,z:-1.66}
+  beds.contains=(x,y,r=0)=>x>=-12.65-r&&x<=14.75+r&&y>=beds.y-13.95-r&&y<=beds.y-6.30+r
+  region.clear=(x,y,r=.2)=>abs(x)<limit-r&&abs(y)<limit-r&&!beds.contains(x,y,r)&&
    !(x> -24-r&&x<21+r&&y> -14-r&&y<13+r)&&
-   !(x>-24-r&&x<42+r&&y>-96-r&&y< -43+r)&&!(x> -78-r&&x< -48+r&&y> -8-r&&y<19+r)&&
-   ![[-43,0,10],[84,-15,10],[-119,5,9],[9,-65,13]].some(([a,b,c])=>hypot(x-a,y-b)<c+r)&&
+   !(x>-24-r&&x<42+r&&y>-96-r&&y< -43+r)&&!(x> -93-r&&x< -48+r&&y> -8-r&&y<19+r)&&
+   ![[132,-65,9],[84,-15,10],[-119,5,9],[9,-65,13]].some(([a,b,c])=>hypot(x-a,y-b)<c+r)&&
    (lane(x,y,true)?.edge??999)>r&&water(x,y)==null
   region.anchorClear=(x,y,r)=>!(abs(x)<17+r&&abs(y)<12+r)
   // Clip the road ribbons against every surveyed triangle. No floating roads over gullies.

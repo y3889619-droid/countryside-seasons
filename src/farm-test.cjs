@@ -148,10 +148,11 @@ test('人工喂牛每天仅一次，三次得肥，自动代喂不重复扣草',
   const {farm:f}=controlled(),g=f.g;
   const start=copy(g);
   for(let i=1;i<=3;i++){
-    run(f,'feed');
+    assert.equal(available(f,'feed'),undefined);
+    g.area='midpen';run(f,'yardfeed');
     assert.equal(g.manure,i%3);
     assert.equal(g.fert,start.fert+Math.floor(i/3));
-    blocked(f,'feed');
+    blocked(f,'yardfeed');g.area='home';
     run(f,'sleep');
     assert.equal(g.hay,start.hay-i);
   }
@@ -159,7 +160,7 @@ test('人工喂牛每天仅一次，三次得肥，自动代喂不重复扣草',
   assert.equal(g.hay,0);
   assert.equal(g.manure,0);
   assert.equal(g.fert,start.fert+1);
-  blocked(f,'feed');
+  g.area='midpen';blocked(f,'yardfeed');
 });
 
 test('控温对照，萌芽期未出土不受霜损，出苗后受冻减产',()=>{
@@ -197,7 +198,7 @@ test('同一农场干旱和补水对照，窖水随雨回补，暴雨锁定田�
   assert.equal(g.tank,tank);
   assert.ok(g.pond>0&&f.road()<rain.travel&&f.road()>=rain.travel*.84);
   for(const op of ['fert-potato','weed-corn'])blocked(f,op);
-  assert.ok(available(f,'feed').cost>7);
+  assert.ok(f.ops('midpen').find(t=>t.id==='yardfeed').cost>7);
   for(let d=1;d<=3;d++)setWeather(d,rain);
   f.advance(3);
   assert.ok(p.damage['积水']>0&&p.water>86);
@@ -251,7 +252,7 @@ test('严寒缺柴扣体力，积雪降速，清道只解除当天额外减速',
 
 test('节气跳转与逐天睡眠的世界状态一致，覆盖两次跨年和中途存档',()=>{
   const jump=makeFarm(null,0);
-  run(jump,'sow-corn');run(jump,'sow-potato');run(jump,'feed');
+  run(jump,'sow-corn');run(jump,'sow-potato');jump.run('yardfeed','midpen');
   const daily=makeFarm(copy(jump.g),12345);
   const state=f=>{const {log,...data}=f.g;return data;};
   let loaded=makeFarm(copy(jump.g),98765);
@@ -334,7 +335,7 @@ test('羊场和牛圈各自记录喂养，每天只能扣一次草料',()=>{
   const f=makeFarm(null,8),g=f.g
   f.run('flock','pasture');f.run('flock','pasture')
   assert.equal(g.sheepFeed,g.day);assert.equal(g.hay,5)
-  f.run('feed','home');assert.equal(g.hay,4)
+  f.run('yardfeed','midpen');assert.equal(g.hay,4)
   f.run('trough','pasture');assert.equal(g.sheepWater,g.day)
   f.advance(1);assert.equal(g.hay,4)
   assert(!f.ops('pasture').find(a=>a.id==='trough').block)

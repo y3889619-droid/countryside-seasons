@@ -1,7 +1,7 @@
 // Field appearance for the GLB exported by work/v3/crops.py.
 // Each plant stays rooted in its original raised ridge. No new render passes
 // or animation loop; all deformation is cached between changes to the field.
-function createCrops(THREE,world){
+function createCrops(THREE,world,bench={y:0,z:0}){
   const clamp=x=>Math.max(0,Math.min(x,1))
   function smooth(a,b,x){const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
   function hash(x,z){const u=Math.sin(x*27.73+z*89.59)*43758.5453;return u-Math.floor(u)}
@@ -10,8 +10,11 @@ function createCrops(THREE,world){
   world.traverse(o=>{
     if(!o.isMesh)return
     const n=o.name.replace(/[·._\s]+/g,' ').trim()
-    if(/^(Maize (stalks|leaves|golden ears|tassels)|PotatoLeaves|Harvest[012]|LoessPotato|LoessMaize)$/.test(n))slots[n]=o
+    if(/^(Maize (stalks|leaves|golden ears|tassels)|PotatoLeaves|Harvest[012]|LoessPotato|LoessMaize|FurrowEdges)$/.test(n))slots[n]=o
   })
+  // Keep growth, harvest and germination in the source plot's local frame.
+  // In particular the three dug potato specimens have their own origins.
+  for(const o of Object.values(slots)){o.position.y+=bench.z;o.position.z-=bench.y}
   function soil(field,o){
     const c=o?.geometry.attributes.color
     if(c)field.soil={p:o.geometry.attributes.position,c,base:c.array.slice()}
@@ -97,7 +100,7 @@ function createCrops(THREE,world){
     geo.setAttribute('color',new THREE.Float32BufferAttribute(hues,3))
     geo.setIndex(indices);geo.computeVertexNormals()
     const o=new THREE.Mesh(geo,fieldMat)
-    o.name=name;o.receiveShadow=true;o.visible=false;world.add(o)
+    o.name=name;o.position.set(0,bench.z,-bench.y);o.receiveShadow=true;o.visible=false;world.add(o)
     return o
   }
   function sowMarks(field){

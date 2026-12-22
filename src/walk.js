@@ -46,7 +46,7 @@
       face.morphTargetInfluences[1]=clamp(.19+Math.cos(elapsed*1.1)*.13+(job?.type==='feed'?.47:0)+(elapsed<toastUntil?.25:0),0,.89)
     }
     const car=departures(),neighbor=(inside()?[]:people).filter(n=>!n.riding&&d2(n,g)<2.55).sort((a,b)=>d2(a,g)-d2(b,g))[0]
-    const loc=avail().filter(t=>d2(t,g)<(t.id==='feed'?1.9:1.36)).sort((a,b)=>d2(a,g)-d2(b,g))[0]
+    const loc=avail().filter(t=>d2(t,g)<(t.id==='yardfeed'?1.9:1.36)).sort((a,b)=>d2(a,g)-d2(b,g))[0]
     near=neighbor&&(!loc||d2(neighbor,g)<d2(loc,g)+.3)?{id:'npc-'+neighbor.id,npc:neighbor,label:'和'+neighbor.name+'说话'}:loc|| (d2(g,car)<2.85?car:null)
     
     const pen=penStops.find(p=>d2(p.door,g)<2.92)

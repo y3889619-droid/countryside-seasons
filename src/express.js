@@ -114,7 +114,7 @@
       if(trip){transit.leave();stopped=false;rideLook=ridePitch=0;delete body.dataset.manual}
       if(together&&service){transit.park(service.id);g.dock=service.id}
       else if(spot){transit.setPark(spot.x,spot.y,spot.yaw);g.dock=''}
-      const yaw=service?(service===farm ? .26 : service.id==='market'?Math.PI:0):(dest.az??0)+Math.PI
+      const yaw=service?(service===farm ? .26 : service.id==='market'?0:Math.PI):(dest.az??0)+Math.PI
       onFoot(landing,yaw,!!service)
       if(!service){
         az=dest.az??0

@@ -146,7 +146,7 @@ function createFauna(THREE,scene,world,ground,valley){
       }
     }
   }
-  function rigImported(o,kind,size=1){
+  function rigImported(o,kind,size=1,lowMuzzle=false){
     const rig=[]
     o.traverse(m=>{
       if(!m.isMesh)return
@@ -157,7 +157,11 @@ function createFauna(THREE,scene,world,ground,valley){
         const x=p.getX(i)/size,y=p.getY(i)/size,z=p.getZ(i)/size
         let id=0,w=1
         if(kind===0){
-          if(z>.64&&y>.69){id=1;w=soft(z,.64,1.055)*soft(y,.69,.925)}
+          if(z>.64&&y>(lowMuzzle?.51:.69)){
+            id=1
+            const chin=lowMuzzle?soft(z,.86,1.09):0
+            w=soft(z,.64,1.055)*soft(y,.69-.18*chin,.925-.245*chin)
+          }
           else if(z<-.824&&y<1.265){id=2;w=soft(-z,.823,.918)*soft(1.27-y,0,.39)}
           else if(y<.67){id=(x>0?3:4)+(z<0?2:0);w=1-soft(y,.29,.665)}
           else {id=7;w=soft(y,.67,1.27)}
@@ -177,7 +181,7 @@ function createFauna(THREE,scene,world,ground,valley){
     return function move(...v){for(const r of rig)r(...v)}
   }
   let S={},clock=0,dt=0,visible=0,meal=false,rough=false,late=false,season='春'
-  const counts={dog:'守院',cows:6,sheep:9,hens:3,rabbits:0,ducks:0,geese:0,birds:0,feeding:0,drinking:0,sleeping:0,butting:0,visible:0}
+  const counts={dog:'守院',cows:0,sheep:9,hens:3,rabbits:0,ducks:0,geese:0,birds:0,feeding:0,drinking:0,sleeping:0,butting:0,visible:0}
   const cooldown=new Map()
   const dist=(x,y)=>hypot(x-S.x,y-S.y)
   // Give each animal its own short bouts. These only pose the joints and
@@ -262,16 +266,88 @@ function createFauna(THREE,scene,world,ground,valley){
     speed,step:0,delay:0,index:0,next:0,pose:rigImported(o,kind)})
   const dogMesh=world.getObjectByName('Dog'),dog=yard(dogMesh.parent!==world?dogMesh.parent:dogMesh,.85,1)
   const hens=[0,1,2].map(i=>yard(world.getObjectByName('Hen'+i),.31+i*.043,2))
-  const cattle=Array.from({length:6},(_,i)=>{
-    const o=world.getObjectByName('Cattle'+i)
-    return {o,pose:rigImported(o,0,i===5?.684:1),x:o.position.x,y:-o.position.z,yaw:i===3?1.24:i===4?-1.015:i===5?1.04:0,
-      step:0,next:0,mood:0,drink:false,timer:0,stage:0}
+  // The four west bays and the adjoining outdoor run share one local frame.
+  const westAngle=-.085,westCos=cos(westAngle),westSin=sin(westAngle)
+  const westPoint=(u,v)=>[-62+westCos*u-westSin*v,6+westSin*u+westCos*v]
+  // Reuse the original posed vertices from a distance. Grouping the body
+  // by position preserves the outline and leaves all fine head parts intact.
+  const coats=new Map()
+  function distantCoat(m,id,size){
+    const g=m.geometry,p=g.attributes.position
+    if(p.count<3000||!g.index)return null
+    if(!coats.has(id)){
+      const cells=new Map(),map=[]
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i)/size,y=p.getY(i)/size,z=p.getZ(i)/size
+        const scale=z>.72||y<.64?21:13
+        const key=scale*1048576+Math.round(x*scale)*16384+Math.round(y*scale)*128+Math.round(z*scale)
+        if(!cells.has(key))cells.set(key,i)
+        map.push(cells.get(key))
+      }
+      const idx=g.index.array,low=[]
+      for(let i=0;i<idx.length;i+=3){
+        const a=map[idx[i]],b=map[idx[i+1]],c=map[idx[i+2]]
+        if(a!==b&&b!==c&&c!==a)low.push(a,b,c)
+      }
+      coats.set(id,new T.Uint16BufferAttribute(low,1))
+    }
+    return {g,far:coats.get(id),near:g.index}
+  }
+  const originals=Array.from({length:6},(_,i)=>world.getObjectByName('Cattle'+i))
+  // [model, stall centre, heading, offset to second resting point].
+  const cattle=[
+    [0,-6.08,-9.47,.01],[1,-9.78,-9.41,.03],[2,-2.48,-9.46,-.025],
+    [3,-24.05,-7.4,1.02,1.48,.86],[4,-17.9,-5.41,.01],[5,-21.14,-2.67,-.9],
+    [0,2.73,-7.58,.06,.04,2.1],[2,9.1,-5.14,-1.16,-1.37,-.93],
+    [4,-4.1,5.22,-1.17,-1.68,-1.15],[3,3.61,3.97,.45,1.19,1.36],
+    [1,9.17,6.26,-.57,-.51,-1.73],[2,-15.44,-1.31,2.33,.26,-1.49],
+    [1,-24.76,1.14,1.19,1.96,.74],[0,-17.8,4.07,.34,1.76,-.62],
+    [5,-23.59,6.43,-1.15,-1.28,-.19]
+  ].map(([id,u,v,heading,du=0,dv=0],i)=>{
+    const o=i<6?originals[id]:originals[id].clone(true),k=id===5?.684:1,levels=[]
+    if(i>=6){o.name='Cattle'+i;animals.add(o)}
+    o.traverse(m=>{
+      if(!m.isMesh)return
+      if(i>=6){
+        m.geometry=m.geometry.clone()
+        const c=m.geometry.attributes.color
+        if(c&&c.count>3000){
+          const f=.76+.32*rnd(i+78),warm=.91+.19*rnd(i+2)
+          for(let j=0;j<c.count;j++)c.setXYZ(j,c.getX(j)*f*warm,c.getY(j)*f,c.getZ(j)*f/warm)
+        }
+      }
+      const part=distantCoat(m,id,k)
+      if(part)levels.push(part)
+    })
+    const [x,y]=westPoint(u,v),yaw=heading+westAngle,[tx,ty]=westPoint(u+du,v+dv)
+    site(o,x,y,yaw,true,.002)
+    return {o,pose:rigImported(o,0,k,i===4),x,y,yaw,k,levels,bx:x,by:y,base:yaw,tx,ty,
+      step:0,next:0,mood:0,drink:false,timer:0,stage:0,move:0,foot:0}
   })
-  // The front left cow stays at the manger. Measure the drinking lane from
-  // that anchor so it moves together with the imported barn and trough.
-  const byManger=(dx,dy)=>[cattle[0].x+dx,cattle[0].y+dy]
-  const drinkRoute=[[6.35,2.25],[6.81,1.87],[7.17,1.79],[6.39,2.50],[6.41,4.36]].map(([dx,dy])=>byManger(dx,dy))
-  const drinkSound=byManger(8.35,1.73)
+  counts.cows=cattle.length
+  const drinkRoute=[[-17.98,-7.45],[-17.98,-8.72],[-17.98,-9.66],[-17.98,-7.54],[-17.9,-5.41]].map(p=>westPoint(...p))
+  const drinkSound=westPoint(-17.96,-11.12),coverBay=westPoint(-9.2,3.57)
+  // Body capsules include the head and turn with the animal. Keep the feed
+  // and watering positions clear on the outside of the rail.
+  function westFree(x,y,r=.22){
+    if(x< -91-r||x> -48+r||y< -6-r||y>18+r)return true
+    for(const a of cattle){
+      const dx=x-a.x,dy=y-a.y
+      if(abs(dx)>1.9+r||abs(dy)>1.9+r)continue
+      const s=sin(a.yaw),c=cos(a.yaw),t=clamp(dx*s-dy*c,-.7*a.k,1.17*a.k)
+      if((dx-t*s)**2+(dy+t*c)**2<=(r+.38*a.k)**2)return false
+    }
+    return true
+  }
+  function cowHasRoom(a,d){
+    const r=S.mode==='ride'?3.2:2.15
+    if(S.mode!=='map'&&d<r)return false
+    for(const p of S.people||[]){
+      if(p.riding||abs(p.x-a.x)>2.15)continue
+      if((p.x-a.x)**2+(p.y-a.y)**2<4.6225)return false
+    }
+    return true
+  }
   function advanceAnimal(a,x,y,speed,limit=.065){
     const dx=x-a.x,dy=y-a.y,d=hypot(dx,dy)
     if(d<limit)return 0
@@ -490,9 +566,9 @@ function createFauna(THREE,scene,world,ground,valley){
       }
       // Wait before crossing the threshold if a person is standing in it.
       const pass=i===2&&(leave||a.y<=-76.28)
-      const blocked=pass&&S.mode!=='map'&&abs(S.x-9)<1.58&&abs(S.y-a.y)<2.38&&(targetY-a.y)*(S.y-a.y)>0
+      const blocked=!cowHasRoom(a,d)||pass&&S.mode!=='map'&&abs(S.x-9)<1.58&&abs(S.y-a.y)<2.38&&(targetY-a.y)*(S.y-a.y)>0
       const stride=blocked?0:advanceAnimal(a,targetX,targetY,i===2?.88:.51,.118)
-      if(hypot(targetX-a.x,targetY-a.y)<.18)a.yaw+=clamp(angle(aim-a.yaw),-dt*1.61,dt*1.61)
+      if(!blocked&&hypot(targetX-a.x,targetY-a.y)<.18)a.yaw+=clamp(angle(aim-a.yaw),-dt*1.61,dt*1.61)
       if(a.y<=-76.12)outside++
       if(!isFinite(d))continue
       a.move=lerp(a.move,clamp(stride/max(.002,dt)*1.82),1-exp(-7*dt))
@@ -524,20 +600,32 @@ function createFauna(THREE,scene,world,ground,valley){
 
   function barn(){
     for(let i=0;i<cattle.length;i++){
-      const a=cattle[i],o=a.o,d=nearby(o,a.x,a.y,72)
+      const a=cattle[i],o=a.o,d=nearby(o,a.x,a.y,105)
       if(!isFinite(d))continue
-      const t=clock+13.8*i,k=i===5?.684:1,front=i<3
+      const t=clock+13.8*i,k=a.k,front=i<3
+      const far=d>27||S.mode==='map'&&S.range>78
+      if(a.far!==far){
+        for(const level of a.levels)level.g.setIndex(far?level.far:level.near)
+        o.traverse(m=>{if(m.isMesh)m.castShadow=!far})
+        a.far=far
+      }
       let stride=0
+      const clear=cowHasRoom(a,d)
       if(i===4){
-        // Clear turning circle between the calf, the hay bales and the wall.
-        if(!a.stage&&clock>a.timer&&(S.watered||clock>16))a.stage=1
+        // The south-facing water trough is outside the covered bays.
+        if(!a.stage&&clock>a.timer)a.stage=1
         if(a.stage){
           const [x,y]=drinkRoute[a.stage-1]
           if(a.drink){
-            a.yaw+=clamp(angle(1.37-a.yaw),-dt,dt)
+            a.yaw+=clamp(angle(westAngle-a.yaw),-dt,dt)
             if(clock>a.timer){a.stage++;a.drink=false}
-          }else{
-            stride=advanceAnimal(a,x,y,.53)
+          }else if(clear){
+            // Back away from the rim before turning around.
+            if(a.stage===4){
+              const l=hypot(x-a.x,y-a.y)||1
+              stride=min(dt*.42,l)
+              a.x+=(x-a.x)*stride/l;a.y+=(y-a.y)*stride/l
+            }else stride=advanceAnimal(a,x,y,.53)
             if(hypot(x-a.x,y-a.y)<.087){
               if(a.stage===3){
                 a.drink=true;a.timer=clock+6.5
@@ -547,23 +635,34 @@ function createFauna(THREE,scene,world,ground,valley){
             }
           }
         }
-        o.position.set(a.x,.015,-a.y);o.rotation.y=a.yaw;a.step+=stride*6.21
+      }else if(!front&&i!==5&&clear){
+        const second=sin((clock+i*7.71)*(.143+.039*rnd(i)))>0
+        const cover=i===13&&(late||rough)
+        const x=cover?coverBay[0]:second?a.tx:a.bx,y=cover?coverBay[1]:second?a.ty:a.by
+        stride=advanceAnimal(a,x,y,.4+.17*rnd(i+8),.09)
+        if(hypot(x-a.x,y-a.y)<.14){
+          const aim=cover?westAngle:second?a.base+.62:a.base
+          a.yaw+=clamp(angle(aim-a.yaw),-dt,dt)
+        }
       }
-      shade(o,.58*k,1.19*k,.015)
+      a.step+=stride*6.21
+      a.move=lerp(a.move,clamp(stride/max(.001,dt)*2),1-exp(-dt*8))
+      site(o,a.x,a.y,a.yaw,true,.002-a.foot)
+      shade(o,.58*k,1.19*k,ground(a.x,a.y))
       const doze=i===5?(late?.97:pulse(t%52,6,9,23,25)):0
-      const nibble=front?pulse(t%19,1.2,3.2,S.feed?15:9,S.feed?17:11):0
+      const nibble=front?pulse(t%19,1.2,3.2,meal?15:9,meal?17:11):0
       if(doze>.55)counts.sleeping++
       if(a.drink)counts.drinking++
       if(nibble>.5)counts.feeding++
-      if(meal&&front&&!S.feed&&nibble<.3&&sin(t*.87)>.67)call('moo',a.x,a.y,.93,13.9)
+      if(meal&&front&&nibble<.3&&sin(t*.87)>.67)call('moo',a.x,a.y,.93,13.9)
       if(clock<a.next)continue
-      a.next=clock+(d>29?.42:d>14?.138:.066)
-      const walk=clamp(stride/max(.001,dt)*2)
+      a.next=clock+(far?.39:d>14?.138:.066)
+      const walk=a.move
       const chew=.008*sin(t*6.37)+.004*sin(t*10.9)
       const drink=a.drink?1:0
       a.mood=lerp(a.mood,drink,.22)
-      const nod=front?.286*nibble+.018*sin(t*1.4):i===4?-.235*(1-a.mood):.103*sin(.86*t)+.13*doze
-      const turn=(front?.094:.174)*sin(t*.808)*(1-nibble*.58)
+      const nod=front?.308*nibble+.018*sin(t*1.4):i===4?.38*a.mood-.055:.103*sin(.86*t)+.13*doze
+      const turn=(front?.094:.174)*sin(t*.808)*(1-nibble*.58)*(1-.7*a.mood)
       const idle=(1-walk)*(1-a.mood)*(1-doze)*(1-nibble)
       const alert=bout(a,idle>.93&&!a.drink&&!late,2.28,4.1)*idle
       const watch=alert*(a.flank||1)
@@ -572,14 +671,14 @@ function createFauna(THREE,scene,world,ground,valley){
         const f=a.step+PI*(sign<0)+(joint>4?PI:0)
         const fold=(joint>4?-1:1)*doze
         a.pose(joint,0,.46*k,joint>4?-.604*k:.54*k,fold*.95,0,0,0,
-          .062*walk*max(0,cos(f))+.218*k*doze+(joint<5&&sign===a.flank?.094*k*stamp:0),
-          .13*sin(f)*walk+.079*k*fold)
+          .062*k*walk*max(0,cos(f))+.218*k*doze+(joint<5&&sign===a.flank?.094*k*stamp:0),
+          .13*k*sin(f)*walk*(i===4&&a.stage===4?-1:1)+.079*k*fold)
       }
-      a.pose(1,0,1.18*k,.873*k,nod-.18*alert,turn+.36*watch,chew+.13*watch,0,-.022*nibble+chew-.054*a.mood,.115*nibble+.078*a.mood)
+      a.pose(1,0,1.18*k,.873*k,nod-.18*alert,turn+.36*watch,chew+.13*watch,0,-.022*nibble+chew-.088*a.mood,.115*nibble+.293*a.mood)
       a.pose(2,0,1.221*k,-.86*k,.025*sin(t),0,.37*sin(t*2.49)*soft(sin(t*.64),-.3,.8)+.49*alert*sin(7*t),0,0)
       a.pose(7,0,1.14*k,0,0,0,.004*sin(t*2),0,.006*sin(t*1.51))
       a.pose(0)
-      if(i===5)o.position.y=.015-sole(o)
+      if(i===5){a.foot=sole(o);o.position.y=ground(a.x,a.y)+.002-a.foot}
     }
   }
   // Matching timber troughs have their own water and ground levels.
@@ -1262,5 +1361,5 @@ function createFauna(THREE,scene,world,ground,valley){
     const troughs=folds.map(({x,y,z})=>({x,y,z}))
     return {...counts,trough:troughs[0],troughs}
   }
-  return {tick,stats}
+  return {tick,stats,westFree,trackActors:{dog,cattle,roadsideHerd,sheep}}
 }

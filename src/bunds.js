@@ -1,11 +1,13 @@
 // Small earthworks on the two surveyed plots. Coordinates use the same
 // east/north axes and metres as createLand. No change to the saved game here.
-function createBunds(THREE,scene,world,ground) {
+function createBunds(THREE,scene,world,surface,bench={y:0,z:0}) {
   const T=THREE, {sin,cos,hypot,PI,max,min,abs}=Math;
   const clamp=x=>max(0,min(1,x));
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
   const group=new T.Group();
   group.name='FieldEarthworks';
+  group.position.set(0,bench.z,-bench.y);
+  const ground=(x,y)=>surface(x,y+bench.y)-bench.z;
   scene.add(group);
   const clay=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.93});
   const stone=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.81});
@@ -212,8 +214,7 @@ function createBunds(THREE,scene,world,ground) {
     }
     mesh.flush();
   }
-  // A shallow lined drain in front of the gate, with a traffic grate on the
-  // concrete apron. Four short feeder runs have independent lift boards.
+  // A grated drain across the northern headland with four lift boards.
   const works=batch('GateDrain',stone),gates=batch('DiversionBoards',stone);
   const stream=batch('IrrigationRuns',water);
   const y0=-6.692,bx=-1.846;

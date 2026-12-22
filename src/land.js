@@ -52,9 +52,9 @@ function createLand(world,terrainHeight,transit,places,valley) {
       // shoppers can also use the passage behind the counters.
       for(const side of [-1,1]){
         const cx=x+side*2.62;
-        box(cx-2.21,cx+2.21,y+.44,y+1.39);
-        box(cx-2.13,cx+2.17,y+2.43,y+3.41);
-        for(const dx of [-2.29,2.29])for(const dy of [.25,3.52])pole(cx+dx,y+dy,.118);
+        box(cx-2.21,cx+2.21,y+s*.915-.475,y+s*.915+.475);
+        box(cx-2.13,cx+2.17,y+s*2.92-.49,y+s*2.92+.49);
+        for(const dx of [-2.29,2.29])for(const dy of [.25,3.52])pole(cx+dx,y+dy*s,.118);
       }
     }else for(const block of site.blocks)box(...block);
     for(const side of [-1,1]){
@@ -62,7 +62,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
       // either direction across the shoulder of the through road.
       const px=x+side*1.876;
       const rise=(transit.road(px+.3)-transit.road(px-.3))/.6;
-      const start=transit.road(px)+s*2.11*hypot(1,rise);
+      const start=transit.road(px)+s*1.48*hypot(1,rise);
       for(const u of [.44,.93])pole(px,start+(edge-start)*u,.086);
       if(id==='lookout'){
         const cx=x+side*2.88;
@@ -85,8 +85,9 @@ function createLand(world,terrainHeight,transit,places,valley) {
       {ax,ay,az,u,v,w,h,bz:bz-az,cz:cz-az});
   }
   const yards=new Map();
-  function readFloor(geo,homes){
+  function readFloor(geo,homes,origin){
     const p=geo.attributes.position,index=geo.index?.array,n=index?index.length:p.count;
+    const ox=origin?.x||0,oy=-(origin?.z||0),oz=origin?.y||0;
     for(let k=0;k<n;k+=3){
       const a=index?index[k]:k,b=index?index[k+1]:k+1,c=index?index[k+2]:k+2;
       const ax=p.getX(a),ay=-p.getZ(a),az=p.getY(a);
@@ -112,7 +113,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
         if(abs(hypot(bx-ax,by-ay)-2.498)>.0003&&abs(hypot(cx-bx,cy-by)-2.498)>.0003&&
            abs(hypot(ax-cx,ay-cy)-2.498)>.0003)continue;
       }
-      triangle(ax,ay,az,bx,by,bz,cx,cy,cz,det);
+      triangle(ax+ox,ay+oy,az+oz,bx+ox,by+oy,bz+oz,cx+ox,cy+oy,cz+oz,det);
     }
   }
   world.traverse(o=>{
@@ -120,7 +121,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
     if(!geo?.attributes?.position||name.startsWith('Grove'))return;
     const p=geo.attributes.position;
     if(name.startsWith('村宅'))readFloor(geo,true);
-    else if(name==='LoessPotato'||name==='LoessMaize')readFloor(geo,false);
+    else if(name==='LoessPotato'||name==='LoessMaize')readFloor(geo,false,o.position);
     else if(name==='沟间疏林'&&p.count%120===0){
       // Five-sided trunk and three crowns. Transit has already moved the
       // clump at the lookout clear of the road, so read its current vertices.
@@ -170,9 +171,10 @@ function createLand(world,terrainHeight,transit,places,valley) {
     return z;
   }
   function area(x,y){
-    if((x>=-17.98&&x<=15.62&&y>=-4.61&&y<=11.65)||
-       (x>=-17.98&&x<=15.62&&y>=-13.55&&y< -4.61)||
-       (x>=-10&&x<=13&&y>=-29&&y<=-13.54))return 'home';
+    if((x>=-10.42&&x<=15.62&&y>=-4.61&&y<=11.65)||
+       (x>=-10.42&&x<=15.62&&y>=-13.55&&y< -4.61)||
+       (x>=-10&&x<=13&&y>=-31&&y<=-13.54)||
+       valley?.region?.homeBeds?.contains(x,y,.8))return 'home';
     for(const {site,s,edge} of approaches){
       const [l,r,b,t]=site.bounds;
       if((x>=l&&x<=r&&y>=b&&y<=t)||

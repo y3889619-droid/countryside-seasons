@@ -80,11 +80,12 @@
     if(s.village){distance=9.5;pitch=.104;if(s.id==='ham0')setCam(0)}
     camFollow(1,true);toast(s.name+' · 海拔约 '+Math.round(homeAltitude+s.z)+' 米',2)
   }
+  const tracks=createTracks(THREE,scene,ground,valley,land,settlements,blossoms,fauna.trackActors)
   function lifeFrame(dt){
     const p=self(),cl=testSky||cal,weather=testSky?.w||F.current()
     const state={x:p.x,y:p.y,w:weather,cal:cl,snow:testSky?.snow??g.snow,pond:testSky?.pond??g.pond,hour:testSky?.hour??skyClock,day:g.day,mode,fields:g.fields,
       people,moisture:g.soil,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
-      sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day||g.sheepWater===g.day,sound:sounds.call,
+      sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day,sound:sounds.call,
       heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside()}
     lamps.tick(dt,elapsed,state)
     sounds.tick({...state,driving:!!trip,speed:trip?.speed||0,gas:keys.has('w')||touchGas.size>0,river:!inside()&&valley.lakeside(p.x,p.y)},elapsed)
@@ -98,6 +99,7 @@
       valley.tick(dt,elapsed,state);gardens.tick(dt,elapsed,state);blossoms.tick(dt,elapsed,focusState);settlements.tick(dt,elapsed,focusState)
       fauna.tick(dt,elapsed,focusState)
     }
+    tracks.tick(dt,state,p.yaw,inside()||chatting||testSky||paused,g.cleared===g.day,g.yardClear)
     const heightText=inside()?'炉火 '+Math.round(g.heat)+'% · 炕温 '+Math.round(g.kang)+'%':'海拔约 '+Math.round(homeAltitude+p.z)+' m'
     if($('#elevation').textContent!==heightText)setText('#elevation',heightText)
   }

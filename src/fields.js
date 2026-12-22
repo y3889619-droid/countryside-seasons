@@ -243,8 +243,8 @@ function createVillageCrops(T,scene,ground,valley,settlements){
     // Clear the edging on preparing a plot. Never set a field or spend seed.
     for(const [key,rows] of [['potato',[-11.53,-10.59,-4.06,-2.48]],['corn',[3.12,4.13,12.48,13.51]]]){
       for(const x of rows)for(let j=0;j<13;j++){
-        const y=-12.57+.399*j+.034*rand()
-        if((lane(x,y,true)?.edge??99)<.43||x>-3&&x<0&&abs(y+8.33)<.74)continue
+        const localY=-12.57+.399*j+.034*rand(),y=localY+(region.homeBeds?.y??0)
+        if((lane(x,y,true)?.edge??99)<.43||x>-3&&x<0&&abs(localY+8.33)<.74)continue
         add(0,x+.042*(rand()-.5),y,0,1,key)
       }
     }

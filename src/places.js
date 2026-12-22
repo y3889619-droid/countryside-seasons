@@ -218,7 +218,7 @@ function createPlaces(THREE,scene,height){
     const mesh=new T.Mesh(geo,matte);mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;
     group.add(mesh);scene.add(group);
   }
-  site('market','Hill Market',-43,0,1,6,4.5);
+  site('market','Hill Market',132,-65,-1,6,4.5);
   site('coop','Farm Co-op',84,-15,1,6,4.5);
   site('lookout','West Rest',-119,5,1,4.5,3.7);
   cube.dispose();pipe.dispose();round.dispose();

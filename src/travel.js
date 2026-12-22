@@ -1,8 +1,9 @@
   const manualMode=()=>!!trip?.manual
   const meters=d=>d<1000?Math.round(d)+' 米':(d/1000).toFixed(2)+' 公里'
   const touchGas=new Map(),touchTurn=new Map()
-  function release(){
-    keys.clear();stick.onpointerup()
+  function release(){keys.clear();releaseTouch()}
+  function releaseTouch(){
+    stick.onpointerup()
     touchGas.clear();touchTurn.clear()
     document.querySelectorAll('#pedals button').forEach(b=>b.classList.remove('held'))
   }
@@ -89,7 +90,7 @@
     transit.finish();g.dock=trip.id
     if(trip.remaining>1)advanceClock((.12+trip.remaining/4200)/trip.factor*60,true)
     const p=lookup(trip.id),[x,y]=p.entry
-    onFoot({x,y},p.id==='home'?1.52:p.id==='market'?Math.PI:0,true)
+    onFoot({x,y},p.id==='home'?1.52:p.id==='market'?0:Math.PI,true)
     toast('已下车 · '+p.name+'　'+labels[p.id],2.5)
   }
   let lastHit=-9

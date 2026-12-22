@@ -81,3 +81,15 @@ body[data-mode=ride] .tools #express{display:inline-flex!important}
   #overlay header #sub{max-width:calc(100vw - 31px);white-space:nowrap}
   #overlay header .skyline{margin-top:1px}
 }
+
+/* Keep the WebGL camera and world clock live while the interface is folded. */
+body.clearFrame> :not(#stage){display:none!important}
+body.clearFrame #stage canvas{cursor:grab}
+body.clearFrame #stage canvas:active{cursor:grabbing}
+body[data-mode=ride] .tools #hideHUD{display:inline-flex!important}
+#hideHUD{gap:5px}
+@media(max-width:1170px){#hideHUD span{display:none}}
+@media(max-width:880px){
+  body[data-mode=play] .tools #hideHUD,body[data-mode=map] .tools #hideHUD{position:absolute;top:calc(100% + 7px);right:0;min-width:36px;height:36px;justify-content:center}
+}
+@media(max-width:600px){body[data-mode=ride] #hideHUD{position:absolute;top:calc(100% + 7px);right:0;min-width:36px;justify-content:center}}

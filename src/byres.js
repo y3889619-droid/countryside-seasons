@@ -154,7 +154,7 @@ function createByres(THREE,scene,ground,settlements){
     for(let j=0;j<4;j++)face(g,l[j],q[j],q[(j+1)%4],l[(j+1)%4],color)
   }
   const steel=0x4a555b,oxide=0x824b36,cement=0x968873,galv=0x849298
-  function shelter(x,y,a,w,d,color,style){
+  function shelter(x,y,a,w,d,color,style,openWest=false){
     const f=frame(x,y,a),{pt,h,block}=f,A=w*.5,B=d*.5
     const back=B-.41,front=-B+.39,span=A-.42,count=ceil(w/4.22)
     const tall=style==='cattle',fold=style==='fold'
@@ -225,11 +225,13 @@ function createByres(THREE,scene,ground,settlements){
     for(const s of [-1,1]){
       const px=s*span,m=fold?1.06:.66,z=h(px,0)
       const wall=min(max(z+.88,high+.53),high+1.35)
-      box(main,f,px,0,low-.27,.181,d-.79,wall-low+.27,0x985d43,2)
-      box(main,f,px,0,wall,.224,d-.75,.091,cement)
-      block(px,0,.19,d-.77)
-      for(const v of [.23,.59])box(trim,f,px,0,wall+v,.049,d-.84,.053,galv)
-      for(const v of [-B*.45,0,B*.45])box(trim,f,px,v,wall,.084,.086,.64,steel)
+      // The two west bays open directly into the exercise yard.
+      const cut=openWest&&s<0?3.84:0,mid=cut*.5,len=d-cut
+      box(main,f,px,mid,low-.27,.181,len-.79,wall-low+.27,0x985d43,2)
+      box(main,f,px,mid,wall,.224,len-.75,.091,cement)
+      block(px,mid,.19,len-.77)
+      for(const v of [.23,.59])box(trim,f,px,mid,wall+v,.049,len-.84,.053,galv)
+      for(const v of [-B*.45,0,B*.45])box(trim,f,px,mid+v*len/d,wall,.084,.086,.64,steel)
       box(trim,f,px,back-m,wall+.142,.112,1.93*m,eave-wall-.24,0x8999a4,1)
     }
     // Bound rectangular bales sit against the rear wall, clear of the bays.
@@ -252,7 +254,7 @@ function createByres(THREE,scene,ground,settlements){
   const west=frame(-62,6,-.085)
   for(const row of [-1,1])for(const col of [-1,1]){
     const [x,y]=west.xy(col*6.12,row*5.71)
-    shelter(x,y,-.085,11.76,9.56,row===col?0x658abd:0x899eaf,'cattle')
+    shelter(x,y,-.085,11.76,9.56,row===col?0x658abd:0x899eaf,'cattle',col<0)
   }
 
   // The pens share two continuous partitions. Each partition joins both
@@ -291,14 +293,56 @@ function createByres(THREE,scene,ground,settlements){
   rail(right.xy(9.58,-4.61),[41.6,-65.31]);rail([41.6,-65.31],[41.6,-81])
   rail([19,-81],[28,-81]);rail([32.4,-81],[41.6,-81])
 
-  // A four-metre walk-in opening faces the lane, clear of the market.
-  for(const sign of [-1,1]){
-    const edge=sign*12.08
-    rail(west.xy(sign*11.58,10.08),west.xy(edge,10.08))
-    rail(west.xy(edge,10.08),west.xy(edge,-11.56))
-    rail(west.xy(edge,-11.56),west.xy(sign*2.055,-11.56))
+  // Open-air run alongside the four covered bays. Short breaks in the
+  // south rail are for the two walkways, not a vehicle entrance.
+  const stockRail=(a,b,c,d)=>rail(west.xy(a,b),west.xy(c,d),true)
+  stockRail(11.58,10.08,12.08,10.08)
+  stockRail(12.08,10.08,12.08,-10.84)
+  stockRail(12.08,-10.84,1.38,-11.56)
+  stockRail(-.66,10.08,.66,10.08)
+  stockRail(-11.58,10.08,-27.44,9.24)
+  stockRail(-27.44,9.24,-27.44,-11.56)
+  stockRail(-27.44,-11.56,-19.86,-11.56)
+  stockRail(-16.06,-11.56,-14.48,-11.56)
+  stockRail(-12.15,-11.56,-10.71,-11.56)
+  stockRail(-1.55,-11.56,-1.22,-11.56)
+  // The hay bunk and water trough form the rest of the lane-side barrier.
+  const westHay=buffers(),westWater=buffers()
+  function bunk(u,v,w,water){
+    const p=west.xy(u,v),f=frame(...p,-.085),half=w/2
+    const z=max(f.h(-half,0),f.h(0,0),f.h(half,0))+.125
+    for(const s of [-1,1]){
+      const foot=f.h(s*(half-.33),0)-.22
+      box(main,f,s*(half-.33),0,foot,.27,.77,z-foot,0x837967)
+      box(main,f,s*(half-.058),0,z,.116,.88,.504,0x978d79)
+      box(main,f,0,s*.391,z,w,.099,.459,0xaba08d)
+      box(trim,f,0,s*.391,z+.448,w+.014,.123,.06,0xc4bea9)
+    }
+    box(main,f,0,0,z,w-.06,.724,.091,0x4e4539)
+    f.block(0,0,w,.921)
+    if(water){
+      const L=half-.115
+      face(westWater,f.pt(-L,-.343,z),f.pt(L,-.343,z),f.pt(L,.343,z),f.pt(-L,.343,z),0x588e92)
+    }else{
+      for(let i=0;i<=4;i++){
+        const u=(i-2)*(w-.17)*.25
+        box(main,f,u,0,f.h(u,0)-.14,.19,.65,z-f.h(u,0)+.14,cement)
+      }
+      // A dark bed of cut stems remains when the loose feed is gone.
+      box(main,f,0,0,z+.091,w-.234,.69,.086,0x8b6637,3)
+      for(let j=0;j<37;j++){
+        const a=(j-18)*(w-.47)/36,t=z+.561+.048*sin(2.23*j)
+        box(westHay,f,a,0,z+.163,.237,.671,t-z-.127,0xb39b50,3)
+        for(let k=0;k<9;k++){
+          const l=a+.099*cos(j*7+k*2),q=.28*sin(3.74*k+3*j)
+          beam(westHay,f.pt(l,q,t-.036),f.pt(l+.11*sin(j+k),q+.065*cos(j-k),t+.16+.073*sin(j*k)),.014,
+            [0xb99347,0xd7bd77,0x98884a,0xcba463][(j+k)%4])
+        }
+      }
+    }
   }
-  rail(west.xy(-.66,10.08),west.xy(.66,10.08))
+  bunk(-6.13,-11.12,9.16,false)
+  bunk(-17.96,-11.12,3.8,true)
 
   // Each pair of steel leaves is drawn in the same dynamic batch. Collision
   // follows the moving steel and is independent of distance or camera mode.
@@ -688,6 +732,8 @@ function createByres(THREE,scene,ground,settlements){
   }
   const solids=finish(main,'Stock shelters and fodder',mat)
   const hardware=finish(trim,'Steel braces and bindings',mat)
+  const ration=finish(westHay,'West bunk hay',mat)
+  const refill=finish(westWater,'West trough water',drinking.material)
   const cover=finish(film,'Winter shelter film',new T.MeshLambertMaterial({
     vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.36,depthWrite:false
   }))
@@ -699,6 +745,12 @@ function createByres(THREE,scene,ground,settlements){
     doors.castShadow=!map&&d<72
     drinking.visible=doors.visible
     drinking.position.y=state.yardWater?.391:.118
+    refill.visible=doors.visible
+    // The neighbouring family tends its own hay bunk and float valve.
+    // Refilling the player's roadside trough never changes these supplies.
+    const hour=state.hour??8
+    refill.position.y=.406+.023*cos(hour*1.7)
+    ration.visible=doors.visible&&(hour>=7.25&&hour<10.2||hour>=11.8&&hour<14.1||hour>=17.33&&hour<20.3)
     root.visible=map||d<2340
     if(!root.visible)return
     hardware.visible=map?(state.range??0)<340:d<142

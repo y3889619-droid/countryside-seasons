@@ -28,7 +28,7 @@
   }
   document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){release();save()}})
   const aimAt=new vec(),dest=new vec(),at=new vec(),offset=new vec()
-  const facing=()=>g.area==='coop'||g.area==='lookout'?Math.PI:0
+  const facing=()=>g.area==='market'?Math.PI:0
   function setCam(v){
     if(v===0&&g.area==="wild")v=1
     camStyle=v
@@ -36,7 +36,7 @@
     az=v===0?facing()+(home()?-.225:.135):v===2?g.yaw+.166:v===3?-1.05:v===4?.22:facing()
     if(inside()){distance=v===0?9.22:v===2?1.61:3.68;az=v===2?g.yaw+.22:.045;pitch=v===0?.538:v===2?.094:.43;return}
     if(v===5){distance=locationId==='peak'?86:locationId==='gully'?72:54;az=g.yaw+Math.PI;pitch=locationId==='peak'?.43:locationId==='gully'?.27:.38;return}
-    pitch=v===0?(home()?.244:.11):v===2?.021:v===3?.25:v===4?.48:.034
+    pitch=v===0?(home()?.244:.11):v===2?.021:v===3?.25:v===4?.66:.034
   }
   function lookUpSky(h,term,preview=false){
     const v=meadowSunDirection(h,term),sign=v[1]<-.075?-1:1
@@ -62,13 +62,13 @@
       return
     }
     const ar=camera.aspect,extra=ar<.97?Math.min(1.65,Math.sqrt(1/ar)):1
-    const zoom=distance*extra,whole=camStyle===0,s=site()
+    const zoom=distance*(camStyle===4?Math.max(1,1.54/ar):extra),whole=camStyle===0,s=site()
     if(inside()&&whole)aimAt.set(9000,.78,-9000.18)
     else if(camStyle===5){
       const x=g.x-18*Math.sin(az),y=g.y+18*Math.cos(az)
       aimAt.set(x,Math.max(ground(g.x,g.y),ground(x,y))+1.75,-y)
     }
-    else if(camStyle===4)aimAt.set(1,.9,8.86)
+    else if(camStyle===4)aimAt.set(1,homeBeds.z+.76,10.1-homeBeds.y)
     else if(whole)aimAt.set(home()?1.95:s.x,home()?1.59:s.z+1.94,home()?.04:-s.y)
     else aimAt.set(g.x,ground(g.x,g.y)+(camStyle===2?1.458:camStyle===3?1.53:1.52),-g.y)
     const f=instant?1:1-Math.exp(-8*dt)
@@ -100,11 +100,11 @@
     camera.fov+=((closeView?76:inside()&&whole?50:camStyle===5?54:whole?56:camStyle===2?27:camStyle===3?60:inside()?48:61)-camera.fov)*f;camera.updateProjectionMatrix()
     wall.visible=!home()||whole||camStyle===4||!((g.y>-5.5&&camera.position.z>5.74)||(g.y<-6.1&&camera.position.z<6.1))
     get('SideWall').visible=!home()||whole||camera.position.x>=-10.1&&camera.position.x<=15.3
-    updateCrops(g.fields,g.day,home()&&!whole&&camStyle!==4&&g.y>-12.97&&camera.position.z>6.82&&camera.position.x>1.68&&camera.position.x<15)
+    updateCrops(g.fields,g.day,home()&&!whole&&camStyle!==4&&g.y>homeBeds.y-12.97&&camera.position.z>6.82-homeBeds.y&&camera.position.x>1.68&&camera.position.x<15)
     if(mode!=='play')return
     const t=nextTask()
     camera.updateMatrixWorld()
-    const pos=V(t.px,t.py,(g.area==='wild'?ground(t.x,t.y):s.z)+t.h+.11*Math.sin(elapsed*2.46)).project(camera)
+    const pos=V(t.px,t.py,(t.elevation??(g.area==='wild'?ground(t.x,t.y):s.z))+t.h+.11*Math.sin(elapsed*2.46)).project(camera)
     const x=innerWidth*(pos.x*.5+.5),y=innerHeight*(.5-pos.y*.5)
     pin.hidden=(t.id==='ride'&&d2(t,g)>22)||t.id==='scenery'||!!testSky||!!job||!!autoDest||camStyle>1||pos.z>1||pos.z<0||x<59||x>innerWidth-55||y<98||y>innerHeight-53||(innerWidth>700?x<360&&y>innerHeight-210:x<305&&y<249)
     if(!pin.hidden){pin.style.left=x+'px';pin.style.top=y+'px'}

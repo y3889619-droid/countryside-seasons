@@ -15,7 +15,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   }));
   const joints=[root,hips,chest,head,...limbs.flatMap(l=>[l.arm,l.elbow,l.hand,l.thigh,l.shin,l.foot]),
     part('HeldPotato'),part('HeldForage')].filter(Boolean);
-  const nodes=[[-145,-10],[-90,-10],[-43,-11],[-25,-13],[0,-16],[32,-17],[60,-21],[84,-25],[106,-22],[127,-46],[141,-58]];
+  const nodes=[[-145,-10],[-90,-10],[-43,-11],[-25,-13],[-12,-15.18],[0,-16],[12,-14.81],[24,-12.7],[32,-12.35],[43,-15.47],[60,-21],[84,-25],[106,-22],[124,-43.38],[128,-48.7],[132,-51.55],[136.3,-53.24],[139,-54.16]];
   // Use uniform Catmull-Rom exactly as in scene.py. Invert x once, then query the table.
   const spline=new T.CatmullRomCurve3(nodes.map(([x,y])=>new V(x,y,0)),false,'catmullrom',.5);
   const roadPoints=spline.getPoints(8400);
@@ -95,10 +95,13 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     }
     for(const p of ramps)
       if(abs(x-p.x)<=1.97&&p.s*(y-rampStart(p,x))>=0&&p.s*(y-p.edge)<=0)return rampGrade(p,x,y);
-    // The north yard climbs in two short flights, leaving a level western run for the herd.
+    // Raised stoops under the tiled elevations, including the kitchen landing.
+    if((x>=-3.49&&x<=6.02||x>=7.91&&x<=9.33)&&y>=-1.05&&y<=-.22)return .42;
+    if(x>=-3.48&&x<=9.34&&y>=3.81&&y<=4.45)return .51;
+    if(x>=1.28&&x<=3.75&&y>=-1.49&&y< -1.05)return y< -1.272?.149:.285;
     if(x>=-5.72&&x<=15.38&&y>=-6&&y<=11.65)
       return .014+.211*clamp((y-.12)/3.28)+.195*clamp((y-5.05)/2.61);
-    if(x>=-17.98&&x< -5.72&&y>=(x< -10.59?-4.46:-6)&&y<=11.36)return .014;
+    if(x>=-23.52&&x< -5.72&&y>=(x< -10.59?-4.46:-6)&&y<=11.36)return .014;
     if(abs(x)<=2.16&&y>=-13.52&&y< -6)return .006;
     const ground=height(x,y);
     if(x< -145||x>141||abs(y-road(x))>4.1)return ground;
@@ -328,7 +331,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   const silhouettes=[
     [-8.8,.85,1.13,1.12],[-14.7,.85,1.18,1.2],
     [-2.58,6.18,5.24,3.36],[8.84,4.79,5.32,2.78],
-    ...sites.filter(s=>s.id!=='lookout').map(s=>[s.x,s.y+(s.id==='market'?1.84:-2.1),5.43,2.12])
+    ...sites.filter(s=>s.id!=='lookout').map(s=>[s.x,s.y+(s.id==='market'?-1.84:-2.1),5.43,2.12])
   ];
   function addRoofLines(yards){
     for(const p of yards){

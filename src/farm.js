@@ -7,6 +7,10 @@ function makeFarm(saved,seed){
     log:[],cleared:-1,woodDay:-1,rest:-1,manure:0,pay:0}
   g.coal??=7;g.heat??=0;g.kang??=0;g.veg??=3;g.watered??=-1;g.warmDay??=-1;g.pickedDay??=-1;g.sheepFeed??=-1;g.hotMeal??=-1
   g.channel??='natural';g.yardClear??=false;g.pond??=0;g.banks??={potato:0,corn:0}
+  // Former saves tracked both a house pen and the roadside herd. Keep the
+  // most recent care dates for the single family herd without taking more hay.
+  g.feed=g.yardFeed=Math.max(g.feed??-1,g.yardFeed??-1)
+  g.watered=g.yardWater=Math.max(g.watered??-1,g.yardWater??-1)
   const c=meadowClimate(g.seed,{elevation:1815}),cal=()=>c.calendar(g.day),weather=()=>c.weather(g.day)
   // Instantaneous conditions are derived, never written to the save or applied twice to fields.
   let observedDay,observedHour,observation
@@ -115,13 +119,12 @@ function makeFarm(saved,seed){
   function ops(place=g.area){
     const w=weather(),a=cal(),list=[],mud=g.snow>6||w.mm>=10,curfew=a.season==='冬'?17.8:a.season==='夏'?20:19
     function add(id,label,target,energy,hrs,note,reason='',price=0,inside=false){
-      const cost=Math.ceil(energy*(inside?1:w.cost)*(g.snow>=2&&!g.yardClear&&['feed','store','wood'].includes(target)?1.22:1)),time=Math.round(hrs*(inside?1:1+(w.cost-1)*.54)*10)/10
+      const cost=Math.ceil(energy*(inside?1:w.cost)*(g.snow>=2&&!g.yardClear&&['yardfeed','store','wood'].includes(target)?1.22:1)),time=Math.round(hrs*(inside?1:1+(w.cost-1)*.54)*10)/10
       const block=reason||(price>g.coins?'钱不够':cost>g.energy?'体力不足，吃干粮或休息':time&&g.time<5.5&&place!=='room'?'天还没亮，稍后再下地':time&&g.time+time>(place==='room'?22:curfew)?'天快黑了，回家休息吧':'')
       list.push({id,label,target,cost,time,note,block,price})
     }
     if(place==='home'){
       add('inside','进屋','inside',0,0,'点炉、做饭、烧炕，进屋歇一歇')
-      if(g.watered!==g.day)add('drink','给牛添水','feed',4,.25,'给圈里的牛添一槽水')
       if(g.pickedDay!==g.day&&a.term>=7&&a.term<=16)add('garden','摘菜','garden',5,.4,'菜园收鲜菜 3 份，进屋能做饭',heavy(w)?'等风雨小些':'')
       for(const k of keys){
         const f=g.fields[k],name=cropNames[k],corn=k==='corn',water=f?f.water:g.soil
@@ -140,17 +143,16 @@ function makeFarm(saved,seed){
           }
         }
       }
-      if(g.pond>=14)add('ditch','疏通排水沟','gate',13,1.1,'排掉院子和田边的积水，降低冲刷风险',heavy(w)?'等风雨小些再去':g.snow>6?'等化雪后再清理':'')
-      if(g.snow>=2&&!g.yardClear)add('yard','清扫院内积雪','yard',11,.8,'清出屋门到牛圈的路，降低院里干活消耗')
+      if(g.pond>=14)add('ditch','疏通排水沟','sluice',13,1.1,'排掉院子和田边的积水，降低冲刷风险',heavy(w)?'等风雨小些再去':g.snow>6?'等化雪后再清理':'')
+      if(g.snow>=2&&!g.yardClear)add('yard','清扫院内积雪','yard',11,.8,'清出屋门到车棚的路，降低院里干活消耗')
       if(sum(g.bag))add('store','收成入库','store',7,.5,'搬运 '+sum(g.bag)+' 斤，入库后去集市卖')
-      if(g.feed!==g.day)add('feed','给牛群添草','feed',7,.5,'6 头牛 · 亲手喂 3 次攒 1 袋农肥',g.hay?'':'去合作社添草料')
       if(g.snow>=2&&g.cleared!==g.day)add('clear','清扫积雪','gate',12,.9,'清理出车道，减轻积雪带来的额外减速')
       if(a.season==='冬'||a.season==='秋'){
         if(g.woodDay!==g.day)add('wood','劈柴备冬','wood',15,1.3,'得 8 捆 · 严寒夜缺柴，体力少 17 点',heavy(w)?'风雪天先歇一歇':'')
         add('pickle','腌一坛菜','store',5,.7,'用 6 斤库存洋芋换菜腌制 · 集市卖 12 元',g.stock.potato<6?'库里洋芋不足':'',0,true)
       }
       for(const [dest,title,desc] of [['drain','向外排涝','分流雨水，减少积水和冲刷'],['cistern','往水窖蓄水','小雨也能补窖，满窖后溢流'],['potato','引向洋芋地','来水补墒，连雨时当心涝害'],['corn','引向玉米地','来水补墒，连雨时当心涝害'],['natural','恢复自然流向','撤去分水闸，让雨水顺坡流动']]){
-        if(dest!==g.channel)add('channel-'+dest,'改水道 · '+title,'gate',15,1.4,desc,
+        if(dest!==g.channel)add('channel-'+dest,'改水道 · '+title,'sluice',15,1.4,desc,
           heavy(w)?'等风雨小些再动土':g.snow>6||w.high<2?'等土解冻再动工':'')
       }
     }else if(place==='room'){
@@ -171,8 +173,8 @@ function makeFarm(saved,seed){
       add('eastfeed','给东棚的羊添草','eastfeed',5,.35,'草料 −1 · 四只羊',g.eastFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
       add('eastwater','给东棚的羊加水','eastwater',3,.23,'给东棚水槽加满水',g.eastWater===g.day?'已经加过水':'')
     }else if(place==='midpen'){
-      add('yardfeed','给中棚的牛添草','yardfeed',7,.5,'草料 −1 · 六头牛',g.yardFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
-      add('yardwater','给中棚的牛加水','yardwater',4,.25,'给中棚水槽加满水',g.yardWater===g.day?'已经加过水':'')
+      add('yardfeed','给自家牛添草','yardfeed',7,.5,'下坡中棚 · 六头牛 · 喂三次得一袋农肥',g.yardFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
+      add('yardwater','给自家牛加水','yardwater',4,.25,'给中棚水槽加满水',g.yardWater===g.day?'已经加过水':'')
     }else if(place==='coop'){
       add('seed','买种薯和玉米种','seed',1,.2,'两种各 1 份','',36,true)
       add('fert','买肥料','fert',1,.2,'肥料 2 袋','',28,true)
@@ -213,11 +215,10 @@ function makeFarm(saved,seed){
       case 'eastfeed':g.eastFeed=g.day;g.hay--;break
       case 'eastwater':g.eastWater=g.day;break
       case 'bale':g.baledDay=g.day;g.hay++;msg='晒好的草料已捆好，草料 +1';break
-      case 'yardfeed':g.yardFeed=g.day;g.hay--;break
-      case 'yardwater':g.yardWater=g.day;break
+      case 'yardfeed':g.feed=g.yardFeed=g.day;g.hay--;if(++g.manure>=3){g.fert++;g.manure=0;msg+=' · 得农肥 1 袋'}break
+      case 'yardwater':g.watered=g.yardWater=g.day;break
       case 'flock':g.sheepFeed=g.day;g.hay--;break
       case 'trough':g.sheepWater=g.day;break
-      case 'drink':g.watered=g.day;break
       case 'sleep':return advance(1)
       case 'sow':g.seeds[k]--;g.fields[k]={day:g.day,water:g.soil,progress:0,loss:0,damage:{},weed:false,fert:false};msg=cropNames[k]+'已播种，留意墒情和晚霜';break
       case 'fert':if(k){g.fert--;f.fert=true}else g.fert+=2;break
@@ -235,7 +236,6 @@ function makeFarm(saved,seed){
         break
       }
       case 'store':for(const k of keys){g.stock[k]+=g.bag[k];g.bag[k]=0}break
-      case 'feed':g.hay--;g.feed=g.day;if(++g.manure>=3){g.fert++;g.manure=0;msg+=' · 得农肥 1 袋'}break
       case 'clear':g.cleared=g.day;break
       case 'wood':g.woodDay=g.day;g.wood+=8;break
       case 'pickle':g.stock.potato-=6;g.jars++;break

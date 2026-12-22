@@ -4,6 +4,21 @@
   const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),floor=new THREE.Plane(new vec(0,1,0),0)
   let drag=null
   const surface=renderer.domElement
+  // A short tap only restores the controls. Dragging still moves the camera.
+  function clearFrame(value){
+    if(value&&(paused||chatting||document.querySelector('dialog[open]')))return
+    body.classList.toggle('clearFrame',value)
+    if(value){
+      $('#hideHUD').blur()
+      releaseTouch()
+    }
+    forceFrame=true
+  }
+  $('#hideHUD').onclick=()=>clearFrame(true)
+  const hudWatch=new MutationObserver(()=>{
+    if(body.classList.contains('clearFrame')&&(body.hasAttribute('data-talking')||document.querySelector('dialog[open]')))clearFrame(false)
+  })
+  hudWatch.observe(body,{attributes:true,subtree:true,attributeFilter:['open','data-talking']})
   function hitGround(e){
     pointer.set(e.clientX/innerWidth*2-1,1-2*e.clientY/innerHeight)
     ray.setFromCamera(pointer,camera)
@@ -28,7 +43,9 @@
     if(mode!=='map')surface.setPointerCapture(e.pointerId)
   }
   surface.onpointermove=e=>{
-    if(!drag||mode==='map')return
+    if(!drag)return
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true
+    if(mode==='map')return
     if(trip){
       rideLook=drag.t-(e.clientX-drag.x)*.006
       ridePitch=clamp(drag.p+(e.clientY-drag.y)*.004,-.24,.5);return
@@ -39,6 +56,8 @@
   surface.onpointercancel=()=>drag=null
   surface.onpointerup=e=>{
     const p=drag;drag=null
+    if(p?.moved)return
+    if(p&&body.classList.contains('clearFrame')&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=6){clearFrame(false);return}
     if(!p||chatting||testSky&&mode!=='map'||mode==='ride'||Math.hypot(e.clientX-p.x,e.clientY-p.y)>6)return
     if(camStyle===6&&mode==='play')return
     const q=hitGround(e)
@@ -47,7 +66,6 @@
     if(d2(q,transit.position())<1.7)return getIn()
     const loc=avail().find(a=>Math.hypot(q.x-a.px,q.y-a.py)<1.05)
     if(loc)choose(loc)
-    else if(home()&&q.x>=-17.65&&q.x<=-7.1&&q.y>1.74&&q.y<10.92)choose(feed)
     else if(d2(q,g)>160)navigate(q,'目标地点')
     else follow(q,false)
   }
@@ -67,6 +85,11 @@
   addEventListener('keydown',e=>{
     if(paused||e.metaKey||e.ctrlKey||e.altKey)return
     let k=e.key.toLowerCase()
+    if(k==='p'&&!chatting){if(!e.repeat)clearFrame(!body.classList.contains('clearFrame'));return}
+    if(body.classList.contains('clearFrame')&&['escape','e','j','t','f','h','m','v','g'].includes(k)){
+      clearFrame(false)
+      if(k==='escape')return
+    }
     if(k.startsWith('arrow')||k===' ')e.preventDefault()
     if(chatting){if(['escape','e'].includes(k))closeChat();return}
     if(testSky&&mode!=='map'){if(k==='escape')endPreview();return}

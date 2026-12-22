@@ -214,7 +214,7 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     },[0x916447,0x8a5c3e,0x916046,0x966a50][j%4])
   }
   site(7.3,-5.25,.014);border(0,0,0,3.3,.74,23)
-  site(-2.1,-.86,.014);border(0,0,0,2.5,.43,16)
+  site(-2.1,-.86,.42);border(0,0,0,2.5,.43,16)
   // The regional map supplies verified settlement footprints. The optional
   // template outbuildings on either side of the old farm are not part of it.
   if(!valley?.region){

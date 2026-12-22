@@ -3,7 +3,7 @@
 <h2 id="task"></h2><div id="desc"></div>
 <div class="energy"><span id="stamina"></span><i><b></b></i><span id="clock"></span></div>
 <div class="pair"><button id="go"></button><button id="work">农事</button></div></section>
-<div id="helpkeys"><kbd>WASD</kbd> 走路　<kbd>E</kbd> 互动　<kbd>M</kbd> 出行　<kbd>T</kbd> 天气　<kbd>J</kbd> 传送</div>
+<div id="helpkeys"><kbd>WASD</kbd> 走路　<kbd>E</kbd> 互动　<kbd>M</kbd> 出行　<kbd>T</kbd> 天气　<kbd>J</kbd> 传送　<kbd>P</kbd> 清屏</div>
 <div id="stick"><span></span></div>
 <div class="actions"><button id="house" class="frame">进屋 H</button><button class="frame" id="carBtn" title="上车自驾 V"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 11Q12 7 21 11M5 11l5 3 2 7 2-7 5-3"/><circle cx="12" cy="12" r="1"/></svg><span>上车自驾</span></button><button class="frame" id="inventory"></button><button id="interact" class="frame"><kbd>E</kbd><span>附近互动</span></button></div>
 <button id="pin" hidden></button><div id="tip" role="status" hidden></div>
@@ -15,7 +15,7 @@
 <section id="talk" class="click" hidden>
 <div class="row"><strong id="speaker"></strong><span id="bond"></span><button id="closeTalk" aria-label="结束对话">×</button></div>
 <p id="speech"></p><div id="responses"></div></section>
-<div class="journey click" hidden><div id="mapTabs"><button id="panVillage">Willowbank</button><button id="panOblique">斜看全村</button><button id="panYards">俯瞰院落</button><button id="panBanks">山梁梯田</button><button id="panFoot">坡脚看村</button><button id="panHome">自家院落</button><button id="panFarm">农院与棚圈</button><button id="panSlope">斜看沟谷</button><button id="panRegion">全部村落</button><button id="mapLabels">隐藏村名</button><select id="villageList" aria-label="选择村庄"></select><button id="moreStops">赶集出行</button><span id="road"></span></div>
+<div class="journey click" hidden><div id="mapTabs"><button id="panVillage">Willowbank</button><button id="panOblique">斜看全村</button><button id="panYards">俯瞰院落</button><button id="panBanks">山梁梯田</button><button id="panFoot">坡脚看村</button><button id="panHome">自家院落</button><button id="panWest">西邻与牛棚</button><button id="panFarm">农院与棚圈</button><button id="panSlope">斜看沟谷</button><button id="panRegion">全部村落</button><button id="mapLabels">隐藏村名</button><select id="villageList" aria-label="选择村庄"></select><button id="moreStops">赶集出行</button><span id="road"></span></div>
 <div id="routes" hidden></div><div id="walking"><label><input type="checkbox" id="navOnly">只标路</label><span id="walkMode">快速步行</span><div id="regions"></div></div><div class="row mapTools"><small>点村名到达 · 拖动旋转 · 右键平移 · 滚轮缩放</small><button id="centerMe">定位</button><button id="findCar">找车</button><button id="rescue">人车回家</button></div></div>
 <div id="ridebar" class="click" hidden><div class="row"><strong id="to"></strong><span id="speed"></span></div><i><b></b></i><div class="row"><small id="keysCar">W 前进　S 倒车　A D 转向</small><button id="manual">接管</button><button id="brake">刹车</button><button id="skip">抵达</button><button id="exitCar">下车 V</button></div></div>
 <button class="frame" id="driveMap" hidden>地图 M</button>
@@ -28,8 +28,8 @@
 <template id="guide">
 <h3>从谷雨开始种一季庄稼</h3>
 <p>点左下角的推荐任务，或点「农事」选活，人物会自己走到地头。先在两块地分别种洋芋和玉米，按墒情施肥、补水、排涝。秋收后要先入库，再用三轮车运到集市。开局仓里有往年的余粮，可以先试着卖一趟。</p>
-<p>点右上角天气图标看一周天气，回家可休息一天或快进。快进时每日照常结算，家人会用剩余的草料代喂，亲自喂牛才能攒农肥。库存用完后不代喂。大雪天先扫院子，严寒夜缺柴，次日体力会减少。</p>
+<p>点右上角天气图标看一周天气，回家可休息一天或快进。快进时每日照常结算，家人会用剩余的草料代喂，去下坡中棚喂自家的六头牛可以攒农肥。西边露天栏的牛由邻居照料。库存用完后不代喂。大雪天先扫院子，严寒夜缺柴，次日体力会减少。</p>
 <h3>过河、串门和过冬</h3><p>在院子里按 H 进屋，按 F 选点炉、添煤、做饭和烧炕。村民在车旁时，点人名交谈后选「捎一程」。按 M 打开地图，点村名或选库湾、坝上路、坡地、东梁可快速到达，勾「只标路」后自己沿路走。上车后选山路地点也会标路。小地图上蓝色为库湾，浅色线为山路。坡上的洋芋和川里的玉米与家中农事共用进度。点「节气」可预览四季。</p><h3>走路和乘车</h3><p>用 WASD 或方向键走路，按住 Shift 快走，拖动转向，滚轮缩放。也可点地面寻路或用手机摇杆。靠近后按 E 互动，F 选活，J 传送，G 观景，T 看天气和节气，C 切换镜头。按 M 选去处，按 V 上车或下车。自己开车用 W 前进，S 减速和倒车，A、D 转向，空格刹车。手机可同时按方向和油门。自动赶路途中也能接管。点地图空白处标路，停车后人物可以继续步行。想找回车点「找车」，卡住可用「人车回家」。点击村民头上的名字或走近按 E 交谈。</p>
 <p id="saveInfo"></p>
-<h3>Briar Valley</h3><p>顶部的一键传送可以带上车，按 J 也能打开。走路、开车或原地停留时，时间会自然流逝，夜里家家户户陆续亮灯。点天气图标可调节时间快慢。展开菜单、查看大地图和切到后台时暂停走时。</p><p>本作采用虚构地名，地图使用相对坐标。地形经过艺术调整，房屋和农事按玩法重建。天气为游戏模拟。</p>
+<h3>Briar Valley</h3><p>点右上角清屏或按 P 隐藏按钮，轻点画面、再按 P 或按 Esc 恢复。清屏时可以走动、开车或拖动镜头。顶部的一键传送可以带上车，按 J 也能打开。走路、开车或原地停留时，时间会自然流逝，夜里家家户户陆续亮灯。点天气图标可调节时间快慢。展开菜单、查看大地图和切到后台时暂停走时。</p><p>本作采用虚构地名，地图使用相对坐标。地形经过艺术调整，房屋和农事按玩法重建。天气为游戏模拟。</p>
 <small>@@ATTR@@<br>Contains modified Copernicus Sentinel data (2025).</small></template></div>
