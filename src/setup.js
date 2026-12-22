@@ -37,15 +37,23 @@
     else cargo(g.stock.potato,g.stock.corn,g.jars,g.supplies||0)
   }
   const spot=(id,x,y,px,py,h,dir)=>({id,x,y,px,py,h,dir})
-  const feed=spot('feed',5.05,-2.07,5.05,-.79,1.96,Math.PI)
+  const feed=spot('feed',-16.05,1.09,-16.05,2.53,1.96,Math.PI)
   const vehicle=spot('ride',-4.51,-1.41,-6.1,-1.45,1.47,-Math.PI/2)
-  const farm={id:'home',name:'Homestead',entry:[-4.51,-1.41],x:0,y:0,z:0,bounds:[-11.9,15.86,-17.6,10.1],
-    blocks:[[-10.8,-2,-6.39,-5.6],[2,15.9,-6.39,-5.6],[-10.86,-10.14,-6,10.85],[15.04,15.76,-6,10.85],[-10.6,15.4,10.1,10.9],
-    [-7.98,2.78,2.6,9.71],[-3.12,.16,1.58,3.1],[.06,1.91,.835,2.42],[-9.45,-8.27,1.05,2.44],[3.39,14.44,-1.59,7.82],[12.14,15,-4.18,-2.99],[-7.8,-4.86,-3.21,-.29],[-10.24,-8.83,-4.33,-2.46],
-    [2.51,4.51,-13.2,-7.05],[5.98,14.29,-13.2,-7.05]],
-    actions:[feed,vehicle,spot('inside',-1.52,1.25,-1.52,2.62,2.24,Math.PI),spot('yard',.55,-2,.55,-2.6,.5,0),spot('bankpotato',-1.61,-8.33,-2.27,-8.33,.55,-Math.PI/2),spot('bankcorn',5.23,-7.15,5.85,-7.15,.55,Math.PI/2),spot('potato',-3.06,-7.78,-3.2,-8.3,.56,0),spot('corn',5.23,-8.13,6,-8.16,1.39,Math.PI/2),
-    spot('store',.67,.52,.67,1.35,1.02,Math.PI),spot('wood',-8.1,.47,-8.55,1.16,1.18,-2.57),
-    spot('sleep',-1.51,1.3,-1.51,2.63,2.17,Math.PI),spot('gate',0,-5.3,0,-6.4,.54,0)]}
+  const farm={id:'home',name:'Homestead',entry:[-4.51,-1.41],x:0,y:0,z:0,bounds:[-18,15.86,-29,11.69],
+    blocks:[
+      [-10.8,-2,-6.39,-5.6],[2,15.9,-6.39,-5.6],[-10.7,-10.26,-6,-4.29],[-17.98,-15.95,-4.62,-4.31],[-12.52,-10.46,-4.62,-4.31],
+      [-18.06,-17.68,-4.47,11.65],[15.23,15.57,-6,11.68],[-17.92,15.41,11.36,11.66],
+      [-17.76,-6.66,1.73,11.14],[-9.56,-9.14,-4.22,.935],[-9.23,-8.51,-3.6,.21],
+      [-4.53,-4.19,-4.19,-3.87],[-4.53,-4.19,.59,.92],
+      [-3.51,6.106,-.405,2.811],[7.83,9.71,-.405,2.811],[-3.51,9.67,4.17,7.21],
+      [9.28,13.87,-1.51,8.81],[10.5,13.98,-2.37,-1.4],[-4.79,9.47,9.02,11.67],
+      [1.25,3.79,-1.42,-.22],[-3.39,-.81,-1.13,-.6],[5.55,9.05,-5.63,-4.88]
+    ],
+    actions:[feed,vehicle,spot('inside',2.52,-1.84,2.52,-.44,2.27,Math.PI),spot('yard',.55,-2,.55,-2.6,.5,0),spot('bankpotato',-1.61,-8.33,-2.27,-8.33,.55,-Math.PI/2),spot('bankcorn',5.23,-7.15,5.85,-7.15,.55,Math.PI/2),spot('potato',-3.06,-7.78,-3.2,-8.3,.56,0),spot('corn',5.23,-8.13,6,-8.16,1.39,Math.PI/2),
+    spot('store',4.12,8.09,4.12,9.17,1.93,Math.PI),spot('wood',12.92,-2.86,12.96,-2.08,.88,Math.PI),
+    spot('sleep',2.52,-1.84,2.52,-.44,2.17,Math.PI),spot('gate',0,-5.3,0,-6.4,.54,0)]}
+  const kitchenEntry={...spot('kitchen',8.75,-.86,9.53,-.55,1.67,Math.PI/2),label:'进厨房'}
+  farm.actions.push(kitchenEntry)
   const places=[farm,...away],lookup=id=>places.find(s=>s.id===id),home=()=>g.area==='home'
   const land=createLand(world,height,transit,places,valley)
   const ground=(x,y)=>x>8000?0:land.ground(x,y),wild={id:'wild',name:'Backcountry',actions:[],blocks:[],x:0,y:0,z:0,entry:[0,0]}
@@ -85,6 +93,10 @@
   let barriers=site().blocks
   if(g.car&&[g.car.x,g.car.y,g.car.yaw].every(Number.isFinite))transit.setPark(g.car.x,g.car.y,g.car.yaw)
   else transit.park(home()||!lookup(g.area)?'home':g.area)
+  // Recover only vehicles left inside a new wall by an earlier version.
+  if(g.car&&Math.abs(g.car.x)<20&&Math.abs(g.car.y)<14&&!land.canDrive(g.car.x,g.car.y,g.car.yaw)){
+    transit.park('home');g.dock='home'
+  }
   function ok(x,y){
     if(inside())return indoor.free(x,y)
     if(!land.free(x,y)||!settlements.free(x,y,.22)||!gardens.free(x,y,.23)||blossoms.free?.(x,y,.23)===false)return false
@@ -109,7 +121,7 @@
     return null
   }
   if(inside()&&!indoor.free(g.x,g.y))[g.x,g.y]=indoor.entry
-  if(g.inTransit||!ok(g.x,g.y))Object.assign(g,offSeat()||{x:0,y:-1.7})
+  if(g.inTransit||!ok(g.x,g.y))Object.assign(g,home()&&!g.inTransit?{x:.05,y:-1.69}:(offSeat()||{x:0,y:-1.7}))
   delete g.inTransit
   const updateBanks=createBunds(THREE,scene,world,ground)
   const villagers=createVillagers(THREE,scene,root,ground,setupMotion,{sites:villageSpots.filter(v=>v.id!=='ham0'),ok,clear})
@@ -129,7 +141,7 @@
     const [v,k]=op.id.split('-')
     if(v==='feed'||v==='flock'||v==='eastfeed'||v==='yardfeed')return 'feed'
     if(['rest','sleep','eat','view','inside','out','warm','night'].includes(v))return 'rest'
-    if(k||['clear','yard','ditch','wood'].includes(v))return 'harvest'
+    if(k||['clear','yard','ditch','wood','garden'].includes(v))return 'harvest'
     if(v==='sell')return 'sell'
     return 'store'
   }
@@ -189,6 +201,7 @@
   function choose(q){
     if(mode!=='play'||job)return
     if(q.penDoor)return handleGate(q.penDoor)
+    if(q.id==='kitchen')return follow({...kitchenEntry,id:'inside',viaKitchen:true})
     if(q.id==='ride')return getIn()
     if(q.npc)return visit(q.npc)
     const op=operations.filter(t=>t.target===q.id)
@@ -214,7 +227,7 @@
     if(t.penDoor)return handleGate(t.penDoor)
     if(t.npc)return converse(t.npc)
     if(t.destination)return board(t.destination,t.guest)
-    if(t.id==='inside'||t.id==='out'){switchRoom(t.id==='inside');return}
+    if(t.id==='inside'||t.id==='out'){if(t.id==='inside')g.kitchenDoor=!!t.viaKitchen;switchRoom(t.id==='inside');return}
     job=t;actionT=0;g.yaw=t.dir;sync()
   }
   function finish(){

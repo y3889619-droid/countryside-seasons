@@ -44,12 +44,15 @@
   function centerMap(local=false,view='valley'){
     const p=self(),q=camera.aspect,factor=clamp(1.57/q,1,view==='wide'?2.31:3.25)
     const target=controls.target,span=view==='wide'?7400:view==='slope'?1120:local?215:1740
-    const yards=view==='yards'||view==='farm'||view==='foot'||view==='banks'
+    const yards=view==='house'||view==='yards'||view==='farm'||view==='foot'||view==='banks'
     if(yards||body.classList.contains('mapYards')){
       body.classList.toggle('mapBare',yards);body.classList.toggle('mapYards',yards)
       setText('#mapLabels',yards?'显示村名':'隐藏村名')
     }
-    if(view==='banks'){
+    if(view==='house'){
+      target.set(.1,1.5,1.9+(factor-1)*1.73)
+      camera.position.copy(target).add(new vec(-7.8,28,15.8).multiplyScalar(Math.max(1,factor*.89)))
+    }else if(view==='banks'){
       target.set(576,78,-217+(factor-1)*101)
       camera.position.copy(target).add(new vec(46,654,128).multiplyScalar(Math.max(1,factor*.93)))
     }else if(view==='foot'){
@@ -73,6 +76,7 @@
   }
   $('#panBanks').onclick=()=>centerMap(false,'banks')
   $('#panFoot').onclick=()=>centerMap(false,'foot')
+  $('#panHome').onclick=()=>centerMap(false,'house')
   $('#panFarm').onclick=()=>centerMap(false,'farm')
   $('#panYards').onclick=()=>centerMap(false,'yards')
   $('#panVillage').onclick=()=>centerMap()

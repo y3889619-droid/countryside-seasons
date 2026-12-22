@@ -265,7 +265,13 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     const record={x,y,h,kind,radius:thick*1.24}
     trunks.get(cell).push(record);plantings.push(record)
     const foot=new V(x,z-.22,-y),start=new V(x,z,-y)
-    const step=(p,a,l,r)=>p.clone().add(new V(l*cos(a)*h,r*h,l*sin(a)*h))
+    // The apricot beside the kitchen has been pruned back on the wall side.
+    const byKitchen=homeRoot&&kind===APRICOT
+    const step=(p,a,l,r)=>{
+      const q=p.clone().add(new V(l*cos(a)*h,r*h,l*sin(a)*h))
+      if(byKitchen)q.x=max(q.x,x-.11+min(.59,(q.y-z)*.31))
+      return q
+    }
     const theta=rand()*6.283
     const lower=step(start,theta,column?.007:.026,.176+rand()*.032)
     const joint=step(lower,theta+2,column?.009:.042,fruit?.095:willow?.119:.164)
@@ -354,8 +360,9 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     }
   }
   const region=valley.region
-  const wallTrees=[[-8.81,1.81,3.43,APPLE],[17.61,3.43,12.69,POPLAR],[19.34,-4.66,8.92,ELM]]
+  const wallTrees=[[14.53,2.1,3.43,APRICOT],[17.61,3.43,12.69,POPLAR],[19.34,-4.66,8.92,ELM]]
   function protectedSite(x,y,r){
+    if((x> -5.6&&x<10.5&&y> -25.5&&y< -20)||(abs(x)<1.3&&y> -30&&y< -19))return true
     if(hypot(x-40,y-18)<16+r)return true
     if(x> -27-r&&x<44+r&&y> -99-r&&y< -43+r)return true
     if(x> -80-r&&x< -45+r&&y> -10-r&&y<21+r)return true

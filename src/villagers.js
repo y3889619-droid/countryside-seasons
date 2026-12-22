@@ -9,9 +9,9 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
   // Width, stature and head dimensions are independent so an older neighbour
   // can be shorter and stockier without shrinking his face or hands.
   const data=[
-    ['shu','高叔','邻家农户','home',[2.6,-3.55,4.65,-3.38],-2.14,
+    ['shu','高叔','邻家农户','home',[4.52,-4.13,7.66,-4.02],-2.14,
       {age:56,build:1.069,h:.971,coat:0x766542,arms:0x635637,pants:0x353834,hair:0x413831,cap:0x293b39,stubble:.54,mouth:1,vest:0x63573d}],
-    ['aunt','孙婶','菜农','home',[-3.95,.07,-5.38,.53],.67,
+    ['aunt','孙婶','菜农','home',[9.63,-3.52,12.27,-2.31],-1.02,
       {woman:1,age:49,build:.91,h:.916,coat:0x893f4e,arms:0x783745,pants:0x38313b,hair:0x282325,bun:1,scarf:0xb57562,floral:1}],
     ['vendor','周姐','菜摊摊主','market',[-49.36,1.78,-48.07,1.78],-.28,
       {woman:1,age:41,build:.954,h:.939,coat:0x335951,arms:0x3b6862,pants:0x343737,hair:0x221d1d,tail:1,apron:0xb68c56,band:0x914736}],
@@ -448,8 +448,20 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
         if(street){ax=0;ay=a.sign}
         else if(radius<.01){ax=cos(car.yaw||0);ay=sin(car.yaw||0)}
         const step=min(2.30-radius,dt*1.78)
+        // Follow the open strip between the steps, kitchen and flower beds
+        // when the trike backs a resident against an edge of the courtyard.
+        if(p.area==='home'&&trail[0]!==trail[2]){
+          const west=n===0?4.25:9.55,east=n===0?8.78:13.62
+          const clear=(u,v)=>u>=west&&u<=east&&v>=-4.36&&v<=-1.89
+          if(!clear(p.x+ax*step,p.y+ay*step)){
+            const side=dx<0?-1:1
+            const options=[[side,0],[-side,0],[0,dy<0?-1:1],[0,dy<0?1:-1]]
+            const turn=options.find(([u,v])=>dx*u+dy*v>=0&&clear(p.x+u*step,p.y+v*step))
+            ;[ax,ay]=turn||[0,0]
+          }
+        }
         p.x+=ax*step;p.y+=ay*step
-        speed=1.4;goal=atan2(ax,-ay)
+        if(ax||ay){speed=1.4;goal=atan2(ax,-ay)}
       }else if(!active){
         const near=!driving&&distance<2.34
         if(near)goal=atan2(px-p.x,p.y-py)

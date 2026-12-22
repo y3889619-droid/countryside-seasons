@@ -41,16 +41,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
     return false;
   }
 
-  // The old map blocked its parked trike and both entire maize beds.
-  // Plants, unlike the masonry and the feed trough, can be walked through.
-  for(const rect of home.blocks){
-    const [l,r,b,t]=rect;
-    if(l< -6.12&&r> -6.12&&b< -1.49&&t> -1.49)continue;
-    if(t< -7&&l>2)continue;
-    box(l,r,b,t);
-  }
-  // Bench and wash stand below the windows.
-  box(-6.08,-3.33,2.33,2.66);
+  for(const rect of home.blocks)box(...rect);
   for(const site of stations){
     const {x,y,z,id,bounds:[l,r,b,t]}=site;
     const s=y>transit.road(x)?1:-1, edge=s>0?b:t, half=(r-l)*.5;
@@ -155,8 +146,6 @@ function createLand(world,terrainHeight,transit,places,valley) {
   function ground(x,y){
     let z=transit.surface(x,y);
     if(x< -275||x>225||y< -154||y>75)return z;
-    // The unfenced apron under the farm is slightly above the DEM.
-    if(x>=-20&&x<=23&&y>=-15&&y<=18)z=max(-.009,z);
     const cell=floors.get(key(floor(x),floor(y)));
     if(cell)for(const q of cell){
       const dx=x-q.ax,dy=y-q.ay;
@@ -181,8 +170,9 @@ function createLand(world,terrainHeight,transit,places,valley) {
     return z;
   }
   function area(x,y){
-    if((x>=-10.72&&x<=15.62&&y>=-6.32&&y<=10.72)||
-       (x>=-12.14&&x<=14.3&&y>=-13.55&&y< -6.32))return 'home';
+    if((x>=-17.98&&x<=15.62&&y>=-4.61&&y<=11.65)||
+       (x>=-17.98&&x<=15.62&&y>=-13.55&&y< -4.61)||
+       (x>=-10&&x<=13&&y>=-29&&y<=-13.54))return 'home';
     for(const {site,s,edge} of approaches){
       const [l,r,b,t]=site.bounds;
       if((x>=l&&x<=r&&y>=b&&y<=t)||

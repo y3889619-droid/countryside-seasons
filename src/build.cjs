@@ -3,7 +3,7 @@ const p=(...f)=>path.join(__dirname,...f),get=f=>fs.readFileSync(p(f),'utf8')
 const orig=get('viewer.txt'),split=orig.split(/\r?\n/)
 const out=p('../Seasons-in-the-Countryside.html'),pathlib=f=>get('../vendor/three/'+f)
 const lib={three:pathlib('build/three.module.min.js'),utils:pathlib('examples/jsm/utils/BufferGeometryUtils.js'),gltf:pathlib('examples/jsm/loaders/GLTFLoader.js'),orbit:pathlib('examples/jsm/controls/OrbitControls.js')}
-const base=__dirname,glb=require('node:zlib').gunzipSync(Buffer.concat(Array.from({length:4},(_,i)=>fs.readFileSync(path.join(base,'../assets/farm-'+i+'.bin')))))
+const base=__dirname,glb=require('node:zlib').gunzipSync(Buffer.concat(Array.from({length:5},(_,i)=>fs.readFileSync(path.join(base,'../assets/farm-'+i+'.bin')))))
 if(glb.readUInt32LE(8)!==glb.length)throw Error('truncated glb')
 const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
 if ([...json.images,...json.buffers].some(q=>q.uri))throw Error('external file')

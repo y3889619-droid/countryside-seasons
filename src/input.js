@@ -47,7 +47,7 @@
     if(d2(q,transit.position())<1.7)return getIn()
     const loc=avail().find(a=>Math.hypot(q.x-a.px,q.y-a.py)<1.05)
     if(loc)choose(loc)
-    else if(home()&&q.x>=3.45&&q.x<=14&&q.y>-1.58&&q.y<7.6)choose(feed)
+    else if(home()&&q.x>=-17.65&&q.x<=-7.1&&q.y>1.74&&q.y<10.92)choose(feed)
     else if(d2(q,g)>160)navigate(q,'目标地点')
     else follow(q,false)
   }

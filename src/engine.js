@@ -32,11 +32,11 @@
   function setCam(v){
     if(v===0&&g.area==="wild")v=1
     camStyle=v
-    distance=[home()?13.8:11.8,home()?5.45:5.1,1.55,9,18.8][v]
-    az=v===0?facing()+.135:v===2?g.yaw+.166:v===3?-1.05:v===4?.22:facing()
+    distance=[home()?16.9:11.8,home()?5.45:5.1,1.55,9,18.8][v]
+    az=v===0?facing()+(home()?-.225:.135):v===2?g.yaw+.166:v===3?-1.05:v===4?.22:facing()
     if(inside()){distance=v===0?9.22:v===2?1.61:3.68;az=v===2?g.yaw+.22:.045;pitch=v===0?.538:v===2?.094:.43;return}
     if(v===5){distance=locationId==='peak'?86:locationId==='gully'?72:54;az=g.yaw+Math.PI;pitch=locationId==='peak'?.43:locationId==='gully'?.27:.38;return}
-    pitch=v===0?(home()?.06:.11):v===2?.021:v===3?.25:v===4?.48:.034
+    pitch=v===0?(home()?.244:.11):v===2?.021:v===3?.25:v===4?.48:.034
   }
   function lookUpSky(h,term,preview=false){
     const v=meadowSunDirection(h,term),sign=v[1]<-.075?-1:1
@@ -69,7 +69,7 @@
       aimAt.set(x,Math.max(ground(g.x,g.y),ground(x,y))+1.75,-y)
     }
     else if(camStyle===4)aimAt.set(1,.9,8.86)
-    else if(whole)aimAt.set(home()?1.91:s.x,home()?2.21:s.z+1.94,home()?.17:-s.y)
+    else if(whole)aimAt.set(home()?1.95:s.x,home()?1.59:s.z+1.94,home()?.04:-s.y)
     else aimAt.set(g.x,ground(g.x,g.y)+(camStyle===2?1.458:camStyle===3?1.53:1.52),-g.y)
     const f=instant?1:1-Math.exp(-8*dt)
     at.lerp(aimAt,f)
@@ -79,9 +79,25 @@
       const lift=Math.max(0,ground(dest.x,-dest.z)+1.13-dest.y)
       dest.y+=lift;at.y+=lift
     }
+    let closeView=false
+    // Keep the farmer visible in the passage, under the carport and in the small north yard.
+    if(home()&&!whole&&camStyle!==4&&g.x>=-18&&g.y>-5.61&&g.y<11.65){
+      const hits=(x,y)=>farm.blocks.some(([l,r,b,t])=>x>l-.08&&x<r+.08&&y>b-.08&&y<t+.08)
+      const roof=(x,y)=>x> -9.64&&x< -4.1&&y>-4.31&&y<1.1||x>5.92&&x<8.05&&y>-.44&&y<2.95
+      for(let i=1;i<=48;i++){
+        const t=i/48,x=at.x+(dest.x-at.x)*t,y=-(at.z+(dest.z-at.z)*t)
+        if(hits(x,y)||roof(x,y)&&at.y+(dest.y-at.y)*t>2.27){
+          const fraction=Math.max(.026,(i-1.6)/48)
+          closeView=dest.distanceTo(at)*fraction<1.46
+          dest.lerpVectors(at,dest,closeView?.028:fraction)
+          break
+        }
+      }
+    }
     dest.y=Math.max(dest.y,ground(dest.x,-dest.z)+.47)
-    camera.position.lerp(dest,f);camera.lookAt(at)
-    camera.fov+=((inside()&&whole?50:camStyle===5?54:whole?56:camStyle===2?27:camStyle===3?60:inside()?48:61)-camera.fov)*f;camera.updateProjectionMatrix()
+    camera.position.lerp(dest,closeView?1:f);camera.lookAt(at)
+    camera.near=closeView?.53:.065
+    camera.fov+=((closeView?76:inside()&&whole?50:camStyle===5?54:whole?56:camStyle===2?27:camStyle===3?60:inside()?48:61)-camera.fov)*f;camera.updateProjectionMatrix()
     wall.visible=!home()||whole||camStyle===4||!((g.y>-5.5&&camera.position.z>5.74)||(g.y<-6.1&&camera.position.z<6.1))
     get('SideWall').visible=!home()||whole||camera.position.x>=-10.1&&camera.position.x<=15.3
     updateCrops(g.fields,g.day,home()&&!whole&&camStyle!==4&&g.y>-12.97&&camera.position.z>6.82&&camera.position.x>1.68&&camera.position.x<15)
@@ -93,6 +109,7 @@
     pin.hidden=(t.id==='ride'&&d2(t,g)>22)||t.id==='scenery'||!!testSky||!!job||!!autoDest||camStyle>1||pos.z>1||pos.z<0||x<59||x>innerWidth-55||y<98||y>innerHeight-53||(innerWidth>700?x<360&&y>innerHeight-210:x<305&&y<249)
     if(!pin.hidden){pin.style.left=x+'px';pin.style.top=y+'px'}
   }
+  const carport=get('HouseCarport')
   function atmosphere(dt){
     if(!inside()&&(forceFrame||elapsed-lastHud>.23)){
       lastHud=elapsed;const s=self()
@@ -101,6 +118,8 @@
       skyFX.update({...state,rumble:()=>sounds.call("thunder"),high:camStyle===5||camStyle===6,range:mode==='map'?camera.position.distanceTo(controls.target):null,mode,x:s.x,y:s.y})
     }
     if(!inside())skyFX.tick(dt,elapsed)
+    // Lift the canopy only while looking down on the parked vehicle from above it.
+    if(carport)carport.visible=!(mode==='ride'&&camera.position.y>2.25&&Math.abs(transit.position().x+6.87)<3.3&&Math.abs(transit.position().y+1.6)<3.36)
     lifeFrame(dt)
     if(flash>0){flash=Math.max(0,flash-dt*.93);surface.style.opacity=1-flash}
     if(elapsed>toastUntil)$('#tip').hidden=true
@@ -123,7 +142,7 @@
     }
     requestAnimationFrame(frame)
   }
-  detectArea();setCam(home()&&(g.y<-4||g.x<-4.8||g.x>6)?1:0)
+  detectArea();setCam(home()&&(g.y<-4||g.y>0||g.x<-4.8||g.x>6)?1:0)
   root.rotation.y=g.yaw
   clockHUD(.016);save();locomote(.016);camFollow(.016,true);neighborFrame(.016);atmosphere(.016)
   renderer.shadowMap.needsUpdate=true

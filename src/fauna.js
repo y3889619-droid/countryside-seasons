@@ -252,6 +252,11 @@ function createFauna(THREE,scene,world,ground,valley){
     return {o,pose:rigImported(o,0,i===5?.684:1),x:o.position.x,y:-o.position.z,yaw:i===3?1.24:i===4?-1.015:i===5?1.04:0,
       step:0,next:0,mood:0,drink:false,timer:0,stage:0}
   })
+  // The front left cow stays at the manger. Measure the drinking lane from
+  // that anchor so it moves together with the imported barn and trough.
+  const byManger=(dx,dy)=>[cattle[0].x+dx,cattle[0].y+dy]
+  const drinkRoute=[[6.35,2.25],[6.81,1.87],[7.17,1.79],[6.39,2.50],[6.41,4.36]].map(([dx,dy])=>byManger(dx,dy))
+  const drinkSound=byManger(8.35,1.73)
   function advanceAnimal(a,x,y,speed,limit=.065){
     const dx=x-a.x,dy=y-a.y,d=hypot(dx,dy)
     if(d<limit)return 0
@@ -261,7 +266,8 @@ function createFauna(THREE,scene,world,ground,valley){
     a.x+=dx*amt/d;a.y+=dy*amt/d
     return amt
   }
-  const dogRoute=[[1.31,-.04],[2.37,-.83],[2.12,-2.16],[.52,-3.52],[-.43,-4.33],[.48,-2.42]]
+  const dogRoute=[[-3.45,-2.36],[-3.29,-3.72],[-2.37,-4.46],[-1.28,-3.88],[-1.53,-2.46],[-2.84,-2.11]]
+  Object.assign(dog,{x:-1.66,y:-2.28,yaw:1.61})
   const strangers=new Map()
   let barkEnd=-1,barkReady=0,barkAim=0,another=-1
   function watchDog(){
@@ -285,7 +291,7 @@ function createFauna(THREE,scene,world,ground,valley){
     const bark=clock<barkEnd,rest=late&&!bark&&d>3.6
     a.delay-=dt
     let stride=0
-    if(bark||d<2.6)a.yaw+=clamp(angle((bark?barkAim:aim)-a.yaw),-dt*4.8,dt*4.8)
+    if(bark||d<1.28)a.yaw+=clamp(angle((bark?barkAim:aim)-a.yaw),-dt*4.8,dt*4.8)
     else if(!rest&&a.delay<=0){
       const [x,y]=dogRoute[a.index]
       stride=advanceAnimal(a,x,y,a.speed)
@@ -312,14 +318,15 @@ function createFauna(THREE,scene,world,ground,valley){
   // The hens and heavier domestic ducks share the open apron. Staggered
   // feeding pauses and separate lanes keep them from marching in lockstep.
   const trike=world.getObjectByName('Trike')
-  const yardDucks=[[-1.44,-3.18],[-.76,-3.75],[.32,-4.32]].map(([x,y],n)=>{
+  const yardDucks=[[-.85,-3.55],[.12,-3.89],[.89,-4.48]].map(([x,y],n)=>{
     const {o,rig}=fowl('Farm duck '+(n+1),4,n,false)
     return {o,pose:rig,x,y,yaw:.36+n*.67,speed:.405+n*.019,step:0,next:0,duck:true}
   })
   const poultry=[...hens,...yardDucks]
   counts.farmDucks=yardDucks.length
   for(const [n,h] of poultry.entries()){
-    h.index=h.duck?3:1;h.dir=1;h.seed=n*2.13+.31
+    if(!h.duck)Object.assign(h,{x:2.54+.82*n,y:n===1?-3.23:-2.52,yaw:-.6})
+    h.index=h.duck?3:2;h.dir=1;h.seed=n*2.13+.31
     h.delay=n===0?.36:.9+rnd(n+.1)*3.4;h.rest=0;h.walk=0
   }
   function yardBirdStep(h,n,shelter){
@@ -328,16 +335,16 @@ function createFauna(THREE,scene,world,ground,valley){
     if(h.shelter!==shelter){
       h.shelter=shelter
       if(shelter){
-        h.index=h.y< -6.8?4:h.y< -4.6?3:h.y< -3?2:h.y< -1.15?1:0
+        h.index=h.y< -6.8?4:h.y< -4.6?3:h.x<3.95&&h.y< -3.25?2:h.y< -1.76?1:0
         h.dir=-1;h.delay=0;h.goal=null
       }else if(h.dir<0&&h.index===0){h.dir=1;h.index=1;h.delay=rnd(n+clock);h.goal=null}
     }
     h.delay-=dt
     if(!h.goal){
-      // Pass through the actual gate before scratching on the open verge.
-      const [x,y]=[[-3.18+lane,h.duck?-.13:.83],[-2.24+lane,-1.31],
-        [-.54+1.83*lane,-3.11],[lane,-4.63],[lane,-6.79],[lane,-8.18]][h.index]
-      const shift=shelter&&h.index===0?0:h.index===2?.92:.27
+      // Roost along the east eaves, then skirt the steps on the way out.
+      const [x,y]=[[4.55+n*.79,-.82],[4.83+(lane+.91)*.92,-2.42],
+        [2.06+1.35*lane,-3.31],[lane,-4.63],[lane,-6.79],[lane,-8.18]][h.index]
+      const shift=shelter&&h.index===0?0:h.index===2?.43:.21
       h.goal={x:x+shift*(2*rnd(clock+h.seed)-1),y:y+shift*.7*(2*rnd(clock-n)-1),
         until:clock+3+hypot(x-h.x,y-h.y)/h.speed}
     }
@@ -374,9 +381,11 @@ function createFauna(THREE,scene,world,ground,valley){
       h.x+=snap*dx;h.y+=snap*dy
       if(hypot(dx,dy)>.29)h.yaw+=clamp(angle(atan2(dx,-dy)-h.yaw),-dt*4,dt*4)
     }
-    h.y=clamp(h.y,-8.57,1.1)
-    const narrow=soft(-h.y,4.46,5.28)
-    h.x=clamp(h.x,lerp(-4.45,-1.35,narrow),lerp(2.46-3.08*soft(h.y,-1.62,.28),1.35,narrow))
+    // Keep away from the steps, flower beds and trike shed. Follow the
+    // gate jambs even when another bird or the player pushes across a lane.
+    h.y=clamp(h.y,h.x>5.16?-4.38:-8.57,h.x<4.22?-1.86:-.63)
+    const narrow=soft(-h.y,4.25,5.28)
+    h.x=clamp(h.x,lerp(-3.78,-1.35,narrow),lerp(8.96,1.35,narrow))
     const stride=hypot(h.x-oldX,h.y-oldY)
     h.step+=stride*(h.duck?24:33)
     h.walk=lerp(h.walk,clamp(stride/max(.001,dt*h.speed)),1-exp(-11*dt))
@@ -489,10 +498,9 @@ function createFauna(THREE,scene,world,ground,valley){
       let stride=0
       if(i===4){
         // Clear turning circle between the calf, the hay bales and the wall.
-        const route=[[11.40,3.04],[11.86,2.66],[12.22,2.58],[11.44,3.29],[11.46,5.15]]
         if(!a.stage&&clock>a.timer&&(S.watered||clock>16))a.stage=1
         if(a.stage){
-          const [x,y]=route[a.stage-1]
+          const [x,y]=drinkRoute[a.stage-1]
           if(a.drink){
             a.yaw+=clamp(angle(1.37-a.yaw),-dt,dt)
             if(clock>a.timer){a.stage++;a.drink=false}
@@ -501,7 +509,7 @@ function createFauna(THREE,scene,world,ground,valley){
             if(hypot(x-a.x,y-a.y)<.087){
               if(a.stage===3){
                 a.drink=true;a.timer=clock+6.5
-                call('splash',13.4,2.52,.48,8)
+                call('splash',...drinkSound,.48,8)
               }else if(a.stage===5){a.stage=0;a.timer=clock+29}
               else a.stage++
             }

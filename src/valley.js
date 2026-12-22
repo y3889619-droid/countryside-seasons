@@ -116,6 +116,8 @@ function createValley(THREE,scene,world){
       lineIndex.get(k).push(entry)
     }
   }
+  // The short paved spur beside the western yard meets the through road downhill.
+  roads.push({points:[[-14.26,-4.38],[-14.51,-6.36],[-15.08,-8.16],[-16.32,-10.69],[-18.15,-12.83],[-19.48,-13.83]],width:2.78,surface:'concrete',excludeHomes:true})
   const paths=[]
   for(const r of roads){
     const p=r.points.filter((a,i,l)=>!i||hypot(a[0]-l[i-1][0],a[1]-l[i-1][1])>.13)

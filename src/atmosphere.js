@@ -375,6 +375,32 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
           float exposure=.998+.41*(relief.a-.5)+.30*(.5-relief.r);
           pigment*=mix(1.,exposure,smoothstep(12.,69.,length(xz)));
         }
+        // Contact shade in the inner courts. Sample in metres so it stays fixed on the walls.
+        if(abs(xz.x)<18.2 && xz.y> -11.72 && xz.y<6.1){
+          vec2 xy=vec2(xz.x,-xz.y);
+          if(xjKind==0.){
+            vec2 wallUV=vec2(xy.x+xy.y,xjPt.y);
+            float fleck=xjNoise(wallUV*19.)*.36+xjNoise(wallUV*5.3)*.39+xjNoise(wallUV*1.8)*.25;
+            float foundation=.24+.31*smoothstep(1.,8.,xy.y);
+            float low=1.-smoothstep(foundation,foundation+.74,xjPt.y);
+            float recess=smoothstep(2.71,3.08,xy.y)*(1.-smoothstep(3.19,3.76,xjPt.y));
+            float under=min(smoothstep(5.94,6.19,xy.x),1.-smoothstep(7.68,7.97,xy.x))*
+              smoothstep(-.23,.46,xy.y)*(1.-smoothstep(2.29,2.84,xy.y))*(1.-smoothstep(2.58,2.77,xjPt.y));
+            pigment*=mix(1.,.80+.37*fleck,xjFine)*(1.-.23*low-.17*recess-.27*under);
+          }
+          if(xjPaved){
+            float a=length(max(abs(xy-vec2(1.27,1.26))-vec2(4.73,1.48),0.));
+            float b=length(max(abs(xy-vec2(8.83,1.26))-vec2(.89,1.48),0.));
+            float c=length(max(abs(xy-vec2(3.1,5.775))-vec2(6.55,1.325),0.));
+            float d=length(max(abs(xy-vec2(11.74,3.73))-vec2(2.06,5.06),0.));
+            float e=length(max(abs(xy-vec2(2.35,10.42))-vec2(7.1,1.22),0.));
+            float corner=min(min(a,b),min(c,min(d,e)));
+            float shade=1.-smoothstep(.0,.87,corner);
+            float shelter=1.-smoothstep(0.,1.05,length(max(abs(xy-vec2(-6.88,-1.6))-vec2(2.13,2.01),0.)));
+            float gate=smoothstep(5.95,6.46,xy.x)*(1.-smoothstep(7.38,8.,xy.x))*smoothstep(-.7,.41,xy.y)*(1.-smoothstep(2.34,3.18,xy.y));
+            pigment*=1.-.33*shade-.21*shelter-.39*gate;
+          }
+        }
         // Project storm cloud shadows in metres along the regional wind.
         if(xjAir.x>.15){
           vec2 windUV=xz-xjFlow.xy;
@@ -414,7 +440,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
       else if(/Grove|疏林|公路两旁/.test(name))kind=2
       else if(/LoessPotato|LoessMaize|FurrowEdges|PotatoLeaves|^Maize |^Harvest/.test(name))kind=4
       else if(/晒场|村道|公路|道路|路面|乡道|步道|Driveway|Road|Lane|^Place | Place /.test(name))kind=5
-      else if(/FrontWall|SideWall|村宅|蔬菜棚|乡间新居|^Store |^Hay /.test(name)&&!/玻璃|保温管/.test(name))kind=0
+      else if(/FrontWall|SideWall|HouseBrick|HouseCarport|HouseKitchen|HouseStores|村宅|蔬菜棚|乡间新居|^Store |^Hay /.test(name)&&!/玻璃|保温管/.test(name))kind=0
       else return
     }
     if(kind===2||kind===3){leafIndex(o,name);if(!o.geometry.attributes.xjFlex)return}

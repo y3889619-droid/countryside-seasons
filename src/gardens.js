@@ -3,7 +3,10 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
   const T=THREE,{sin,cos,abs,max,min,hypot,PI}=Math,V=T.Vector3
   const v=(x,y,h)=>new V(x,h,-y),up=v(0,0,1)
   const garden=new T.Group();garden.name='菜畦与果园';scene.add(garden)
-  const spots=[{id:'garden',name:'菜园',x:6.63,y:-3.54,px:6.63,py:-4.67,h:.72,dir:0}]
+  // Stand in the walking lane and reach east into the first row. Home pins
+  // use the old courtyard datum, while this bed lies downhill of the road.
+  const spots=[{id:'garden',name:'菜园',label:'菜园',x:0,y:-21.5,px:.95,py:-21.5,
+    h:ground(.95,-21.5)+.86,dir:PI/2}]
   const obstacles=[]
   function free(x,y,r=.22){
     for(const a of obstacles){
@@ -124,19 +127,94 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
       oval(a,b,h+.018,.032,.033,.028,0xce8226,3)
     }
   }
-  site(6.63,-4.94,.008);bed(7.40,1.217,.198,true)
-  for(const y of [-.236,.236]){
-    oval(0,y,.194,3.51,.226,.078,0x875d43)
-    for(let j=0;j<9;j++)cabbage(-3.277+.437*j,y,.238,.216)
-    for(let j=0;j<9;j++)for(let k=0;k<6;k++){
-      const x=.57+j*.135
-      leaf(x,y,.234,k*1.03,.97+.5*rand(),.218+.17*rand(),.019,pick(leafColors))
+  // Cross-sections travel east along a terrace, or north up the footpath.
+  // Reuse the opaque garden batch so wet weather and snow reach the earth.
+  function strip(n,profile,sample,tint){
+    const p=[],idx=[],m=profile.length
+    for(let i=0;i<=n;i++)for(let k=0;k<m;k++){
+      const [x,y,z]=sample(i/n,...profile[k])
+      p.push(x,z,-y)
+      if(i&&k){
+        const j=i*m+k
+        idx.push(j-m-1,j-1,j,j-m-1,j,j-m)
+      }
     }
-    for(let j=0;j<3;j++)tomato(2.07+.614*j,y,.229,.918+.223*rand())
-    pole([1.912,y,1.02],[3.491,y,1.02],.013,twine)
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+    g.setIndex(idx);g.computeVertexNormals()
+    quat.identity();add(g,new V(),new V(1,1,1),tint);g.dispose()
   }
-  site(-6.058,-5.143,.008);border(0,0,0,4.016,.74,28)
-  site(-5.63,2.083,.008);border(0,0,0,2.691,.43,17)
+  // The centre strip joins the track at y=-20.5 and continues between
+  // the lower beds and the orchard. Leave both ends free of posts.
+  strip(56,[[-.70,-.04],[-.55,.022],[0,.029],[.55,.022],[.70,-.04]],(t,d,h)=>{
+    const y=-28.83+11.23*t,x=-d*(1+.064*sin(y*3.3))+.33*sin((y+20.45)*1.11)*max(0,min(1,y+20.45))
+    return [x,y,ground(x,y)+h]
+  },0xbf9869)
+  for(let i=0;i<42;i++){
+    const x=(i%2?1:-1)*(.43+.18*rand()),y=-20.58-8.1*rand(),r=.021+.052*rand()
+    site(x,y,ground(x,y))
+    oval(0,0,.023,r,r*.64,r*.53,pick([0x92734e,0x99836a,0xb78e61]),0,.14,rand()*PI)
+  }
+  // Each bed has two shallow planting ridges and a central watering furrow.
+  // Cut the uphill side into the slope and build up the downhill lip.
+  const profile=[[-.65,-.15],[-.56,.015],[-.49,.042],[-.41,-.03],[-.23,0],
+    [0,-.049],[.23,0],[.41,-.03],[.49,.034],[.56,.019],[.65,-.25]]
+  function terrace(left,right,y,crop){
+    const width=right-left,mid=(left+right)/2
+    const top=x=>ground(x,y)+.161
+    site(mid,y,ground(mid,y));block(width,1.26)
+    const n=Math.ceil(width/.36)
+    strip(n,profile,(t,d,h)=>{
+      const x=left+t*width,offset=d*(1+.026*sin(6.31*x+y))
+      const end=t===0||t===1
+      return [x,y+offset,end||abs(d)>.6?ground(x,y+offset)-.036:top(x)+h+.008*sin(7*x+3*d)]
+    },pick([0x885839,0x825136,0x8d6041]))
+    // Clods and small fieldstones pin the outer bank above the next row.
+    for(let i=0;i<n;i++){
+      const x=left+width*(i+.5)/n
+      site(x,y,top(x))
+      oval(0,-.555,-.043,.115+rand()*.104,.082,.063+rand()*.039,
+        pick([0x996c45,0xa07048,0x855a40,0x927a5e]),0,.14*rand(),.13)
+    }
+    const count=Math.floor((width-.5)/({cabbage:.46,onion:.185,tomato:.64}[crop]))
+    for(const d of crop==='tomato'?[0]:[-.23,.23]){
+      let prev
+      for(let i=0;i<count;i++){
+        const x=left+.25+(i+.5)*(width-.5)/count+(rand()-.5)*.046
+        const by=y+d+.035*(rand()-.5),z=top(x)-.012
+        site(x,by,z)
+        if(crop==='cabbage')cabbage(0,0,0,.191+.042*rand())
+        if(crop==='onion')for(let k=0;k<6;k++)
+          leaf(0,0,0,1.047*k+rand()*.3,.91+.61*rand(),.22+.16*rand(),.025,pick(leafColors))
+        if(crop==='tomato'){
+          tomato(0,0,-.052,.88+.22*rand())
+          if(prev)for(const h of [.47,.91])
+            pole([prev.x-x,prev.y-by,prev.z-z+h],[0,0,h],.011,twine)
+          prev={x,y:by,z}
+        }
+      }
+    }
+  }
+  // The west ends widen below the apricot tree. On the east, a narrow
+  // cross-path separates the short beds, which stop above the orchard.
+  terrace(-4.82,-.76,-21.5,'tomato')
+  terrace(-5.07,-.76,-23.48,'onion')
+  terrace(-5.62,-.76,-25.47,'cabbage')
+  terrace(-6.13,-.76,-27.51,'onion')
+  terrace(.76,5.48,-21.5,'cabbage')
+  terrace(6.23,10.21,-21.5,'onion')
+  terrace(.76,5.48,-23.48,'tomato')
+  terrace(6.23,10.21,-23.48,'cabbage')
+  // A narrow worked field continues the west bank next to the vegetable beds.
+  // Leave a headland under the apricot and follow the slant of the lane.
+  for(let j=0;j<10;j++){
+    strip(32,[[-.29,-.05],[-.23,.022],[-.11,.072],[.06,.081],[.21,.021],[.288,-.04]],(t,d,h)=>{
+      const y=-28.79+t*(5.03-.13*j),x=-6.62-.553*j+.24*t+.15*sin(3.13*t)-d
+      return [x,y,ground(x,y)+h+.013*sin(x*15+y*3)]
+    },[0x916447,0x8a5c3e,0x916046,0x966a50][j%4])
+  }
+  site(7.3,-5.25,.014);border(0,0,0,3.3,.74,23)
+  site(-2.1,-.86,.014);border(0,0,0,2.5,.43,16)
   // The regional map supplies verified settlement footprints. The optional
   // template outbuildings on either side of the old farm are not part of it.
   if(!valley?.region){

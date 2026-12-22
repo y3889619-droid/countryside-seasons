@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const base=__dirname
 const source=f=>fs.readFileSync(path.join(base,f),'utf8')
 const T=require(path.join(base,'../vendor/three/build/three.module.min.js'))
-const b=require('node:zlib').gunzipSync(Buffer.concat(Array.from({length:4},(_,i)=>fs.readFileSync(path.join(base,'../assets/farm-'+i+'.bin')))))
+const b=require('node:zlib').gunzipSync(Buffer.concat(Array.from({length:5},(_,i)=>fs.readFileSync(path.join(base,'../assets/farm-'+i+'.bin')))))
 const json=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))
 function attr(i){
  const a=json.accessors[i],v=json.bufferViews[a.bufferView],ctor={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType]

@@ -50,7 +50,7 @@ function createVillageLights(THREE,scene,world,transit,valley){
   // Keep the model's original glass, mullions and curtains.
   const panes=[]
   world.traverse(o=>{
-    if(!o.isMesh||!o.name.includes('双层隔热玻璃'))return
+    if(!o.isMesh||!(o.name==='HouseGlass'||o.name.includes('双层隔热玻璃')))return
     const mat=o.material=o.material.clone()
     panes.push([mat,mat.opacity])
   })

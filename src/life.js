@@ -13,16 +13,18 @@
   function switchRoom(enter){
     release();cancel();navGoal=null;locationId=''
     g.area=enter?'room':'home'
-    ;[g.x,g.y]=enter?indoor.entry:[-1.52,1.25]
+    const kitchen=g.kitchenDoor===true
+    ;[g.x,g.y]=enter?indoor.entry:kitchen?[kitchenEntry.x,kitchenEntry.y]:[2.52,-1.84]
     g.yaw=enter?Math.PI:0;root.rotation.y=g.yaw
     barriers=site().blocks
     environment();setCam(0);refresh();save();sync()
     camFollow(1,true)
-    toast(enter?'正房 · 按 F 选做饭、添煤或烧炕':'回到自家农院',2)
+    toast(enter?(kitchen?'厨房 · 按 F 选做饭、添煤或烧炕':'正房 · 按 F 选做饭、添煤或烧炕'):'回到自家农院',2)
   }
   function door(){
     if(mode!=='play'||chatting||testSky||job||paused)return
     if(inside())requestOp('out')
+    else if(home()&&d2(g,kitchenEntry)<3.3)choose(kitchenEntry)
     else if(home())requestOp('inside')
     else navigate(farm,farm.name)
   }

@@ -95,7 +95,10 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     }
     for(const p of ramps)
       if(abs(x-p.x)<=1.97&&p.s*(y-rampStart(p,x))>=0&&p.s*(y-p.edge)<=0)return rampGrade(p,x,y);
-    if(x>=-10.5&&x<=15.4&&y>=-6&&y<=10.5)return .0075;
+    // The north yard climbs in two short flights, leaving a level western run for the herd.
+    if(x>=-5.72&&x<=15.38&&y>=-6&&y<=11.65)
+      return .014+.211*clamp((y-.12)/3.28)+.195*clamp((y-5.05)/2.61);
+    if(x>=-17.98&&x< -5.72&&y>=(x< -10.59?-4.46:-6)&&y<=11.36)return .014;
     if(abs(x)<=2.16&&y>=-13.52&&y< -6)return .006;
     const ground=height(x,y);
     if(x< -145||x>141||abs(y-road(x))>4.1)return ground;

@@ -249,8 +249,6 @@ function createByres(THREE,scene,ground,settlements){
   const pen=shelter(10,-56,farmAngle,20,11,0x99aebe,'cattle')
   const left=shelter(-10.8,-52.8,farmAngle,20,12,0x85929a,'fold')
   const right=shelter(31.1,-59,farmAngle,20,10,0x7c9eb8,'fold')
-  // The long cross-wing sits against the west face of the home enclosure.
-  shelter(-14.37,2.77,-PI*.5,14.12,5.56,0x8ba4bd,'storage')
   const west=frame(-62,6,-.085)
   for(const row of [-1,1])for(const col of [-1,1]){
     const [x,y]=west.xy(col*6.12,row*5.71)
