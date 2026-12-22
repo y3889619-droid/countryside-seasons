@@ -1,0 +1,10 @@
+SEASONS IN THE COUNTRYSIDE · Briar Valley
+游戏使用虚构地名。建筑、道路与天气均有艺术处理，地图不供导航。
+中心区采用逐院绘制的近似布局。影像不能确定的门洞、屋高与棚圈用途按游戏需要设置，外围房群由路网和地形生成。
+地形基于 Copernicus GLO-30，地表配色参考开放卫星观测。
+Contains modified Copernicus Sentinel data (2025).
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+主角使用 MakeHuman Community CC0 基础网格与部分表面素材，经过 Blender 塑形、UV 烘焙与动画处理。
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+Three.js 许可附于 HTML 及 vendor/three/LICENSE。
+

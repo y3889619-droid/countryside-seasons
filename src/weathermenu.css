@@ -1,0 +1,80 @@
+/* A single weather badge opens a translucent forecast above the landscape. */
+[data-sky-tone]{--sky1:#29567c;--sky2:#6599bc;--sunspot:#d4ecff70}
+[data-sky-tone=rain]{--sky1:#243446;--sky2:#5d7488;--sunspot:#adbfcd3d}
+[data-sky-tone=clear]{--sky1:#16528e;--sky2:#5aa6da;--sunspot:#ffde8d8a}
+[data-sky-tone=snow]{--sky1:#47627e;--sky2:#8eabc3;--sunspot:#ffffff4a}
+[data-sky-tone=moon]{--sky1:#0c1836;--sky2:#294661;--sunspot:#98bdfa38}
+#overlay svg.skyIcon{stroke:none;fill:none;width:26px;height:26px;filter:drop-shadow(0 1px 2px #23385c26);flex:none;display:block}
+#overlay #almanac{color:white;background:linear-gradient(145deg,color-mix(in srgb,var(--sky1) 81%,transparent),color-mix(in srgb,var(--sky2) 72%,#233856a1));backdrop-filter:blur(18px);border:1px solid #fff5;gap:6px;font:500 19px/1 "Segoe UI",sans-serif;box-shadow:inset 0 1px #fff2,0 4px 16px #14263e26;padding:0 13px 0 10px}
+#almanac i{width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:-3px 2px 0 1px}
+#almanac[aria-expanded=true] i{transform:rotate(225deg);margin-top:4px}
+#panel.skySheet,#mapClimate{color:white;line-height:1.4;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;
+  background:radial-gradient(ellipse at 79% 5%,var(--sunspot),transparent 30%),linear-gradient(164deg,var(--sky1),color-mix(in srgb,var(--sky2) 84%,transparent) 61%,var(--sky1));border-radius:28px;box-shadow:inset 0 1px 1px #fff5,0 18px 58px #101e3657;backdrop-filter:blur(26px) saturate(140%);border:1px solid #ffffff45}
+#panel.skySheet{width:min(455px,94vw);height:min(88dvh,875px)}
+#panel.skySheet::backdrop{background:#0c203d45;backdrop-filter:blur(3px)}
+#panel.skySheet .ph{background:transparent;padding:13px 17px 2px;align-items:center}
+#panel.skySheet nav,#panel.skySheet .ph h2{display:none}
+#panel.skySheet #close,#foldSky{height:31px;width:31px;background:#12263b42;border:1px solid #ffffff45;color:white;font:300 22px/1 Arial;border-radius:50%}
+#panel.skySheet #place{font-size:12px;color:#fff;letter-spacing:.08em}
+#panel.skySheet #page{padding:0 14px 17px;scrollbar-width:thin;scrollbar-color:#fff6 transparent;touch-action:auto;flex:1;min-height:0}
+.skyHero{text-align:center;line-height:1.25;text-shadow:0 2px 8px #15304c4a}
+.skyPlace{font-size:23px;font-weight:500;letter-spacing:.04em}
+.skyTemp{display:flex;align-items:center;justify-content:center;gap:11px;font:200 68px/1.12 "Segoe UI Light","Segoe UI",sans-serif;letter-spacing:-2.5px}
+#overlay .skyTemp svg.skyIcon{width:52px;height:52px}
+.skyState{font-size:14px;font-weight:500;margin:3px 0 9px}
+.skyCard,.skyMetrics>div{background:linear-gradient(150deg,#1c3c5b65,#13395b4f);border-radius:18px;padding:11px 15px;margin-top:10px;box-shadow:inset 0 1px 0 #fff3}
+.skyTitle,.skyNote{font-size:13px;line-height:1.55;color:#fff}
+.skyTitle{font-size:12px;letter-spacing:.05em;opacity:.88;padding-bottom:7px}
+.skyHours{display:flex;align-items:center;gap:4px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;scroll-snap-type:x proximity;margin-top:8px;border-top:1px solid #fff3;padding:10px 0 3px}
+.skyHours>div{display:grid;justify-items:center;gap:6px;flex:0 0 49px;font-size:12px;scroll-snap-align:start}
+.skyHours strong{font-size:17px;font-weight:500}
+.skyLinks,.skyMetrics{display:flex;align-items:center;gap:7px;justify-content:center}
+.skyLinks button,#panel.skySheet #page .soft,#panel.skySheet #page .solid{font-weight:500;font-size:13px;padding:7px 13px;border-radius:30px;background:#16355766;color:#fff;border:1px solid #fff4}
+.skyLinks button:hover,#panel.skySheet .terms button:hover{background:#ffffff46}
+.skyMetrics>div{flex:1;padding:10px 1px;border-radius:15px;text-align:center}
+.skyMetrics span{font-size:11px;color:#f0f7ff}
+.skyMetrics strong{display:block;font-weight:500;font-size:16px;line-height:1.55}
+.skyRow{width:100%;display:grid;grid-template-columns:41px 26px 42px 52px 28px 1fr 29px;gap:5px;align-items:center;justify-items:start;text-align:left;height:38px;font-size:14px;padding:0;border-top:1px solid #ffffff33}
+#overlay .skyRow svg.skyIcon{height:22px;width:22px}.skyRow span:nth-of-type(2){font-size:12px}
+#panel.skySheet .skyRow small{font-size:11px;opacity:.92;color:#dff3ff}
+.skyRow span:nth-of-type(3){opacity:.72;justify-self:end}
+.skyRow span:last-child{justify-self:end}
+.skyRow:hover{background:#ffffff17}
+.skyRow i{position:relative;width:100%;background:#10294466;height:5px;border-radius:8px}
+.skyRow b{position:absolute;top:0;height:100%;border-radius:5px}
+.skyRow em{position:absolute;top:-1px;transform:translateX(-50%);width:7px;height:7px;background:white;border-radius:50%;box-shadow:0 0 0 2px #365778}
+#panel.skySheet .terms button{font-size:12px;background:#ffffff20}
+#panel.skySheet .terms .active{color:#1a385d;background:#f4faff}
+#panel.skySheet .terms b{color:#f5e9ca}
+.skyFoot{font-size:12px;opacity:.78;text-align:center;margin-top:15px}
+#overlay #mapClimate{position:absolute;z-index:10;right:24px;top:76px;left:auto;pointer-events:auto;width:min(325px,95vw);padding:14px 16px 16px;border-radius:22px;max-height:calc(100dvh - 89px);overflow:auto;touch-action:pan-y}
+.mcLine,.mcCap{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.mcLine{border-top:1px solid #fff4;padding-top:10px;margin-top:13px}
+.mcLine select{background:#18345460;color:white;border:1px solid #fff3;padding:5px 12px;border-radius:14px;font:inherit;cursor:pointer}
+.mcLine option{color:#163554;background:white}
+.mcTabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mcTabs button{border-radius:13px;flex:1;padding:7px 8px;font-size:12px;min-width:55px;flex-direction:column;gap:3px;background:#1634544f}
+.mcTabs button[aria-pressed=true]{background:#f1f8ff3b;box-shadow:inset 0 0 0 1.5px #fff9}
+.mcPicker{display:none}
+#mapClimate .skyTemp{font-size:49px}
+#mapClimate .skyPlace{font-size:19px}
+#overlay #mapClimate .skyIcon{width:22px;height:22px}
+#overlay #mapClimate .skyTemp .skyIcon{width:43px;height:43px}
+@media(max-width:700px){#overlay #mapClimate{top:60px;right:10px}#overlay #almanac{padding:0 7px;gap:4px;font-size:15px}#overlay #almanac svg{width:23px;height:23px}#almanac i{display:none}header h1{max-width:29vw}#panel.skySheet #page{padding:0 10px 15px}.skyCard{padding:9px 12px}.skyTemp{font-size:58px}.skyRow{grid-template-columns:37px 23px 38px 46px 25px 1fr 27px;gap:4px;font-size:13px}.skyHours>div{flex-basis:42px}}
+@media(max-width:389px){#overlay #almanac span{display:none}#panel.skySheet .skyRow small{display:none}.skyRow{grid-template-columns:38px 24px 41px 26px 1fr 28px}.skyMetrics strong{font-size:13px}}
+@media(max-height:580px){#overlay #mapClimate{top:55px;max-height:calc(100dvh - 63px)}}
+.skyLinks.later{margin-top:10px}
+#overlay #preview{background:linear-gradient(125deg,#203451ad,#273b59ab);color:white;backdrop-filter:blur(22px);border-radius:21px;bottom:16px;border:1px solid #ffffff45;max-height:41dvh;overflow:auto;touch-action:pan-y}
+#preview #endSky{color:white;font-size:13px}#sunChoices{display:flex;justify-content:center;gap:6px;margin-top:9px}
+#preview :is(#sunChoices,#skyChoices) button{background:#f9feff1c;border-radius:11px;color:white;padding:6px 11px;font-size:13px;font-weight:500}
+#preview #sunChoices button{padding:6px 19px}
+#preview :is(#sunChoices,#skyChoices) button.selected{background:#f4faff;color:#18395c}
+#preview>span{font-size:12px}
+@media(max-width:700px){#overlay #preview{padding:8px}#preview>span{display:block;text-align:left;margin-left:5px}#preview #endSky{padding:4px;top:4px}#preview :is(#sunChoices,#skyChoices) button{font-size:12px;padding:5px 8px}#preview #sunChoices button{padding:6px 14px}.skyLinks button{padding:6px 8px;font-size:12px}}
+@media(max-width:365px){.skyLinks{flex-wrap:wrap}#overlay #preview>span{font-size:11px}}
+#overlay .skyline{display:flex;align-items:center;gap:10px;color:white;font-size:12px;letter-spacing:.045em}
+#localHour{font-weight:600;font-variant-numeric:tabular-nums}
+.rateBox{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:12px}.rateBox div{display:flex;gap:2px;padding:3px;background:#14263b50;border-radius:13px}
+.rateBox button{border-radius:10px;padding:4px 8px;color:#fff}.rateBox button[aria-pressed=true]{color:#233b50;background:#fff}
+@media(max-width:460px){.rateBox{justify-content:center}.skyline #elevation{display:none}#localHour{font-size:11px}#overlay .skyline{gap:2px}}
+

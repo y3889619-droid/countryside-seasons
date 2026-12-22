@@ -1,0 +1,16 @@
+#elevation{font:500 12px/1.6 "Microsoft Yahei",sans-serif;letter-spacing:.07em;color:#fff3d3}
+#audio[aria-pressed=false] svg{opacity:.48}#audio span{display:none}
+#house{font-size:14px;font-weight:600;padding:10px 16px;background:var(--pine);color:#fff6de}
+body:not([data-area=home]):not([data-area=room]) #house,body[data-area=room] :is(#carBtn,#map,#helpkeys){display:none}
+body[data-mode=ride] .tools:has(#audio){display:flex!important;top:21px;right:142px}
+body[data-mode=ride] .tools>:not(#audio){display:none!important}
+#walking{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;font-size:13px;color:#ffeabc}
+#walking label{cursor:pointer;color:#fff}#navOnly{vertical-align:middle;accent-color:#edbc6b}
+#regions{display:flex;flex-wrap:wrap;gap:5px}
+#regions button{padding:7px 9px;background:#fff6d814;color:#fff9ed;font-size:13px;border:1px solid #e5ebce47;border-radius:9px}
+#regions button:hover,#house:hover{background:#f2bf70;color:#173f33}
+#preview{width:min(815px,95vw)}#skyChoices button{padding:7px 10px}
+@media(max-width:700px){header #elevation{font-size:10px}header .logo{display:none}.tools .wallet{display:none}#house{padding:8px 12px;font-size:12px}#walking{gap:4px}#regions{display:grid;grid-template-columns:repeat(4,1fr);width:100%}#regions button{padding:6px 1px;font-size:12px}body[data-mode=ride] .tools:has(#audio){right:111px;top:14px}}
+@media(max-width:366px){header h1{font-size:10px;width:115px}.tools button{padding:0 5px}header #sub{letter-spacing:0}}
+@media(max-height:530px){.journey{max-height:69dvh;overflow-y:auto}#walking{margin:3px 0}#regions button{padding:5px 6px}#skyChoices button{padding:4px 7px}}
+

@@ -1,0 +1,282 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+'use strict';
+const libs=@@LIBS@@;
+const $=s=>document.querySelector(s), stage=$('#stage'), notice=$('#status');
+const moduleURL=code=>URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+async function main(){
+  const base=moduleURL(libs.three);
+  const rewrite=s=>s.replaceAll("'three'","'"+base+"'");
+  const extra=moduleURL(rewrite(libs.utils));
+  const loaders=moduleURL(rewrite(libs.gltf).replace('../utils/BufferGeometryUtils.js',extra));
+  const orbits=moduleURL(rewrite(libs.orbit));
+  const [THREE,{GLTFLoader},{OrbitControls}]=await Promise.all([import(base),import(loaders),import(orbits)]);
+  [base,extra,loaders,orbits].forEach(u=>URL.revokeObjectURL(u));
+  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  stage.append(renderer.domElement);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.NoToneMapping;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(39,1,.035,1750);
+  const xyz=([x,y,z])=>new THREE.Vector3(x,z,-y);
+  const sun=new THREE.DirectionalLight(0xffe6c2,2.36);
+  sun.position.copy(xyz([-21,-26,32]));
+  sun.castShadow=true;
+  const shadowSide=renderer.capabilities.maxTextureSize>=3072&&innerWidth>720?3072:2048;
+  sun.shadow.mapSize.set(shadowSide,shadowSide);
+  Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:94});
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias=-.000062;
+  sun.shadow.normalBias=.008;
+  const sky=new THREE.HemisphereLight(0xfffcf7,0xe7c8aa,1.59);
+  const back=new THREE.DirectionalLight(0xe6f2ff,.47);
+  back.position.copy(xyz([4,6,8]));
+  const fill=new THREE.DirectionalLight(0xfff3dc,.20);
+  fill.position.copy(xyz([3,-6,1.6]));
+  scene.add(sun,sun.target,sky,back,fill);
+  // The landscape already includes aerial perspective in its palette. Add a
+  // light atmospheric veil and a camera-centred sky, never a flat ground disk.
+  const haze=new THREE.Color(0xcedce0);
+  scene.background=haze;
+  scene.fog=new THREE.FogExp2(haze,.00264);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),
+    new THREE.ShaderMaterial({
+      uniforms:{sunDir:{value:sun.position.clone().normalize()},horizon:{value:haze}},
+      side:THREE.BackSide,depthWrite:false,fog:false,
+      vertexShader:[
+        'varying vec3 dir;',
+        'void main(){dir=position;',
+        'gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.0)).xyww;}'
+      ].join('\n'),
+      fragmentShader:[
+        'uniform vec3 sunDir; uniform vec3 horizon; varying vec3 dir;',
+        'void main(){',
+        'vec3 v=normalize(dir);float h=clamp(v.y,0.,1.);',
+        'vec3 sky=mix(horizon,vec3(.21,.456,.704),smoothstep(.024,.64,h));',
+        'float vH=(h-.089)/.115; sky+=vec3(.095,.069,.032)*exp(-vH*vH);',
+        'sky+=vec3(.36,.24,.095)*pow(max(dot(sunDir,v),0.),10.0);',
+        'gl_FragColor=vec4(sky,1.0);',
+        '#include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    }));
+  dome.frustumCulled=false;dome.renderOrder=-999;
+  scene.add(dome);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  const meter=$('#status meter');
+  async function unpack(){
+    const data=new Uint8Array(@@BYTES@@);
+    let cursor=0,last=performance.now();
+    for(const block of document.querySelectorAll('script[data-part]')){
+      const payload=block.textContent;
+      if(data.setFromBase64)cursor+=data.subarray(cursor).setFromBase64(payload).written;
+      else{
+        const segment=atob(payload);
+        for(let i=0;i<segment.length;i++)data[cursor++]=segment.charCodeAt(i);
+      }
+      block.textContent='';block.remove();
+      meter.value=16+53*cursor/data.length;
+      if(performance.now()-last>50){
+        await new Promise(requestAnimationFrame);last=performance.now();
+      }
+    }
+    if(cursor!==data.length)throw Error('Incomplete embedded scene data');
+    return data.buffer;
+  }
+  const asset=await new GLTFLoader().parseAsync(await unpack(),'');
+  meter.value=84;

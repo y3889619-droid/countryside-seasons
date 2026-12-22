@@ -1,0 +1,83 @@
+/* Fast travel shares the weather and map toolbar in play, map and driving modes. */
+#overlay #express{
+  background:#ffda91;color:#173e33;box-shadow:0 4px 16px #1a362931,inset 0 1px #fff7;
+  gap:6px;font-weight:700
+}
+#express b{font-weight:inherit}
+#overlay #express[aria-expanded=true]{background:var(--pine);color:#ffe0a1}
+body[data-mode=ride] .tools #express{display:inline-flex!important}
+#expressPanel{
+  position:fixed;inset:76px 24px auto auto;margin:0;padding:0;
+  width:min(660px,calc(100vw - 40px));max-width:none;
+  max-height:calc(100vh - 97px);max-height:calc(100dvh - 97px);
+  border-radius:20px;border:1px solid #fff9e633;overflow:hidden;
+  color:var(--pine);background:#fffaf0;box-shadow:0 13px 54px #061d1f5e;
+  font:14px/1.4 "Segoe UI","Microsoft YaHei",sans-serif
+}
+#expressPanel[open]{display:flex;flex-direction:column}
+#expressPanel::backdrop{background:#0a251e50;backdrop-filter:blur(2px)}
+#expressPanel .exTop{
+  flex:none;display:flex;align-items:center;gap:9px;
+  padding:11px 14px 11px 20px;background:#163f36;color:var(--cream)
+}
+#expressTitle{font-size:17px}
+#expressPanel kbd{padding:2px 6px;color:#ffefc5;background:#ffffff0f;border:1px solid #fff3;border-radius:6px;font:12px/1.15 "Segoe UI",sans-serif}
+#expressPanel label{margin-left:auto;cursor:pointer;display:flex;align-items:center;gap:7px;padding:6px;font-weight:500}
+#expressCar{accent-color:#ffdb91;width:16px;height:16px;cursor:pointer;margin:0}
+#expressClose{border-radius:50%;width:32px;height:32px;background:#fcf3dc21;font:22px/1 Arial}
+#expressPanel .exBody{padding:0 18px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#expressPanel h3{font-size:13px;line-height:20px;margin:13px 0 6px;color:#446659;font-weight:600}
+#expressPanel .exGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#expressPanel .exGrid button{
+  padding:8px 10px;min-height:48px;flex-direction:column;align-items:flex-start;gap:2px;
+  background:#edeee2;border:1px solid #183e360a;border-radius:10px;
+  white-space:normal;overflow-wrap:anywhere;text-align:left;
+  font-size:14px;font-weight:600;line-height:1.22
+}
+#expressPanel .exGrid button[data-express=home]{background:#ffe1a5}
+#expressPanel .exGrid small{font:400 11.5px/1.2 "Segoe UI","Microsoft YaHei",sans-serif;opacity:.76;font-variant-numeric:tabular-nums}
+#expressPanel .exGrid button:is(:hover,:focus-visible){background:#23594d;color:#fff9e5;filter:none}
+#expressPanel .exNote{padding:9px 19px 11px;border-top:1px solid #163f3617;font-size:12px;color:#4b685d}
+@media(max-width:1050px){
+  #express b{display:none}
+}
+@media(min-width:701px) and (max-width:810px),(max-width:455px){
+  #overlay #express svg{display:none}
+  #overlay #express{padding-inline:6px;font-size:12px}
+}
+@media(max-width:810px){
+  #expressPanel{right:14px}
+}
+@media(max-width:700px){
+  #expressPanel{
+    inset:60px 10px auto auto;width:calc(100vw - 20px);
+    max-height:calc(100vh - 72px);max-height:calc(100dvh - 72px);border-radius:17px
+  }
+  #expressPanel .exTop{padding:8px 10px 8px 14px}
+  #expressPanel .exBody{padding:0 11px 10px}
+  #expressPanel .exGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #expressPanel .exGrid button{padding:6px 8px;font-size:13px;min-height:46px}
+  #expressPanel .exNote{padding:8px 13px}
+  #expressPanel h3{margin:9px 0 5px}
+  #overlay #express{min-width:34px}
+}
+@media(max-width:455px){
+  body[data-mode=play] .tools button:not(#almanac){padding-inline:6px}
+  #overlay #express{min-width:30px}
+}
+@media(max-width:369px){
+  #expressPanel .exGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #expressPanel kbd{display:none}
+  #overlay .tools{gap:3px}
+  body[data-mode=play] .tools button:not(#almanac){padding-inline:4px}
+}
+@media(max-height:530px){
+  #expressPanel{top:8px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+  #expressPanel .exTop{padding-block:5px}
+  #expressPanel .exNote{display:none}
+}
+@media(max-width:455px){
+  #overlay header h1{font-size:10px;max-width:128px;width:32vw;line-height:1.07;letter-spacing:.01em}
+  #overlay header #sub{max-width:calc(100vw - 31px);white-space:nowrap}
+  #overlay header .skyline{margin-top:1px}
+}

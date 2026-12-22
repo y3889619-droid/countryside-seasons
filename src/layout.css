@@ -1,0 +1,40 @@
+
+*{box-sizing:border-box}body{background:#183b33;color:#fffbeb;margin:0;overflow:hidden;user-select:none;font:14px/1.5 'Microsoft YaHei UI','Microsoft YaHei',sans-serif;--pine:#183e36;--cream:#fffaeb;--gold:#f5cb76}button{cursor:pointer;color:inherit;background:none;font:inherit;border:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;touch-action:manipulation}button:focus-visible{outline:3px solid #efb84e}button:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}
+svg{width:20px;height:20px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;fill:none;flex:none}
+#stage,#stage canvas,#status,#overlay{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#overlay{pointer-events:none;background:linear-gradient(to bottom,#132f36a1,transparent 19%,transparent 72%,#10282361)}
+#overlay button,#overlay dialog,.click,#stick{pointer-events:auto}
+#status{display:grid;place-content:center;text-align:center;z-index:40;background:radial-gradient(ellipse at bottom,#395a41,#123931 70%)}#status b{font:600 clamp(18px,3vw,33px) Georgia;letter-spacing:.09em}#status span{color:var(--gold);margin:20px 0 9px;letter-spacing:.22em}meter{margin:auto;width:80%;height:9px}meter::-webkit-meter-optimum-value{background:var(--gold)}[hidden]{display:none!important}
+header{display:flex;gap:12px;position:absolute;left:26px;top:23px;align-items:center;text-shadow:0 1px 3px #1728208a}header .logo{background:var(--pine);width:46px;height:46px;display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 1px #f3dfb687}header .logo svg{width:32px;height:32px;color:var(--gold);stroke-width:1.26}h1{font:600 clamp(14px,1.64vw,24px)/1 Georgia,'Times New Roman',serif;letter-spacing:.045em;margin:0 0 7px}
+#sub{letter-spacing:.15em;font-size:12px;color:var(--cream)}
+.tools{position:absolute;top:23px;right:24px;display:flex;gap:8px;align-items:center}
+.frame{border-radius:13px;background:var(--cream);box-shadow:0 4px 16px #1a36292b;color:var(--pine)}
+.tools button,.tools .wallet{padding:0 12px;height:43px;font-weight:600;font-size:13px}
+.tools .wallet{display:flex;align-items:center;gap:7px;font-family:Georgia,'Microsoft YaHei';font-size:16px}.wallet svg{color:#b88024}
+.quest{position:absolute;bottom:26px;left:25px;padding:15px 17px 16px;width:266px;background:#143c34f5;box-shadow:0 9px 24px #141d1430;border:1px solid #ffffff32;border-radius:15px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#date{color:var(--gold);font-size:12px;font-weight:500;letter-spacing:.075em}
+#weather{font-size:12px;display:flex;align-items:center;gap:5px}#weather svg{width:17px;color:var(--gold)}
+#task{font-size:19px;line-height:1.23;letter-spacing:.04em;margin:12px 0 8px;font-weight:600}
+#desc{font-size:12px;color:#d6e4d5;min-height:19px}
+#go{width:100%;height:37px;font-size:14px;border-radius:8px;font-weight:bold;color:#203c2e;background:#f6d18a;margin-top:13px}
+#go:disabled{opacity:.73}.actions{display:flex;position:absolute;right:25px;bottom:27px;align-items:flex-end;gap:10px;flex-direction:column}
+#interact{height:49px;font-weight:bold;border-radius:25px;padding:0 18px 0 10px}
+kbd{font:600 13px Georgia;background:#ffffff2a;border-radius:5px;padding:4px 8px}
+#interact kbd{background:var(--pine);color:var(--cream);border-radius:50%;padding:9px 12px}
+#inventory{padding:9px 14px;display:flex;align-items:center;gap:8px;font-weight:bold;font-size:13px}
+#helpkeys{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font-size:12px;white-space:nowrap;background:#112c25bc;padding:10px 14px;border-radius:25px}
+#tip,#mapinfo{position:absolute;left:50%;transform:translateX(-50%);border-radius:12px;max-width:90%;text-align:center;background:#11382ffa;box-shadow:0 5px 20px #0e1f2740;padding:11px 20px}
+#tip{top:17%;color:#ffe4a7;font-weight:600}
+#mapinfo{bottom:28px;max-width:calc(100% - 30px);width:max-content;font-size:13px}
+#pin{position:absolute;top:0;left:0;display:flex;gap:6px;align-items:center;pointer-events:auto;transform:translate(-50%,-100%);background:#224b40e8;color:#fffcef;border:1px solid #fff5cdbb;font-weight:600;font-size:12px;padding:6px 12px;border-radius:18px;box-shadow:0 2px 8px #16220f55}
+#pin:after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid var(--gold)}
+#pin svg{color:var(--gold);width:16px;height:16px}
+#stick{display:none;position:absolute;left:20px;bottom:22px;border:2px solid #fff8;background:#143c3487;border-radius:50%;width:114px;height:114px;touch-action:none}
+#stick span{position:absolute;inset:31px;background:#fff5dcd4;border-radius:50%;box-shadow:0 2px 6px #182a2230}
+#help{padding:25px 26px;border:0;color:#244434;max-width:min(460px,92vw);background:#fffbee;border-radius:19px;box-shadow:0 9px 60px #12211470}#help::backdrop{background:#0a24218c}#help h2{font-size:20px;margin:0}#help p{line-height:1.72;font-size:14px;margin:13px 0}#help small{font:11px/1.45 Georgia;color:#617667}#help a{color:#346654}#ok{background:var(--pine);color:var(--cream);border-radius:9px;padding:10px 20px;width:100%;margin-top:13px}
+body[data-mode=map] :is(.quest,.actions,#stick,#helpkeys,#pin){display:none!important}
+@media(max-width:1020px){#helpkeys{display:none}.tools .caption{display:none}header h1{max-width:240px;font-size:17px;line-height:1.13}}
+@media(pointer:coarse),(max-width:700px){#stick{display:block}#helpkeys{display:none}.quest{top:90px;left:16px;bottom:auto;width:221px;padding:11px 13px}#task{font-size:16px;margin:7px 0 4px}#go{margin-top:7px;height:32px}#desc{font-size:11px}.actions{bottom:24px;right:14px}#tip{top:60%}}
+@media(max-width:700px){header{left:14px;top:16px;gap:7px}header h1{font-size:13px;width:166px;margin:0 0 4px}header #sub{font-size:10px;letter-spacing:0}header .logo{width:32px;height:32px}header .logo svg{width:25px}.tools{right:13px;top:18px;gap:5px}.tools button{height:35px;padding:0 8px}.tools .wallet{position:absolute;right:0;top:45px;height:32px;font-size:13px}.quest{top:79px;left:13px}#mapinfo{bottom:12px;font-size:11px}.actions{gap:6px}#inventory{font-size:11px;padding:8px}#interact{height:43px;padding:0 10px;font-size:12px}.quest #weather,.quest #date{font-size:11px}#pin{font-size:11px}}
+@media(max-height:530px){.quest{width:201px;top:69px;padding:8px 10px}.quest #desc,#sub{display:none}header,.tools{top:11px}#task{margin:4px 0}#go{height:29px;margin-top:3px}#stick{transform:scale(.77);transform-origin:0 100%;bottom:9px}.actions{bottom:12px}}
