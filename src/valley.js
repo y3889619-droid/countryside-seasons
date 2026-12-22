@@ -176,7 +176,13 @@ function createValley(THREE,scene,world){
             bucket.section.push(distance-len+dx*u+dy*v,dy*u-dx*v,r.width*.5,kind)
             bucket.rgb.push(tint.r,tint.g,tint.b)
           }
-          for(let k=2;k<ring.length;k++)bucket.idx.push(j,j+k-1,j+k)
+          for(let k=2;k<ring.length;k++){
+            const [ax,ay]=ring[0],[bx,by]=ring[k-1],[cx,cy]=ring[k]
+            const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
+            if(Math.abs(area)<1e-10)continue
+            if(area>0)bucket.idx.push(j,j+k-1,j+k)
+            else bucket.idx.push(j,j+k,j+k-1)
+          }
         }
       }
     }

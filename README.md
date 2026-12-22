@@ -1,5 +1,5 @@
 # SEASONS IN THE COUNTRYSIDE
-Briar Valley · 0.9
+Briar Valley · 0.9.1
 
 [在线试玩](https://y3889619-droid.github.io/countryside-seasons/)　[下载离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
 
