@@ -1,7 +1,7 @@
 # SEASONS IN THE COUNTRYSIDE
 Briar Valley · 0.10.0
 
-[在线试玩](https://y3889619-droid.github.io/countryside-seasons/)　[下载离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
+[在线试玩](https://y3889619-droid.github.io/countryside-seasons/?v=11)　[下载离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
 
 在 Willowbank 经营农院、照顾牛羊，去 Hill Market 卖粮，随节气安排播种和秋收。地点名称均为虚构。中心区采用逐院绘制的近似布局，外围有按坡度和路网布置的房屋。建筑用途、门的位置和尺寸都有游戏化调整。
 
@@ -13,7 +13,9 @@ Briar Valley · 0.10.0
 
 ## 开始游戏
 
-使用新版 Edge 或 Chrome。离线包解压后直接打开 Seasons-in-the-Countryside.html。保存进度需要浏览器允许本地存储。不同浏览器和网址的进度相互独立。
+使用新版 Edge 或 Chrome。打开在线试玩链接，输入区分大小写的共享游戏口令，点击「进入游戏」。无需登录 ChatGPT 或 GitHub。口令只在本机用于解锁这一版网页，刷新后需再次输入。公开源码、历史版本和离线包仍可以独立使用。
+
+离线包解压后直接打开 Seasons-in-the-Countryside.html。保存进度需要浏览器允许本地存储。不同浏览器和网址的进度相互独立。
 
 - 按 WASD 走动，按住 Shift 快走，拖动鼠标环顾。E 互动，F 选农活，H 进出正房。
 - 点击上方的「一键传送」或按 J，点一个目的地直接抵达。默认人车同行，可取消勾选。按 M 打开地图，点「俯瞰院落」看村庄排布，点「农院与棚圈」看自家院子、羊群和草垛。滚轮缩放，右键拖动平移。
@@ -23,12 +25,14 @@ Briar Valley · 0.10.0
 
 ## 本地构建
 
-使用 Node.js 22.13 或更新版本。在项目根目录执行以下命令。保留 docs/farm-*.bin 和 vendor 中的依赖，构建会生成离线单页和 docs 网站。
+使用 Node.js 22.13 或更新版本。在项目根目录执行以下命令。保留 assets/farm-*.bin 和 vendor 中的依赖。构建会生成可直接打开的离线单页。
 
 ```sh
 node src/build.cjs
 node --test src/farm-test.cjs src/water-test.cjs src/climate-test.cjs src/fauna-test.cjs
 ```
+
+更新网页时，在构建离线单页后运行 `node src/lock.cjs`，根据提示输入游戏口令，确认无误后发布 `docs`。该步骤会重新加密网页资源，旧版文件不能与新入口混用。请勿将口令放进命令行参数、链接或仓库。共享口令仅控制当前游戏网页入口，无法限制公开源码和旧副本的使用。
 
 [资源说明](src/about.txt) · [Three.js 许可](vendor/three/LICENSE)
 
