@@ -99,12 +99,16 @@
       const steer=key('d','arrowright')-key('a','arrowleft')+Array.from(touchTurn.values()).reduce((a,b)=>a+b,0)
       if(gas&&!trip.exit)stopped=false
       const brake=keys.has(' ')||trip.exit||stopped
-      const m=transit.drive(dt,{gas,steer,brake,look:rideLook,pitch:ridePitch},trip.factor,(x,y,yaw)=>land.canDrive(x,y,yaw)&&settlements.free(x,y,.78)&&gardens.free(x,y,.76)&&blossoms.free?.(x,y,.76)!==false)
+      const hub=transit.position(),ribbon=valley.lane(hub.x,hub.y)
+      const bed=ribbon?.edge<=0?ribbon.road.surface:null
+      const condition=bed==='concrete'?'水泥路':bed==='asphalt'?'柏油路':bed==='earth'?'土路':''
+      const grip=bed==='earth'?.86-.17*clamp((g.soil-56)/38+w.mm/18,0,1):1
+      const m=transit.drive(dt,{gas,steer,brake,look:rideLook,pitch:ridePitch},trip.factor*grip,(x,y,yaw)=>land.canDrive(x,y,yaw)&&settlements.free(x,y,.78)&&gardens.free(x,y,.76)&&blossoms.free?.(x,y,.76)!==false)
       trip.speed=m.speed
       if(m.hit&&elapsed-lastHit>3){lastHit=elapsed;toast('前面有障碍 · 倒一下车再转向',2)}
       if(trip.exit&&Math.abs(m.speed)<.07){unboard();return}
       const p=transit.position()
-      setText('#speed',(m.speed<-.05?'倒车　':brake?'制动　':'')+Math.round(Math.abs(m.speed)*3.6)+' km/h')
+      setText('#speed',(condition?condition+'　':'')+(m.speed<-.05?'倒车　':brake?'制动　':'')+Math.round(Math.abs(m.speed)*3.6)+' km/h')
       setText('#to',passenger?'搭载 · '+passenger.n.name:(land.area(p.x,p.y)==='wild'?'自由驾驶':lookup(land.area(p.x,p.y)).name)+' · '+w.type)
       $('#ridebar b').style.width=pct(Math.min(1,Math.abs(m.speed)/13.4))
     }else{

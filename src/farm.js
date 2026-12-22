@@ -153,6 +153,8 @@ function makeFarm(saved,seed){
       add('warm','上炕歇脚','warm',0,.7,'歇一歇，恢复 32 体力',g.kang<18?'先烧炕':g.warmDay===g.day?'今天歇过了':'',0,true)
       add('night','在炕上睡到明早','warm',0,0,'炉火和炕会逐渐冷下来','',0,true)
       add('out','出门','out',0,0,'回到院里','',0,true)
+    }else if(place==='floor'){
+      add('bale','翻晒捆草','bale',6,.6,'晒好一捆草料，带回去喂牛羊',g.baledDay===g.day?'今天的草捆好了':w.mm>0||g.snow>0||w.frost||w.type.includes('雾')?'场地潮湿或有霜雪':w.wind>=5?'风太大，等风小再捆草':'')
     }else if(place==='pasture'){
       add('flock','给西棚的羊添草','flock',5,.35,'草料 −1 · 五只羊',g.sheepFeed===g.day?'今天喂过了':g.hay?'':'到合作社买草料')
       add('trough','给西棚的羊加水','trough',3,.23,'给西棚水槽加满水',g.sheepWater===g.day?'已经加过水':'')
@@ -201,6 +203,7 @@ function makeFarm(saved,seed){
       case 'garden':g.veg+=3;g.pickedDay=g.day;break
       case 'eastfeed':g.eastFeed=g.day;g.hay--;break
       case 'eastwater':g.eastWater=g.day;break
+      case 'bale':g.baledDay=g.day;g.hay++;msg='晒好的草料已捆好，草料 +1';break
       case 'yardfeed':g.yardFeed=g.day;g.hay--;break
       case 'yardwater':g.yardWater=g.day;break
       case 'flock':g.sheepFeed=g.day;g.hay--;break

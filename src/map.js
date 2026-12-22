@@ -44,12 +44,15 @@
   function centerMap(local=false,view='valley'){
     const p=self(),q=camera.aspect,factor=clamp(1.57/q,1,view==='wide'?2.31:3.25)
     const target=controls.target,span=view==='wide'?7400:view==='slope'?1120:local?215:1740
-    const yards=view==='yards'||view==='farm'
+    const yards=view==='yards'||view==='farm'||view==='foot'
     if(yards||body.classList.contains('mapYards')){
       body.classList.toggle('mapBare',yards);body.classList.toggle('mapYards',yards)
       setText('#mapLabels',yards?'显示村名':'隐藏村名')
     }
-    if(view==='farm'){
+    if(view==='foot'){
+      target.set(18,7,-3+(factor-1)*22)
+      camera.position.copy(target).add(new vec(-127,47,140).multiplyScalar(factor))
+    }else if(view==='farm'){
       target.set(-3,0,60+(factor-1)*25)
       camera.position.copy(target).add(new vec(15,117,99).multiplyScalar(factor))
     }else if(yards){
@@ -65,6 +68,7 @@
     }
     controls.update();forceFrame=true
   }
+  $('#panFoot').onclick=()=>centerMap(false,'foot')
   $('#panFarm').onclick=()=>centerMap(false,'farm')
   $('#panYards').onclick=()=>centerMap(false,'yards')
   $('#panVillage').onclick=()=>centerMap()
@@ -128,7 +132,7 @@
         if(!draw)rc.moveTo(...a);else rc.lineTo(...a)
         used=draw=true
       }
-      if(used){rc.strokeStyle=r.width>=4?'#cdc097':'#9e916e';rc.lineWidth=Math.max(1,r.width*scale*.8);rc.stroke()}
+      if(used){rc.strokeStyle=r.surface==='earth'?'#b58f61':r.surface==='asphalt'?'#8c9094':'#e2dfd0';rc.lineWidth=Math.max(1,r.width*scale*.8);rc.stroke()}
     }
     rc.font='bold 23px "Microsoft Yahei"';rc.textAlign='center'
     for(const p of places)if(d2(player,p)<range*.88)dot(p,7,'#f4d37d',({home:'Home',market:'Market',coop:'Co-op',lookout:'Rest'})[p.id])

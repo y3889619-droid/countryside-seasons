@@ -70,12 +70,16 @@
   farm.actions.push(...gardens.spots)
   const fauna=createFauna(THREE,scene,world,ground,valley)
   const blossoms=createOrchards(THREE,scene,ground,valley,transit,settlements)
+  const threshing=createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms)
+  const compoundsFree=settlements.free
+  settlements.free=(x,y,r=.22)=>compoundsFree(x,y,r)&&threshing.free(x,y,r)
+  const fieldEdges=createFieldEdges(THREE,scene,ground,valley,settlements)
   const site=()=>inside()?indoorSite:lookup(g.area)||wild
   const villageSpots=region.villages.map(v=>{
     const pt=v.id==='ham0'?{x:0,y:-1.69,yaw:.26}:settlements.landings[v.id]||v
     return {...v,village:true,x:pt.x,y:pt.y,az:(pt.yaw??3.14)+Math.PI}
   })
-  const spots=[...valley.spots,...penStops,...villageSpots]
+  const spots=[...valley.spots,...penStops,{id:'floor',x:40,y:18,az:-.65,name:'Grain Yard'},...villageSpots]
   for(const s of spots)s.z=ground(s.x,s.y)
   const nowSpot=()=>spots.find(p=>p.id===locationId)
   let barriers=site().blocks
@@ -138,7 +142,10 @@
     wild.actions=[];wild.name=nowSpot()?.name||'Backcountry';wild.z=nowSpot()?.z||0
     if(g.area==='wild'&&nowSpot()){
       const p=nowSpot()
-      if(p.pen){
+      if(p.id==='floor'){
+        operations=F.ops('floor')
+        wild.actions=[spot('bale',40,18,40,19.1,1,Math.PI)]
+      }else if(p.pen){
         operations=F.ops(p.id)
         const point=(id,x,y)=>spot(id,x,y,x,y+1.12,1,Math.PI)
         wild.actions=p.pen==='west'?[point('flock',-8.14,-62.2),point('trough',-11.7,-62.14)]:
@@ -212,7 +219,7 @@
   }
   function finish(){
     const act=job;job=null
-    const source=g.area==='wild'?(penAt()?locationId:locationId==='plain'||locationId==='terrace'?'home':'wild'):g.area
+    const source=g.area==='wild'?(penAt()||locationId==='floor'?locationId:locationId==='plain'||locationId==='terrace'?'home':'wild'):g.area
     toast(F.run(act.id,source))
     if(act.id==='night')setCam(0)
     if(act.id==='sleep'){flash=.36;setCam(0)}

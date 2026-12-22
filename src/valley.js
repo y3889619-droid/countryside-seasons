@@ -92,10 +92,10 @@ function createValley(THREE,scene,world){
   const walkable=(x,y)=>{const v=water(x,y);return v===null||v-ground(x,y)<.39}
   const drivable=(x,y)=>{const v=water(x,y);return v===null||v-ground(x,y)<.23}
   const lineIndex=new Map(),key=(x,y)=>floor(x/26)*2000+floor(y/26)
-  function keep(p,q,width,road=true){
+  function keep(p,q,width,road=true,surface=null){
     const a=p[0],b=p[1],dx=q[0]-a,dy=q[1]-b,l=dx*dx+dy*dy
     if(l<.001)return
-    const entry={a,b,dx,dy,l,width,road}
+    const entry={a,b,dx,dy,l,width,road,surface}
     for(let i=floor((min(a,q[0])-18)/26);i<=floor((max(a,q[0])+18)/26);i++)
     for(let j=floor((min(b,q[1])-18)/26);j<=floor((max(b,q[1])+18)/26);j++){
       const k=i*2000+j;if(!lineIndex.has(k))lineIndex.set(k,[])
@@ -108,7 +108,7 @@ function createValley(THREE,scene,world){
     const c=new T.CatmullRomCurve3(p.map(([x,y])=>V(x,y,0)),false,'centripetal')
     const line=c.getSpacedPoints(max(4,Math.ceil(c.getLength()/(r.width>3?5:3)))).map(v=>[v.x,-v.z])
     r.points=line;paths.push(line)
-    for(let i=1;i<line.length;i++)keep(line[i-1],line[i],r.width)
+    for(let i=1;i<line.length;i++)keep(line[i-1],line[i],r.width,true,r.surface)
   }
   for(const line of gorges)for(let i=1;i<line.length;i++)keep(line[i-1],line[i],10,false)
   function lane(x,y,all=false){
@@ -141,20 +141,26 @@ function createValley(THREE,scene,world){
     return out
   }
   const asphalt=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.88,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  asphalt.defines={LANE_SECTION:1}
   function surfaceRoads(lines){
   const roadGroups=new Map()
   for(const r of lines){
-    const pts=r.points
+    const pts=r.points,kind=r.surface==='asphalt'?2:r.surface==='concrete'?1:0
+    const shoulder=kind===1?.24:kind===2?.31:r.entry?.085:.16
+    const tint=new T.Color(kind===2?0x777878:kind===1?0xb4b3aa:r.entry?0xb49a75:0xb39a79)
+    let distance=0
     for(let i=0,prev=null;i<pts.length;i++){
       const [x,y]=pts[i],a=pts[max(0,i-1)],b=pts[min(i+1,pts.length-1)]
-      const q=r.width*.5/(hypot(b[0]-a[0],b[1]-a[1])||1),nx=(b[1]-a[1])*q,ny=(a[0]-b[0])*q
+      const q=(r.width*.5+shoulder)/(hypot(b[0]-a[0],b[1]-a[1])||1),nx=(b[1]-a[1])*q,ny=(a[0]-b[0])*q
       const pair=[[x+nx,y+ny],[x-nx,y-ny]]
       if(!prev){prev=pair;continue}
+      const len=hypot(x-a[0],y-a[1])||1,dx=(x-a[0])/len,dy=(y-a[1])/len
+      distance+=len
       const strip=[...prev,pair[1],pair[0]];prev=pair
       const X=strip.map(p=>p[0]),Y=strip.map(p=>p[1])
       const id=floor(x/650)+30*floor(y/650)
-      if(!roadGroups.has(id))roadGroups.set(id,{p:[],rgb:[],idx:[]})
-      const bucket=roadGroups.get(id),tint=new T.Color(r.width>5.9?0x85827b:r.width>4.9?0xb9ae98:r.width>2.5?0xc6b69a:0xb39d78)
+      if(!roadGroups.has(id))roadGroups.set(id,{p:[],rgb:[],idx:[],section:[]})
+      const bucket=roadGroups.get(id)
       for(let u=locate(min(...X));u<=locate(max(...X));u++)for(let v=locate(min(...Y));v<=locate(max(...Y));v++){
         const x0=axis[u],x1=axis[u+1],y0=axis[v],y1=axis[v+1]
         const rect=trim(trim(trim(trim(strip,1,0,-x0),-1,0,x1),0,1,-y0),0,-1,y1)
@@ -165,7 +171,9 @@ function createValley(THREE,scene,world){
           if(ring.length<3)continue
           const j=bucket.p.length/3
           for(const [x,y] of ring){
-            bucket.p.push(x,ground(x,y)+(r.entry?.021:.029),-y)
+            const u=x-a[0],v=y-a[1]
+            bucket.p.push(x,ground(x,y)+(r.entry?.012:kind===2?.041:kind===1?.031:.021),-y)
+            bucket.section.push(distance-len+dx*u+dy*v,dy*u-dx*v,r.width*.5,kind)
             bucket.rgb.push(tint.r,tint.g,tint.b)
           }
           for(let k=2;k<ring.length;k++)bucket.idx.push(j,j+k-1,j+k)
@@ -173,10 +181,19 @@ function createValley(THREE,scene,world){
       }
     }
   }
-  for(const {p,rgb,idx} of roadGroups.values()){
+  for(const {p,rgb,idx,section} of roadGroups.values()){
     const geo=new T.BufferGeometry()
-    attr(geo,'position',p,3);attr(geo,'color',rgb,3);geo.setIndex(idx)
+    attr(geo,'position',p,3);attr(geo,'color',rgb,3);attr(geo,'section',section,4);geo.setIndex(idx)
     const m=show('RoadThroughHamlets',geo,asphalt);m.userData.weather='road'
+    // A continuous surface normal across clipped polygons avoids faceted bars on the pavement.
+    const normals=geo.attributes.normal
+    for(let k=0;k<normals.count;k++){
+      const a=p[3*k],b=-p[3*k+2]
+      if(abs(a)>390||abs(b)>390)continue
+      const u=ground(a-.85,b)-ground(a+.85,b),v=ground(a,b+.85)-ground(a,b-.85)
+      const f=1/hypot(u,v,1.7)
+      normals.setXYZ(k,u*f,1.7*f,v*f)
+    }
   }
 
   }
@@ -215,7 +232,7 @@ function createValley(THREE,scene,world){
             z=h
           }
         }
-        paths.push({points:nodes,width:Math.min(p.fwidth*1.34,2.23),entry:true})
+        paths.push({points:nodes,width:p.apron==='open'?1.3:p.apron==='gap'?1.6:Math.min(p.fwidth*1.34,2.23),entry:true})
         break
       }
     }
@@ -431,6 +448,32 @@ function createValley(THREE,scene,world){
       }
     }
   }
+  // Small, broken clumps at the toe and along the unimproved shoulders.
+  const roadSeed=seed
+  for(const r of roads){
+    const arr=r.points,hard=r.surface!=='earth'
+    for(let i=1;i<arr.length;i++){
+      const [x,y]=arr[i],[a,b]=arr[i-1],len=hypot(x-a,y-b)
+      if(hypot(x,y)>252||len<.22)continue
+      for(const side of [-1,1]){
+        if(rand()<.34)continue
+        const mid=rand(),n=2+floor(rand()*7)
+        for(let j=0;j<n;j++){
+          const t=clamp(mid+(rand()-.5)*.61)
+          const f=side*(r.width*.5+(hard?.32:.23)+.85*rand()**2)/len
+          const u=mix(a,x,t)+f*(b-y),v=mix(b,y,t)+f*(x-a)
+          if(!region.clear(u,v,.13)||hypot(u-40,v-18)<13)continue
+          const z=ground(u,v)
+          if(rand()<.85)grass(u,v,z,.09+.21*rand(),5+floor(rand()*8))
+          else{
+            const l=.028+.073*rand()
+            rock(u,v,z-.01,l,l*(.5+.74*rand()),l*.61,choose([0x827664,0x937e65,0xa79682,0xa69673]))
+          }
+        }
+      }
+    }
+  }
+  seed=roadSeed
   finish('HillsideGrass')
   const stands=[];
   function planting(kind){
@@ -452,7 +495,7 @@ function createValley(THREE,scene,world){
         for(let j=-3;j<=3;j++){
           const xx=x+(maize?j*.131:0),yy=y+(maize?0:j*.13);
           const q=1-(j/3)**2;
-          const k=vert(xx,yy,ground(xx,yy)-.004+ht*q,maize?0x936546:0x996745,.59+.48*q+.107*rand());
+          const k=vert(xx,yy,ground(xx,yy)-.004+ht*q,maize?0x886846:0x916f50,.59+.48*q+.107*rand());
           if(j> -3&&prev>=0){
             const old=prev+j+3;
             if(maize)quad(old-1,old,k,k-1);else quad(old-1,k-1,k,old);

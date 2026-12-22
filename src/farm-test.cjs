@@ -349,3 +349,19 @@ test('路边三棚分别喂养，重复操作不多扣草料',()=>{
  }
  assert.equal(g.hay,3)
 })
+
+test('谷场捆草只在适宜天气开放，每天一捆，进度可保存',()=>{
+  const {farm:f,setWeather}=controlled(),g=f.g
+  g.area='floor'
+  const n=g.hay
+  for(const w of [rain,snow,frost,{...clear,wind:5},{...clear,type:'大雾'}]){
+    setWeather(0,w)
+    blocked(f,'bale')
+  }
+  setWeather(0,clear)
+  g.snow=1;blocked(f,'bale');g.snow=0
+  run(f,'bale');assert.equal(g.hay,n+1)
+  blocked(f,'bale')
+  assert.equal(makeFarm(copy(g),0).g.baledDay,g.day)
+  g.day++;assert.equal(allowed(f,'bale'),true)
+})

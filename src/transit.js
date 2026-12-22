@@ -33,7 +33,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     stops.set(site.id,station);ramps.push(station);
   }
   function rampStart(p,x){
-    return road(x)+p.s*2.11*Math.hypot(1,(road(x+.3)-road(x-.3))/.6);
+    return road(x)+p.s*1.48*Math.hypot(1,(road(x+.3)-road(x-.3))/.6);
   }
   function rampGrade(p,x,y){
     const start=rampStart(p,x),t=clamp((y-start)/(p.edge-start));

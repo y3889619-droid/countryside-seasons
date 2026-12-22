@@ -126,7 +126,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
   }
   world.traverse(o=>{
     const geo=o.geometry,name=o.name||'';
-    if(!geo?.attributes?.position)return;
+    if(!geo?.attributes?.position||name.startsWith('Grove'))return;
     const p=geo.attributes.position;
     if(name.startsWith('村宅'))readFloor(geo,true);
     else if(name==='LoessPotato'||name==='LoessMaize')readFloor(geo,false);

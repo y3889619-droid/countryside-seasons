@@ -44,15 +44,45 @@ function createByres(THREE,scene,ground,settlements){
     return true
   }
 
+  // A metre of dry, overlapping stalks. A changing lay across each patch
+  // prevents continuous stripes. Mipmaps average the fine tips at a distance.
+  function dryStems(){
+    const side=256,texels=new Uint8Array(side*side*4)
+    let seed=547
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+    for(let i=0;i<texels.length;i+=4){
+      texels[i]=39+rand()*112;texels[i+1]=rand()*255
+      texels[i+2]=0;texels[i+3]=255
+    }
+    for(let i=0;i<4000;i++){
+      const x=rand()*side,y=rand()*side
+      const angle=.83*sin(x*tau/side*2)+.58*cos(y*tau/side*3+x*tau/side)+1.14*(rand()-.5)
+      const dx=sin(angle),dy=cos(angle),l=21+floor(rand()*62)
+      const colour=36+rand()*174,bend=(rand()-.5)*.004
+      for(let j=0;j<l;j++){
+        const k=j*(l-j)*bend
+        const X=floor(x+dx*j+dy*k),Y=floor(y+dy*j-dx*k)
+        const idx=((X&255)+((Y&255)<<8))*4
+        texels[idx]=colour+rand()*21+(j===l-4?23:0)
+        if(j>4&&j<l-7&&i%3===1)texels[(((X+1)&255)+((Y&255)<<8))*4]=colour*.72
+      }
+    }
+    const map=new T.DataTexture(texels,side,side,T.RGBAFormat)
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.minFilter=T.LinearMipmapLinearFilter
+    map.magFilter=T.LinearFilter;map.generateMipmaps=true;map.needsUpdate=true
+    return map
+  }
+  const fibres=dryStems()
   // Steel, brick, straw and woven covers share the same wetness and snow.
   const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  mat.customProgramCacheKey=()=>'byres-weather-1'
+  mat.customProgramCacheKey=()=>'byres-weather-2'
   mat.onBeforeCompile=s=>{
     s.uniforms.byreWeather=weather
+    s.uniforms.byreStraw={value:fibres}
     const vars='varying vec3 barnUV,barnP;varying float barnUp;uniform vec4 byreWeather;\n'
     s.vertexShader=vars+'attribute vec3 byreProfile;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbarnUV=byreProfile;barnP=position;barnUp=objectNormal.y;')
-    s.fragmentShader=vars+s.fragmentShader.replace('#include <color_fragment>',[
+    s.fragmentShader=vars+'uniform sampler2D byreStraw;\n'+s.fragmentShader.replace('#include <color_fragment>',[
       '#include <color_fragment>',
       'vec3 albedo=diffuseColor.rgb;',
       'vec2 uv=barnUV.xy;',
@@ -73,9 +103,14 @@ function createByres(THREE,scene,ground,settlements){
       '  albedo=mix(albedo,albedo*(.82+.32*tone),detail);',
       '  albedo=mix(albedo,vec3(.32,.247,.167),.52*detail*smoothstep(.416,.49,max(edge.x*.944,edge.y)));',
       '}else if(kind>2.5&&kind<4.5){',
-      '  float straw=sin(uv.y*103.+2.8*sin(uv.x*5.+uv.y*7.));',
-      '  float fold=sin(uv.x*15.+1.7*uv.y+sin(uv.x*9.));',
-      '  albedo*=.89+.14*mottled+detail*(kind<3.5?.14*straw:.068*fold);',
+      '  if(kind<3.5){',
+      '    vec2 straw=texture2D(byreStraw,uv*.806).rg-.5;',
+      '    float tuft=texture2D(byreStraw,uv*vec2(.239,.179)+.21).r-.5;',
+      '    albedo*=.987+.168*mottled+detail*(.97*straw.r+.144*straw.g+.46*tuft);',
+      '  }else{',
+      '    float fold=sin(uv.x*15.+1.7*uv.y+sin(uv.x*9.));',
+      '    albedo*=.86+.24*mottled+detail*.081*fold;',
+      '  }',
       '}else if(kind>4.5){',
       '  albedo=mix(vec3(.041,.026,.014),albedo,byreWeather.w);',
       '  tilt=0.;',
@@ -371,40 +406,111 @@ function createByres(THREE,scene,ground,settlements){
     f.block(0,0,W,.83)
   }
 
-  // Tied round stacks: a broad compressed foot, tapering straw waist, a
-  // peaked rain cover and individual cords. Each base is set into the slope.
-  function stack(x,y,r,H,cover){
-    const f=frame(x,y,random()*tau),n=12,lean=(random()-.5)*.246
-    const z=f.h(0,0)
-    const straw=[0xa68240,0xbe994d,0xc1a059][floor(random()*3)]
-    const canvas=[0xe0d7b8,0xd6cdb3,0xe6dcbb,0xcdbf9e][floor(random()*4)]
-    const bands=[[.89,-.05],[1,.16],[.915,.42],[.732,.634],[.373,.886],[.076,1]]
+  // Settled straw is widest just above the foot. Compress each course
+  // differently, with a ragged shoulder under the ties and folded cover.
+  const anchors=[]
+  function stack(x,y,r,H,cover,g=main,fine=trim){
+    const f=frame(x,y,random()*tau),n=15,lean=(random()-.5)*r*.34
+    const z=f.h(0,0),topWidth=.053+random()*.123,broad=random()*.14
+    const straw=[0xdab15e,0xe8c376,0xcfa454,0xd8b263,0xe4bd6a][floor(random()*5)]
+    const canvas=[0xe0d7bd,0xccbea0,0x97a8aa,0xbeb796,0xe2dac4][floor(random()*5)]
+    const shape=Array.from({length:n},()=>.933+random()*.102)
+    const hem=Array.from({length:n},()=>random()*.067)
+    const ridge=topWidth>.142,peak=cover||broad<.052
+    const bands=[[.908,-.08],[.99,.095],[.947,.297],[.974,.366],[.884+broad*.47,.554],
+      [.892+broad*.48,.613],[.732+broad,.735],[peak?.395+broad:.526+broad,.888],[topWidth,1]]
+    // Use a separate stream for loose chaff so adding individual stems never
+    // moves a neighbouring rick or alters the compound's clearances.
+    let seed=rng
+    const dust=()=>((seed=seed*16807%2147483647)/2147483647)
+    const near=x>25&&x<54&&y>5&&y<31
+    const stemTints=[0xa77839,0xeac473,0xf8d990,0xd6a344,0xf0ca6a,0xbd914f,0xffe1a1]
+    const phase=dust()*tau,knot=floor(dust()*n)
+    // Project tangentially and radially from the true, uneven stack surface.
+    function shift(p,side,out,down){
+      const dx=p.x-x,dz=p.z+y,len=hypot(dx,dz)
+      return new T.Vector3(p.x+(dx*out+dz*side)/len,p.y-down,p.z+(dz*out-dx*side)/len)
+    }
+    function fringe(p,reach,drop,drift,N){
+      for(let j=0;j<N;j++){
+        const bias=(dust()-.5)*.159,w=(.009+dust()*.024)*(j===0?1.7:1)
+        const root=shift(p,bias,-.018,-.021-dust()*.087)
+        const tail=shift(p,bias*1.75+drift+(dust()-.5)*.142,reach*(.55+.68*dust()),drop*(.51+.61*dust()))
+        const col=stemTints[floor(dust()*stemTints.length)]
+        const a=shift(root,w,0,0),b=shift(tail,w*.19,0,.006)
+        if(j<2){
+          const m=shift(root.clone().lerp(tail,.47),drift*.1,.055+dust()*.064,-.027)
+          const q=shift(m,w*.87,.001,0)
+          face(fine,root,a,q,m,col);face(fine,m,q,b,tail,col)
+        }else face(fine,root,a,b,tail,col)
+      }
+    }
+    function offset(a,rad,t){
+      const x0=cos(a),y0=sin(a)
+      // Some ricks are packed along a horizontal ridge. Leave a wider,
+      // uneven crown on them instead of repeating a regular conical profile.
+      const m=ridge?Math.pow(x0**4+y0**4,-.205):1
+      return [x0*m*(rad+(ridge?.26*r*t*t*t:0))+lean*t*t,y0*m*rad*(ridge?.77:.947)]
+    }
     let last
-    const shape=Array.from({length:n},()=>.97+random()*.056)
     for(let k=0;k<bands.length;k++){
       const [wide,t]=bands[k],curr=[]
       for(let i=0;i<n;i++){
-        const a=tau*i/n,rad=r*shape[i]*wide
-        const u=cos(a)*rad+lean*t,v=sin(a)*rad
-        curr.push(f.pt(u,v,k===0?f.h(u,v)-.123:z+H*t+.024*sin(3*a+1.51*k)))
+        const a=tau*i/n,rad=r*shape[i]*wide*(1+.024*sin(5*a+k*1.4+phase)+.021*cos(7*a-k+.4))
+        const [u,v]=offset(a,rad,t)
+        const h=t+(k===5&&cover?-hem[i]:.022*sin(3*a+k*.44+phase)+.017*sin(a-k)+.012*sin(7*a+.45*k))
+        const bottom=f.h(u,v)
+        curr.push(f.pt(u,v,k===0?bottom-.12:z+H*h+(bottom-z)*max(0,1-t*2)))
       }
       if(last)for(let i=0;i<n;i++){
-        const j=(i+1)%n,cloth=cover&&k>=3
-        face(main,last[i],last[j],curr[j],curr[i],cloth?canvas:straw,cloth?4:3,
+        const j=(i+1)%n,cloth=cover&&k>=6
+        face(g,last[i],last[j],curr[j],curr[i],cloth?canvas:straw,cloth?4:3,
           tau*r/n,H*(t-bands[k-1][1]),tau*r*i/n,H*bands[k-1][1])
-        if(k===2||k===3)beam(trim,curr[i],curr[j],.014,k===3?0x957849:0x89673a)
-        if(k>=3&&i%3===0)beam(trim,last[i],curr[i],.016,cover?0x8e7a57:0x90723b)
+        if(k===2||k===5||k===7&&cover){
+          const u=shift(curr[i],0,.014,0),v=shift(curr[j],0,.014,0)
+          beam(fine,u,v,.014,k===2?0x79512d:0x885a2a)
+          if(near)beam(fine,shift(u,0,0,.024),shift(v,0,0,.024),.008,0xbd8a41)
+          if(i===(knot+k)%n){
+            const q=shift(u,.018,.041,.016)
+            beam(fine,shift(u,-.059,.012,-.056),q,.025,0x73502c)
+            beam(fine,q,shift(u,-.038,.064,.124),.019,0x946129)
+            beam(fine,q,shift(u,.094,.074,.257),.012,0x846139)
+          }
+        }
+        if(k>=5&&cover&&i%3===0)beam(fine,last[i],curr[i],.013,0x82694b)
+        if(k===3||k===5){
+          // Frayed cut stems hanging out of the two compression seams.
+          for(let l=0;l<2;l++){
+            const reach=.067+random()*.126,drift=(random()-.5)*.36
+            const drop=.115+random()*.341
+            const start=curr[i].clone().lerp(curr[j],dust()*.46+l*.48)
+            if(near||l===0||dust()<.24)fringe(start,reach,drop,drift,near?7:3)
+          }
+        }
+        // Overhanging shoulder and unruly tufts at the foot, with stubble
+        // breaking up the summit on uncovered stacks.
+        if(!cloth&&(k===1||k===7||k===8||near&&k===6)){
+          const p=curr[i].clone().lerp(curr[j],dust())
+          if(k===8)fringe(p,.042+dust()*.116,-.041-dust()*.078,(dust()-.5)*.17,near?5:2)
+          else if(near||dust()<.52)fringe(p,.104+dust()*.144,
+            k===1?.12+dust()*.19:.142+dust()*.279,(dust()-.5)*.334,near?6:2)
+        }
       }
       last=curr
     }
-    const apex=f.pt(lean,0,z+H+.034)
-    for(let j=0;j<n;j++)face(main,last[j],last[(j+1)%n],apex,apex,cover?canvas:straw)
-    f.block(0,0,0,0,r*.966)
+    const apex=f.pt(lean,0,z+H+.041)
+    for(let j=0;j<n;j++)face(g,last[j],last[(j+1)%n],apex,apex,cover?canvas:straw)
+    if(g===main){
+      f.block(0,0,0,0,r*.988)
+      anchors.push({x,y,r})
+    }
   }
   for(let row=0;row<6;row++)for(let col=0;col<4;col++){
-    const x=-13.61+4.13*col+(row%2)*.72+(random()-.5)*.46
-    const y=-94.71+2.903*row+(random()-.5)*.151
-    stack(x,y,1.19+.176*random(),2.27+.65*random(),random()>.172)
+    // Stagger rows on either side of the lead-out from the west gate.
+    const x=[-14.71,-9.13,-5.14,-1.31][col]+.3*sin(row+col)+(random()-.5)*.45
+    const y=-94.51+2.917*row+.17*sin(col*2)+(random()-.5)*.143
+    const r=1.015+.279*random()
+    stack(x,y,r,r*(1.76+.59*random()),random()>.434)
   }
 
   function finish(g,name,material){
@@ -443,5 +549,5 @@ function createByres(THREE,scene,ground,settlements){
     cover.visible=(term>=18||term<2||cal.season==='冬'||white>.17)&&hardware.visible
   }
   tick(0,0)
-  return {tick,free,gates}
+  return {tick,free,gates,fodder:{anchors,add:stack,fibres}}
 }

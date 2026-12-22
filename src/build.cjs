@@ -10,7 +10,7 @@ if ([...json.images,...json.buffers].some(q=>q.uri))throw Error('external file')
 const bytes=zlib.gzipSync(glb,{level:4})
 let shader=split.slice(98,161).join('\n').replace('3072:2048','2048:1536').replace('left:-14,right:14,top:14,bottom:-14','left:-21,right:21,top:21,bottom:-21')
 const load=split.slice(260,282).join('\n').replace('return data.buffer;', "return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();")
-const js=(shader+'\n'+load+'\n'+('motion climate farm atmosphere places transit lights byres cargo crops villagers land bunds survey valley settlements gardens orchards fauna indoors sound intro setup paths skycard ui preview travel map neighbors input walk life express engine').split(' ').map(f=>get(f+'.js')).join('\n')).replace('@@BYTES@@',String(bytes.length)).replace('@@LIBS@@',()=>JSON.stringify(lib).replace(/<\//g,'<\\/'))
+const js=(shader+'\n'+load+'\n'+('motion climate farm atmosphere places transit lights byres threshing fields cargo crops villagers land bunds survey valley settlements gardens orchards fauna indoors sound intro setup paths skycard ui preview travel map neighbors input walk life express engine').split(' ').map(f=>get(f+'.js')).join('\n')).replace('@@BYTES@@',String(bytes.length)).replace('@@LIBS@@',()=>JSON.stringify(lib).replace(/<\//g,'<\\/'))
 new Function(js)
 let fd=fs.openSync(out,'w')
 const header=get('frame.html').replace('@@STYLE@@',get('layout.css')+get('ui.css')+get('free.css')+get('life.css')+get('weathermenu.css')+get('atlas.css')+get('express.css')).replace('@@HUD@@',get('hud.html')).replace('@@ATTR@@',get('about.txt').split('\n').find(l=>l.startsWith('produced using')))+'\n<!-- Three.js '+pathlib('LICENSE')+' -->\n'
@@ -36,6 +36,6 @@ const webjs=js.replace(/  async function unpack\(\)\{[\s\S]*?  const asset=await
   }
   const asset=await`)
 new Function(webjs)
-fs.writeFileSync(path.join(dist,'index.html'),header+'<script src="countryside.js?v=8.1" onerror="document.querySelector(\'#status span\').textContent=\'下载游戏失败，请检查网络后刷新\'"></script></body></html>')
+fs.writeFileSync(path.join(dist,'index.html'),header+'<script src="countryside.js?v=9" onerror="document.querySelector(\'#status span\').textContent=\'下载游戏失败，请检查网络后刷新\'"></script></body></html>')
 fs.writeFileSync(path.join(dist,'countryside.js'),webjs)
 

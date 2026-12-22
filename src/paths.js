@@ -1,4 +1,4 @@
-  const d2=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)
+  function d2(p,q){return Math.hypot(p.x-q.x,p.y-q.y)}
   function clear(a,b){
     const n=Math.ceil(d2(a,b)*10)
     for(let i=1;i<=n;i++)if(!ok(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false

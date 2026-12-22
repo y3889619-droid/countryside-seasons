@@ -179,13 +179,15 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
     const key=src.uuid+'-'+kind
     if(clones.has(key))return clones.get(key)
     const mat=src.clone()
+    if(src.defines?.LANE_SECTION)mat.defines={...mat.defines,LANE_SECTION:1}
     const tree=kind===2||kind===3
     mat.customProgramCacheKey=()=>program+(tree?'-plant':'')+src.customProgramCacheKey()
     mat.onBeforeCompile=(s,r)=>{
       src.onBeforeCompile(s,r)
       Object.assign(s.uniforms,{xjKind:U(kind),xjSeason:season,xjWet:wet,xjWind:wind,xjFX:waterFX,xjTone:skyTone,xjAir:airFX,xjFlow:flowFX,xjHydro:hydro,xjHydroUV:hydroUV})
       const vars='uniform float xjKind; uniform vec4 xjSeason, xjWet, xjWind, xjFX; uniform vec3 xjTone; uniform vec4 xjAir,xjFlow,xjHydroUV;uniform sampler2D xjHydro; varying vec4 xjPt;\n'
-      s.vertexShader=(tree?'attribute vec2 xjFlex;\n':'')+vars+s.vertexShader.replace('#include <project_vertex>',[
+      const section=src.defines?.LANE_SECTION
+      s.vertexShader=(section?'attribute vec4 section; varying vec4 vSection;\n':'')+(tree?'attribute vec2 xjFlex;\n':'')+vars+s.vertexShader.replace('#include <project_vertex>',[
         '{',
         'vec3 site=(modelMatrix*vec4(transformed,1.)).xyz;',
         ...(tree?[
@@ -200,6 +202,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
         '#ifdef USE_INSTANCING',
         'site=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;',
         '#endif',
+        ...(section?['vSection=section;']:[]),
         'xjPt=vec4(site,inverseTransformDirection(transformedNormal,viewMatrix).y);',
         '}',
         '#include <project_vertex>'
@@ -216,7 +219,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
         'float band=r-.225*t-.014;',
         'return (1.-smoothstep(.004,.021,abs(band))+.41*(1.-smoothstep(.003,.015,abs(band+.049))))*(1.-t);}'
       ].join('\n')+'\n'
-      s.fragmentShader=vars+surfaceFX+s.fragmentShader.replace('#include <alphamap_fragment>',`
+      s.fragmentShader=(section?'varying vec4 vSection;\n':'')+vars+surfaceFX+s.fragmentShader.replace('#include <alphamap_fragment>',`
         #include <alphamap_fragment>
         // The same hydrologic footprint is evaluated in walking, vehicle,
         // bird's-eye and itinerary cameras, at any zoom. Fine rings fade
@@ -246,7 +249,7 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
         } else if(xjKind==1.){
           float d=smoothstep(18.,36.,length(xz));
           float plants=smoothstep(-.029,.032,pigment.g-.8*pigment.r);
-          vec3 tints=xjSeason.x*vec3(.86,1.12,.72)+xjSeason.y*vec3(.49,1.18,.53)+xjSeason.z*vec3(1.48,.88,.54)+xjSeason.w*vec3(1.06,.83,.78);
+          vec3 tints=xjSeason.x*vec3(.95,1.035,.895)+xjSeason.y*vec3(.64,1.085,.67)+xjSeason.z*vec3(1.28,.91,.68)+xjSeason.w*vec3(1.06,.83,.78);
           plants=max(plants,xjSeason.y*smoothstep(-.15,.025,pigment.g-.73*pigment.r)*upness*.83);
           pigment*=mix(vec3(1.),tints,d*(.24+.76*plants));
           pigment=mix(pigment,vec3(.134,.105,.074)*(.46+2.*bright),.59*d*xjSeason.w);
@@ -272,16 +275,45 @@ function createAtmosphere(THREE,scene,world,camera,renderer,sun,sky,back,fill,do
             // The two grey paved grades take less dust than the earth tracks.
             float dirt=smoothstep(.055,.30,pigment.r-pigment.b);
             pigment*=max(.26,1.+exposed*((.42+.49*dirt)*motif+(.58+.49*dirt)*gravel));
+            #ifdef LANE_SECTION
+            float run=vSection.x,side=vSection.y,halfway=vSection.z;
+            float edge=halfway-abs(side),blurWidth=clamp(xjPixel*.8,.006,.165);
+            float clearLine=1.-smoothstep(.055,.29,xjPixel);
+            vec3 verge=vec3(.362,.283,.18)*(.94+.67*motif+.47*gravel);
+            if(vSection.w>.5){
+              if(vSection.w<1.5){
+                // Poured slabs, narrow expansion cuts, dusty edges and scattered chips.
+                float slab=(run+.008*side+.01*motif)/3.78;
+                float joint=abs(fract(slab+.5)-.5)*3.78;
+                float gap=1.-smoothstep(.012,.021+blurWidth,joint);
+                float seam=1.-smoothstep(.011,.025+blurWidth,abs(side));
+                pigment*=.982+.082*(xjHash(vec2(floor(slab),step(0.,side)))-.5)+.074*dust;
+                pigment*=1.-(.62*gap+.14*seam*step(2.,halfway))*clearLine;
+                pigment*=1.-.1*(1.-smoothstep(.0,.27,edge))+.14*(earth.r-.5);
+              }
+              pigment=mix(verge,pigment,smoothstep(-.018-blurWidth,.013+blurWidth,edge+.039*motif));
+            }else{
+              float turn=.056*sin(.33*run)+.034*sin(run*1.156)+.05*dust;
+              float width=min(.705,halfway*.53);
+              float crossDist=abs(abs(side+turn)-width);
+              float tracks=(1.-smoothstep(.088,.25+blurWidth,crossDist+.11*motif))*smoothstep(.56,1.,halfway);
+              float margin=smoothstep(.41,.84,abs(side)/halfway+.21*dust);
+              float tufts=clamp((.49+earth.a+motif)*(1.-tracks)*(margin+.56),.0,1.);
+              pigment*=1.05-.265*tracks-.085*margin-.09*tufts-.28*water*tracks;
+              pigment=mix(pigment,vec3(.198,.202,.093),tufts*.57*(xjSeason.y+.63*xjSeason.x));
+              pigment=mix(verge,pigment,smoothstep(-.132,.235,edge+motif*.38));
+            }
+            #endif
           }else{
             float growth=smoothstep(-.078,.064,pigment.g-.73*pigment.r);
             float turf=smoothstep(.37,.72,.38*grain+.36*patchSoil.g+.26*earth.g+.19*growth);
             float cover=upness*turf*smoothstep(12.,28.,length(xz));
             float sprouts=cover*(.15+1.1*earth.a)*exposed;
-            vec3 grass=xjSeason.x*vec3(.58,.93,.28)+xjSeason.y*vec3(.31,.83,.16)+xjSeason.z*vec3(1.42,.88,.24)+xjSeason.w*vec3(.96,.79,.51);
-            pigment=mix(pigment,grass*bright,min(.86,sprouts));
+            vec3 grass=xjSeason.x*vec3(.84,.91,.54)+xjSeason.y*vec3(.42,.87,.27)+xjSeason.z*vec3(1.31,.93,.43)+xjSeason.w*vec3(.96,.79,.51);
+            pigment=mix(pigment,grass*bright,min(.64,sprouts));
             // Broad arable strips run along the same axis as the land atlas.
             float field=smoothstep(.12,.63,growth)*smoothstep(.91,.99,xjPt.w)*smoothstep(36.,80.,length(xz));
-            float row=dot(xz,vec2(.77,.64))+.16*sin(.13*xz.y)+.27*grain;
+            float row=mix(dot(xz,normalize(vec2(xz.x<31.?-.19:.81,xz.x<31.?1.:.72))),dot(xz,vec2(.77,.64)),smoothstep(190.,300.,length(xz)))+.16*sin(.13*xz.y)+.27*grain;
             float ridges=sin(9.34*row+.23*patchSoil.g)*(1.-smoothstep(.12,.48,xjPixel));
             pigment*=1.+exposed*(.90*motif+.49*gravel+.135*field*ridges);
           }

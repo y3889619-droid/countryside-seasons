@@ -81,7 +81,7 @@
   function lifeFrame(dt){
     const p=self(),cl=testSky||cal,weather=testSky?.w||w
     const state={x:p.x,y:p.y,w:weather,cal:cl,snow:testSky?.snow??g.snow,pond:testSky?.pond??g.pond,hour:testSky?.hour??skyClock,day:g.day,mode,fields:g.fields,
-      people,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
+      people,moisture:g.soil,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
       sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day||g.sheepWater===g.day,sound:sounds.call,
       heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside()}
     lamps.tick(dt,elapsed,state)
@@ -91,8 +91,9 @@
     }else{
       if(passenger)sit(passenger.rig,0,1.217,elapsed)
       const focusState=mode==='map'?{...state,x:controls.target.x,y:-controls.target.z,range:controls.getDistance()}:state
-      byres.tick(dt,elapsed,focusState)
-      valley.tick(dt,elapsed,state);gardens.tick(dt,elapsed,state);blossoms.tick(dt,elapsed,state);settlements.tick(dt,elapsed,focusState)
+      fieldEdges.tick(focusState)
+      byres.tick(dt,elapsed,focusState);threshing.tick(dt,elapsed,focusState)
+      valley.tick(dt,elapsed,state);gardens.tick(dt,elapsed,state);blossoms.tick(dt,elapsed,focusState);settlements.tick(dt,elapsed,focusState)
       fauna.tick(dt,elapsed,focusState)
     }
     const heightText=inside()?'炉火 '+Math.round(g.heat)+'% · 炕温 '+Math.round(g.kang)+'%':'海拔约 '+Math.round(homeAltitude+p.z)+' m'
