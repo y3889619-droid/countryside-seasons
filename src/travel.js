@@ -71,7 +71,8 @@
     if(g.dock==='home')g.supplies=0
     setCam(whole?0:1)
     if(!whole){az=yaw+Math.PI;pitch=.052;distance=5.2}
-    refresh();save();camFollow(1,true);sync()
+    // Input can arrive immediately after a jump, before the next walking frame.
+    refresh();findNearby();save();camFollow(1,true);sync()
   }
   function unboard(){
     const p=transit.position(),a=offSeat()

@@ -246,6 +246,7 @@
   }
   function use(){
     if(mode!=='play'||job)return
+    findNearby()
     if(near)choose(near)
     else openPanel('ops')
   }
