@@ -1,7 +1,13 @@
 # SEASONS IN THE COUNTRYSIDE
-Briar Valley · 0.21.2
+Briar Valley · 0.21.3
 
-[在线试玩](https://y3889619-droid.github.io/countryside-seasons/?v=212)　[历史离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
+[在线试玩](https://y3889619-droid.github.io/countryside-seasons/?v=213)　[历史离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
+
+## 围炉和泛舟
+
+堂屋里，点沙发看电视，点茶几吃饭，点茶壶煮茶，点炉子烤火。两位家人会一起吃饭、喝茶、烤火。坐着的时候可以环顾四周或切换天气，点「起身」或按 E 离开。点枕头上炕，人物会脱鞋、挪向枕头、盖被入睡，等你选择起床或睡到明早。
+
+在「车库与出游」选择「木筏 · 下水」，用摇杆或 WASD 划船。点「篷下小酌」或按 E，人物会收桨入座，自己斟酒。点「继续划船」再出发，按 V 或点「靠岸」回陆地。
 
 ## 靠近就能互动
 
@@ -11,7 +17,7 @@ Briar Valley · 0.21.2
 
 ## iPhone
 
-用 Safari 打开 [iPhone 横屏入口](https://y3889619-droid.github.io/countryside-seasons/iphone.html)，输入口令后点「横屏进入游戏」。登录时可以竖握，游戏会以横屏布局启动。转动手机不会重开游戏。如需添加桌面图标，在共享菜单中选「添加到主屏幕」，如有「作为网页 App 打开」就开启。先从新图标联网打开并输入原游戏口令，等进村后下次可以离线玩单人。横屏操作。清除网站数据或存储空间不足可能使缓存失效。主屏幕版和浏览器标签页的存档可能分开。
+用 Safari 打开 [iPhone 横屏入口](https://y3889619-droid.github.io/countryside-seasons/play.html?v=213)，输入口令后点「横屏进入游戏」。登录时可以竖握，游戏会以横屏布局启动。转动手机不会重开游戏。如需添加桌面图标，在共享菜单中选「添加到主屏幕」，如有「作为网页 App 打开」就开启。先从新图标联网打开并输入原游戏口令，等进村后下次可以离线玩单人。横屏操作。清除网站数据或存储空间不足可能使缓存失效。主屏幕版和浏览器标签页的存档可能分开。
 
 ## Windows
 
@@ -59,7 +65,7 @@ node --test src/*-test.cjs
 
 在 Windows 上用 PowerShell 运行 `./windows/build.ps1 -RebuildPage -OutputDir "$env:TEMP\Seasons-build"` 可构建并检查安装程序。需要 .NET Framework、Windows Installer 和系统自带的打包工具。
 
-更新网页时，在构建离线单页后运行 `node src/lock.cjs`，根据提示输入游戏口令，确认无误后发布 `docs`。该步骤会重新加密网页资源，旧版文件不能与新入口混用。请勿将口令放进命令行参数、链接或仓库。修改登录逻辑后运行 `node src/entry-page.cjs` 更新两个入口。在 docs/sw.js 中更换入口缓存版本名和对应文件列表。共享口令仅控制当前游戏网页入口，无法限制公开源码和旧副本的使用。
+更新网页时，在构建离线单页后运行 `node src/lock.cjs`，根据提示输入游戏口令，确认无误后发布 `docs`。该步骤会重新加密网页资源，旧版文件不能与新入口混用。请勿将口令放进命令行参数、链接或仓库。修改登录逻辑后运行 `node src/entry-page.cjs` 更新网页入口。在 docs/sw.js 中更换入口缓存版本名和对应文件列表。共享口令仅控制当前游戏网页入口，无法限制公开源码和旧副本的使用。
 
 [资源说明](src/about.txt) · [Three.js 许可](vendor/three/LICENSE)
 

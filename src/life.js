@@ -121,7 +121,8 @@
     const state={tier:renderTier,x:p.x,y:p.y,w:weather,cal:cl,snow:testSky?.snow??g.snow,pond:testSky?.pond??g.pond,hour:testSky?.hour??skyClock,day:g.day,mode,fields:g.fields,
       people,moisture:g.soil,gates:byres.gates,yardFed:g.yardFeed===g.day,yardWater:g.yardWater===g.day,
       sheepWatered:g.sheepWater===g.day,eastWater:g.eastWater===g.day,eastFeed:g.eastFeed===g.day,feed:g.feed===g.day,sheepFeed:g.sheepFeed===g.day,watered:g.watered===g.day,sound:sounds.call,
-      heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside()}
+      heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside(),
+      tvOn:!!g.tvOn,joinSeat:job?.together?job.id:''}
     lamps.tick(dt,elapsed,state)
     sounds.tick({...state,driving:!!trip,vehicle:transit.fleet.id,speed:trip?.speed||0,gas:keys.has('w')||touchGas.size>0,river:!inside()&&valley.lakeside(p.x,p.y)},elapsed)
     if(inside()){

@@ -305,6 +305,41 @@ function setupMotion(THREE, root, options={}) {
     target.multiply(orientation)
     hand.quaternion.slerp(target,amount)
   }
+  // The grip lies inside the curled fingers, offset from the wrist joint.
+  // Work in chest space so a turn of the shoulders never unseats either hand.
+  let paddling=false,paddleIK
+  function paddlePose({top,down,span,draw,press}){
+    if(!paddling){gripsClosed(true);paddling=true}
+    paddleIK??={grip:new THREE.Vector3(),x:new THREE.Vector3(),y:new THREE.Vector3(),z:new THREE.Vector3(),
+      wrist:new THREE.Vector3(),frame:new THREE.Matrix4(),handQ:new THREE.Quaternion(),inv:new THREE.Quaternion()}
+    const {grip,x,y,z,wrist,frame,handQ,inv}=paddleIK
+    const sink=.045+.022*press+.009*draw
+    hips.position.set(origin.x,origin.y-sink,origin.z+.029*draw)
+    rotate(hips)
+    rotate(chest,.196+.135*draw+.061*press,-.076,.24*draw-.09)
+    rotate(head,.045-.098*draw,0,-.15*draw-.074)
+    inv.copy(chest.quaternion).invert()
+    for(const leg of limbs){
+      const s=leg.side
+      // Keep each sole planted as the torso shifts over staggered feet.
+      const dz=leg.z-.135*s+.029*draw,dy=leg.y-sink
+      const knee=acos(clamp((dy*dy+dz*dz-leg.a**2-leg.b**2)/(2*leg.a*leg.b),-1,1))
+      const thigh=atan2(dz,dy)-atan2(leg.b*sin(knee),leg.a+leg.b*cos(knee))-leg.start
+      const shin=knee-leg.end+leg.start
+      rotate(leg.thigh,thigh);rotate(leg.shin,shin);rotate(leg.foot,-thigh-shin)
+      grip.copy(top).addScaledVector(down,s<0?span:0).sub(hips.position).sub(chest.position).applyQuaternion(inv)
+      z.copy(down).applyQuaternion(inv).multiplyScalar(s)
+      // The upper elbow opens out, the lower arm draws in beside the ribs.
+      y.subVectors(leg.arm.position,grip);y.y-=.2
+      if(s>0){y.x+=.3;y.z+=.2}else y.x-=.08
+      y.addScaledVector(z,-y.dot(z)).normalize()
+      x.crossVectors(y,z)
+      handQ.setFromRotationMatrix(frame.makeBasis(x,y,z))
+      wrist.set(-s*.021,-.077,.011).applyQuaternion(handQ).negate().add(grip)
+      reachWrist(leg,wrist.x,wrist.y,wrist.z,0,0,0,1)
+      leg.hand.quaternion.multiply(handQ)
+    }
+  }
   const random=Math.random
   let delay=(options.villager?.84:2.45)+random()*2.35,gesture='',previous='',age=0,duration=0
   let greetingReady=true,side=1,release=0
@@ -396,7 +431,7 @@ function setupMotion(THREE, root, options={}) {
   }
   // Instantiate only on the first household interaction. Props stay in the
   // farmer's frame, so they work both in the room and out on the slope.
-  const homeMoves=['wood','cook','tea','fire','eat','sit','pet','nap']
+  const homeMoves=['wood','cook','tea','fire','eat','sit','bench','pet','nap']
   let kit
   function homeProps(){
     const group=(name,parent=root)=>{
@@ -501,8 +536,8 @@ function setupMotion(THREE, root, options={}) {
       const u=nap?(p<=.66?p:(p<.762?.66:mix(.66,.246,(p-.762)/.137))):p
       const seated=nap?pulse(p,.015,.19,.899,.997):pulse(p,.015,.19,.846,.997)
       const lift=nap?pulse(u,.27,.372,.446,.585):0
-      const slide=nap?ramp(u,.37,.534):0
-      const lie=nap?ramp(u,.382,.571):0
+      const slide=nap?ramp(u,.339,.511):0
+      const lie=nap?ramp(u,.418,.577):0
       const rest=nap?ramp(u,.491,.58):0
       const sleepy=nap?ramp(u,.515,.57):0
       const breath=sin(time*1.69+.32*sin(time*.67)),shift=sin(time*.58)
@@ -517,13 +552,13 @@ function setupMotion(THREE, root, options={}) {
       rotate(head,.26*seated-.137*lie+.086*pat+.014*breath*seated,.023*seated*shift,.68*pat+.65*rest-.086*seated+.068*shift*rest)
       if(eyes){eyes.visible=sleepy<.6;lids.visible=!eyes.visible}
       for(const leg of limbs){
-        const s=leg.side,delay=s<0?.017:0
-        const high=nap?pulse(u,.256+delay,.35+delay,.453+delay,.58+delay):0
-        const stretch=nap?ramp(u,.291+delay,.381+delay):0
+        const s=leg.side,delay=s<0?.046:0
+        const high=nap?pulse(u,.256+delay,.346+delay,.414+delay,.558+delay*.42):0
+        const stretch=nap?ramp(u,.312+delay,.446+delay):0
         const bend=seated-stretch
         const knee=rest*(s>0?.34:.17)
-        rotate(leg.thigh,-1.574*seated-.93*high-knee-a,-s*.092*seated,-s*.024*seated)
-        rotate(leg.shin,1.58*bend+high*.97+2.06*knee)
+        rotate(leg.thigh,-1.574*seated-.684*high-knee-a,-s*(.092*seated+.121*high),-s*.024*seated)
+        rotate(leg.shin,1.58*bend+high*.64+2.06*knee)
         rotate(leg.foot,.095*bend+.18*stretch-.33*high)
         const brace=nap?pulse(u,.252,.345,.456,.556):0
         const right=s<0
@@ -552,19 +587,22 @@ function setupMotion(THREE, root, options={}) {
       const nudge=root.userData.nudge||0
       const sip=tea?pulse(p,.38,.54,.68,.78):eat?pulse(p,.24,.36,.4,.51)+pulse(p,.51,.65,.69,.81):0
       const warm=id==='fire'?w:0,stir=cooking?pulse(p,.15,.32,.78,.93):0
+      const rubHands=warm*ramp(sin(time*.95+.6*sin(time*.49)),.19,.93)
       const blink=sin(time*3.3)
       const swing=chopping?pulse(p,.32,.49,.598,.95):0
       const lift=chopping?pulse(p,.04,.29,.35,.51):0
       const seated=sit?w:0
       const scale=1/(root.scale.y||1)
-      const sofa=inside&&id==='sit'&&root.userData.lounge
+      const sofa=inside&&(id==='sit'||eat)&&root.userData.lounge
       hips.position.set(origin.x,mix(origin.y,(sofa?.571:.583)*scale,seated)-.02*swing,
         origin.z-(onBed?( .863*seated+.89*sleep)*scale:seated*.04))
       // A foot dangling from the kang gradually comes to rest on the mat.
       rotate(hips,-1.53*sleep,.112*sleep,.062*sleep)
-      rotate(chest,.35*swing-.1*lift+cooking*(.21*w+.17*stir)+warm*.29+seated*(.09+.016*blink)-sleep*(.09+.018*blink)+.06*pat,
+      const quiet=id==='sit'||id==='bench'
+      const settle=quiet?seated*(.5+.5*sin(time*.47+.5*sin(time*.71))):0
+      rotate(chest,.35*swing-.1*lift+cooking*(.21*w+.17*stir)+warm*.29+seated*(.09+.016*blink)-sleep*(.09+.018*blink)+.06*pat-.11*settle,
         pat*(.16+.03*nudge),-.11*swing+.15*stir*sin(6*PI*p))
-      rotate(head,.25*w-.19*warm+.18*pat-.38*sip-.17*sleep-.3*lift,.025*blink*w,.96*pat+.57*sleep-.07*w)
+      rotate(head,(quiet?.075:.25)*w-.19*warm+.18*pat-.38*sip-.17*sleep-.3*lift,.025*blink*w+.038*settle,.96*pat+.57*sleep-.07*w)
       for(const leg of limbs){
         const s=leg.side,right=s<0
         const bend=seated-sleep
@@ -579,13 +617,15 @@ function setupMotion(THREE, root, options={}) {
         }else if(cooking){
           arm=right?-1.23*w-.23*stir-.11*stir*cos(p*6*PI):-.47*w
           elbow=right?-.42*w:-.59*w;turn=right?(.36+.26*sin(p*6*PI))*w:-.14*w
+        }else if(quiet){
+          arm=-.31*seated-.058*settle;elbow=-.80*seated+.11*settle;turn=-s*.14*seated
         }else if(eat||tea){
           arm=right?-.62*w-.47*sip:-.47*w
           elbow=right?-1.2*w-1.03*sip:-1.22*w
           turn=-s*(.31*w+.02*sip)
         }else if(warm){
-          arm=-(1.42+.071*sin(time*3+s))*warm
-          elbow=-.42*warm;turn=-s*.17*warm
+          arm=-(1.42+.071*sin(time*3+s))*warm+.57*rubHands
+          elbow=-.42*warm-.55*rubHands;turn=-s*(.17*warm+.17*rubHands)
         }else if(pet){
           if(!right){arm+=(-.14+.19*nudge)*pat;elbow+=(.65+.05*nudge)*pat;turn=.3*pat;roll=-.02*pat}
           arm+=(right?.50:.32)*sleep;elbow+=(right?.86:.49)*sleep;roll+=.22*sleep
@@ -593,12 +633,13 @@ function setupMotion(THREE, root, options={}) {
         rotate(leg.arm,arm,roll,turn)
         rotate(leg.elbow,elbow,0,-s*.11*w)
         rotate(leg.hand,warm*.12,-s*.25*w,-s*.16*warm)
+        if(rubHands)reach(leg,s*.047,.985+s*.027*sin(time*12),.44+s*.048*sin(time*12),-1.43,rubHands)
       }
       if(pat)reach(limbs[0],.445,1.022+.016*nudge,-.766+.052*nudge,-1.39,pat)
       if(tea)reach(limbs[1],-.158+.095*sip,.897+.245*sip,.345-.165*sip,-1.73-.85*sip,w)
       if(eat)reach(limbs[1],-.045-.041*sip,.967+.192*sip,.404-.192*sip,-1.42-.87*sip,w)
       if(cooking)reach(limbs[1],-.132+.07*cos(p*6*PI),1.296+.035*sin(6*PI*p),.62+.058*sin(p*6*PI),-.16,stir)
-      chair.visible=sit&&!onBed&&!sofa&&!(eat&&inside&&root.userData.lounge)&&w>.015
+      chair.visible=sit&&!onBed&&!sofa&&id!=='bench'&&w>.015
       const grasp=(w>.6&&(tea||cooking||eat))||(w>.025&&chopping)
       if(homeGrip!==grasp)gripsClosed(grasp,true)
       if(w>.6){
@@ -834,6 +875,7 @@ function setupMotion(THREE, root, options={}) {
     }
     const gestureWeight=atEase(dt,action?null:context,speed<.06&&walk<.045)
     if(options.villager)return gestureWeight
+    if(paddling&&action!=='paddle'){gripsClosed(false);paddling=false}
     if(homeGrip&&!move)gripsClosed(false)
     if(shovel){
       if(!spade)spade=buildSpade()
@@ -855,6 +897,7 @@ function setupMotion(THREE, root, options={}) {
     }
     if(move&&!kit){kit=homeProps();root.traverse(o=>o.layers.enable(3))}
     if(kit)kit.pose(move,t,time,context?.inside)
+    if(action==='paddle')paddlePose(context)
     if(snap){
       for(const l of limbs)reachWrist(l,l.side*.087,.24+(l.side>0?.08:-.18*t),.46-.13*carry,0,0,0,look)
     }

@@ -1,7 +1,7 @@
 {
   "id": "./",
   "scope": "./",
-  "start_url": "./?v=212",
+  "start_url": "./?v=213",
   "name": "Seasons in the Countryside",
   "short_name": "Seasons",
   "description": "耕种、收获，和家人一起度过乡间四季。",
@@ -11,6 +11,6 @@
   "background_color": "#182720",
   "theme_color": "#182720",
   "icons": [
-    { "src": "./icon.png", "type": "image/png", "sizes": "512x512" }
+    { "src": "./icon.png?v=213", "type": "image/png", "sizes": "512x512" }
   ]
 }

@@ -209,7 +209,7 @@ function createPlaces(THREE,scene,height){
       for(const x of [-3.716,-2.228])box(x,-2.61,.938,.119,.137,1.876,wood);
       board(-2.972,-2.72,1.544,2.098,.531,'West Rest','#61462e');
       block(-4.1,-1.86,-2.851,-2.476);
-      action('rest','歇脚恢复',bx,.429,bx,by,1.235);
+      action('rest','坐长凳歇脚',bx,.429,bx,by,1.235,0);
       action('view','看群山',2.069,2.668,2.069,3.442,1.412);
     }
     const geo=new T.BufferGeometry();

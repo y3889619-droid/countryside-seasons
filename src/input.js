@@ -78,6 +78,35 @@
     }
     return null
   }
+  // Casting to the floor misses a raised bed or a table by over a metre.
+  function tapFurniture(e){
+    pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+    ray.setFromCamera(pointer,camera)
+    const r=ray.ray.direction,v=ray.ray.origin
+    if(r.y>=-.025)return ''
+    const plane=h=>{
+      const d=(h-v.y)/r.y
+      return [v.x+d*r.x-9000,-v.z-d*r.z-9000]
+    }
+    const b=indoor.bed
+    if(b){
+      const [x,y]=plane(b.h),dx=x-b.x,dy=y-b.y,c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+      const u=c*dx+s*dy,z=c*dy-s*dx
+      if(Math.abs(u)<b.width*.5&&z>.58&&z<2.75)return 'nap'
+    }
+    if(indoor.key!=='main')return ''
+    const [x,y]=plane(.685)
+    if(x>=-4.8&&x<=-1.91&&y>.53&&y<2.8)return x< -3.2?'warm':'nap'
+    const [a,d]=plane(.61)
+    if(a>=1.85&&a<=3.62&&d>-.92&&d<.06)return 'eat'
+    const [u,z]=plane(.49)
+    if(u>=1.81&&u<=3.74&&z>=-2.75&&z< -1.94)return 'sit'
+    const [j,k]=plane(1.06)
+    if(Math.hypot(j+.42,k-.17)<.31)return 'tea'
+    const [m,n]=plane(.42)
+    if(Math.abs(m+.43)<.39&&Math.abs(n-.06)<.39)return 'fire'
+    return ''
+  }
   surface.onpointerdown=e=>{
     if(chatting||e.button!==0||paused)return
     if(mode!=='map'&&!trip&&e.pointerType==='touch'){
@@ -113,6 +142,10 @@
     if(rowSession&&aimUnderPointer(e))return
     if(inside()&&petHouseHit(e))return
     if(inside()&&indoor.catTarget&&catHit(e))return requestOp('pet')
+    if(inside()){
+      const id=tapFurniture(e)
+      if(id)return requestOp(id)
+    }
     if(camStyle===6&&mode==='play')return
     const q=hitGround(e)
     if(!q)return
@@ -151,8 +184,17 @@
     if(testSky&&mode!=='map'){if(k==='escape')endPreview();return}
     if(e.repeat)return;keys.add(k)
 
-    if(outing){if(k==='v'||k==='escape')endOuting();return}
-    if(catPlaying()){if(k==='e'){if(catEnd==='sleeping')wakeCat(false);else if(indoor.bed)endCat(true);else patCat()}if(k==='escape')endCat(false);return}
+    if(outing){
+      if(outing.kind==='raft'&&(k==='e'||k==='escape'&&outing.resting))togglePicnic()
+      else if(k==='v'||k==='escape')endOuting()
+      return
+    }
+    if(job?.seat){
+      if(k==='e'||k==='escape')leaveSeat()
+      else if(k===' ')seatAction()
+      return
+    }
+    if(catPlaying()){if(k==='e'){if(catEnd==='sleeping')wakeCat(false);else if(job.id==='pet')patCat()}if(k==='escape')endCat(false);return}
     if(job?.type==='personal')return poseKey(k)
     if(['i','z','l','x'].includes(k)&&!job&&mode==='play')return takePose(({i:'style',z:'squat',l:'lie',x:'groundSit'})[k])
     if(rowSession&&k==='escape'){stopRows();return}

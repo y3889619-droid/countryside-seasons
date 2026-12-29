@@ -158,9 +158,9 @@ function makeFarm(saved,seed){
       add('eat','吃饭','eat',.32,'坐下来吃碗热饭')
       add('tea','围炉煮茶','tea',.55,'水壶烧开，捧杯喝口热茶')
       add('fire','烤火','fire',.4,'坐在炉旁，伸手烤火')
-      add('sit',!g.roomKey||g.roomKey==='main'?'坐沙发看电视':'坐一会儿','sit',.35,'坐下歇脚')
+      add('sit',!g.roomKey||g.roomKey==='main'?'坐沙发看电视':'坐下歇脚','sit',0,'坐稳后可按 E 或点起身离开')
       add('pet','撸猫','pet',.28,'坐到炕沿，摸摸猫脑袋')
-      add('nap','撸猫入睡','nap',0,'陪猫玩一会儿，躺下后可随时起床或睡到明早')
+      add('nap','上炕睡觉','nap',0,'自动上炕盖好被子，醒来或睡到明早由你决定')
       add('light',g.heat>=8?'添柴':'点燃火炉','light',.25,'添一捆柴，暖暖屋子')
       add('coal','给炉子添煤','coal',.16,'炉温提高，夜里能保暖')
       add('kang','烧热土炕','kang',.48,'添煤烧火，暖炕过夜')
@@ -189,13 +189,13 @@ function makeFarm(saved,seed){
       add('buy','买干粮','buy',.2,'干粮 3 份',15)
     }else if(place==='lookout'){
       add('view','看群山','view',0,'从山坡俯瞰村路与农院')
-      add('rest','在长凳旁歇脚','rest',.7,'歇一会儿，听风看云')
+      add('rest','坐长凳歇脚','rest',0,'坐着听风看云，想走再起身')
     }
     if(place!=='room')add('eat','吃干粮',null,.1,'随身带着的干粮')
     if(place==='home')add('sleep','回屋睡觉','sleep',0,'躺下后可选择睡到明早')
     return list
   }
-  function run(id,place=g.area){
+  function run(id,place=g.area,liveTime=false){
     if(id==='night')id='nap' // old queued sleep action
     const t=ops(place).find(v=>v.id===id)
     if(!t)return '这里没有这项活动'
@@ -204,6 +204,7 @@ function makeFarm(saved,seed){
       if(g.time<7.5){g.time=7.5;return '天亮了，新的一天开始了'}
       return advance(1)
     }
+    if(liveTime)t.time=0
     const paid=Math.min(g.coins,t.price)
     use('coins',t.price)
     const [verb,k]=id.split('-'),f=g.fields[k]

@@ -21,9 +21,9 @@ function createIndoors(THREE,scene,root){
   action('warm','上炕暖身',-3.55,-.18,-3.55,.98,1.07,0)
   action('tea','围炉煮茶',-1.26,-.56,-.39,.14,1.25,2.31)
   action('fire','烤火',-.53,-1.24,-.43,-.12,.52)
-  action('eat','坐下吃饭',-2.474,-1.338,-3.32,-1.907,1.03,-PI/2)
+  action('eat','坐下吃饭',2.56,-1.505,2.75,-.42,.83,PI)
   action('sit','坐沙发看电视',2.42,-1.505,2.42,-2.291,.82,PI)
-  action('nap','撸猫入睡',-2.54,-.18,-2.52,2.04,1.19,0)
+  action('nap','上炕睡觉',-2.54,-.18,-2.52,2.04,1.19,0)
   action('pet','撸猫',-2.97,-.18,-2.57,.91,1.07,0)
   action('out','出门',1.07,-2.20,1.07,-2.80,1.52,0)
   // Furniture footprints include the cap of the kang, protruding stove
@@ -903,7 +903,7 @@ function createIndoors(THREE,scene,root){
     catTick(t,op,phase)
     coverTick(op,phase,t)
     accents(dt,t,state);pets.tick(dt,t,state)
-    showTV(t,op==='sit')
+    showTV(t,state.tvOn,op==='sit')
     const lit=['light','coal','kang','warm','fire','tea','cook'].includes(op)?clamp(phase*6):0
     const energy=max(power,lit*(.45+.45*sin(phase*PI))),bed=max(warmth*.57,active('kang')*.96,active('warm')*.64)
     const flicker=.93+.073*sin(t*14.23)+.051*cos(t*7.82)

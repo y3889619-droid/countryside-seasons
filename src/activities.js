@@ -1,3 +1,97 @@
+  // Keep the seated part of the animation separate from time spent at rest.
+  // Only the two end segments should ever move the hips off the seat.
+  const seatBar=$('#seatBar'),seatExtra=$('#seatExtra'),seatStand=$('#seatStand')
+  const inviteLabel={eat:'开饭啦，来吃饭！',tea:'茶开了，过来喝一盅！',fire:'炉子正旺，都来烤烤火！'}
+  const seatLabels={sit:'坐着歇脚',warm:'炕上歇脚',fire:'炉边烤火',rest:'长凳歇脚',tea:'围炉喝茶',eat:'坐着吃饭'}
+  const isSeat=id=>Object.hasOwn(seatLabels,id)&&(inside()||id==='rest'&&g.area==='lookout')
+  const atTelevision=()=>job?.id==='sit'&&indoor.key==='main'
+  const tableAction=()=>job?.id==='tea'||job?.id==='eat'
+  function seatControls(){
+    const tv=atTelevision(),rising=job.seat==='rise'||job.seat==='return'
+    body.dataset.seated=job.id
+    if(tv)body.dataset.tv=g.tvOn?'on':'off'
+    else delete body.dataset.tv
+    seatBar.hidden=false
+    seatBar.firstElementChild.textContent=rising?'正在起身…':tv?(g.tvOn?'看电视':'坐在沙发上'):seatLabels[job.id]
+    seatStand.hidden=rising
+    if(!rising&&job.together)seatBar.firstElementChild.textContent=({eat:'一家人吃饭',tea:'一起喝茶',fire:'围炉烤火'})[job.id]
+    seatExtra.hidden=rising||(!tv&&!(job.id==='warm'&&job.seat==='hold'))
+    seatExtra.textContent=tv?(g.tvOn?'关电视':'开电视'):'躺下睡觉'
+  }
+  function beginSeat(resume=false){
+    release();moveSpeed=0;clearFrame(false)
+    job.seat=resume?'hold':'enter'
+    job.together=indoor.key==='main'&&!!inviteLabel[job.id]
+    job.clock=0;job.nextBite=job.together?4.4:1.2
+    if(!resume&&job.together)toast(inviteLabel[job.id],2.25)
+    if(resume)actionT=tableAction()?.82:.48
+    else if(atTelevision())g.tvOn=true
+    seatControls()
+  }
+  function restoreSeat(){
+    const id=g.seated
+    if(!id)return
+    const op=operations.find(t=>t.id===id)
+    if(job||!isSeat(id)||!op||!findSpot(id)){delete g.seated;return}
+    const a=target(op)
+    g.x=a.x;g.y=a.y;root.rotation.y=a.dir
+    begin(a,true)
+  }
+  function leaveSeat(){
+    if(!job?.seat||paused||job.seat==='rise'||job.seat==='return')return
+    release()
+    if(job.seat==='enter')job.seat='return'
+    else {job.seat='rise';if(!tableAction())actionT=.84}
+    delete g.seated;job.together=false
+    seatControls();save()
+  }
+  function seatAction(){
+    if(!job?.seat||paused||seatExtra.hidden)return
+    if(atTelevision()){g.tvOn=!g.tvOn;save()}
+    else if(job.id==='warm'){
+      const op=operations.find(t=>t.id==='nap')
+      if(!op)return
+      delete g.seated;delete body.dataset.seated;seatBar.hidden=true
+      job=target(op);actionT=.245
+      beginCat();endCat(true);save();return
+    }
+    seatControls()
+  }
+  function advanceSeat(dt){
+    job.clock+=dt
+    if(job.seat==='enter'){
+      actionT=Math.min(.22,actionT+dt*.22)
+      if(actionT===.22){
+        job.seat='hold';g.seated=job.id
+        // Apply a meal or a fire once. Clock time continues naturally.
+        F.run(job.id,g.area,true)
+        actionT=tableAction()?.82:.48
+        refresh();save();seatControls()
+      }
+    }else if(job.seat==='hold'){
+      if(tableAction()){
+        // Only the upper body repeats. Let each person eat at their own pace.
+        if(actionT===.82&&job.clock>=job.nextBite){
+          actionT=.22
+          job.pace=(job.id==='tea'?5.8:5.2)*(.91+Math.random()*.22)
+          job.nextBite=job.clock+.6*job.pace+(job.id==='tea'?4.6:1.6)+Math.random()*3.9
+        }
+        if(actionT<.82)actionT=Math.min(.82,actionT+dt/job.pace)
+      }
+      return
+    }else if(job.seat==='return'){
+      actionT=Math.max(0,actionT-dt*.23)
+      if(!actionT)actionT=1
+    }else if(actionT<.82){
+      // Finish lowering the cup or bowl before the feet take the weight.
+      actionT=Math.min(.82,actionT+dt*1.18)
+    }else actionT=Math.min(1,actionT+dt*.184)
+    if(actionT===1){
+      seatBar.hidden=true;delete body.dataset.seated;delete body.dataset.tv
+    }
+  }
+  seatStand.onclick=leaveSeat
+  seatExtra.onclick=seatAction
   const catBar=$('#catBar'),catSpot=$('#catSpot')
   let catEnd='',catLast=-20,purrAt=-20,strokeCount=0
   const catPlaying=()=>job?.id==='pet'||job?.id==='nap'
@@ -6,8 +100,9 @@
     body.dataset.pet='1';root.userData.sleepTime=0;catSpot.hidden=true
     for(const b of ['#doze','#petNow','#standNow'])$(b).hidden=false
     $('#wakeNow').hidden=$('#nextMorning').hidden=true
-    catBar.hidden=false;$('#doze').textContent=job.id==='nap'?'入睡':'陪猫睡觉'
-    catBar.firstElementChild.textContent=indoor.bed?'坐在床沿':'点猫或划过它的头'
+    catBar.hidden=false;$('#doze').textContent='陪猫睡觉'
+    if(job.id==='nap'){restPanel('settle');catBar.firstElementChild.textContent=indoor.bed?'坐稳扶床…':'坐稳上炕…';return}
+    catBar.firstElementChild.textContent='点猫或划过它的头'
     $('#petNow').hidden=!!indoor.bed
   }
   function petHouseHit(e){
@@ -44,7 +139,7 @@
     save()
   }
   function updateCat(){
-    if(!indoor.catTarget||!catPlaying()||catEnd)return
+    if(!indoor.catTarget||job?.id!=='pet'||catEnd)return
     const [x,y]=catPoint()
     catSpot.hidden=false;catSpot.style.left=x+'px';catSpot.style.top=y+'px'
     catSpot.classList.toggle('respond',elapsed-catLast<.45)
@@ -71,8 +166,8 @@
     job.startX=g.x
     restPanel(sleep?'settle':'rising')
     if(sleep){
-      // Reframe from the side so the face and pillow remain above the quilt.
-      az=1.462+(indoor.bed?.yaw||0);distance=2.39;pitch=.695
+      // Look from the foot toward the pillow, aligned with each bed.
+      az=.036+(indoor.bed?.yaw||0);distance=2.96;pitch=1.06
     }
   }
   function wakeCat(morning){
@@ -83,7 +178,7 @@
     }
     delete g.asleep;save();release()
     catEnd='rising';restPanel('rising')
-    az=.55+(indoor.bed?.yaw||0);distance=3.17;pitch=.464
+    az=.31+(indoor.bed?.yaw||0);distance=3.17;pitch=.584
   }
   function holdSleep(){
     actionT=.66;catEnd='sleeping'
@@ -110,14 +205,17 @@
       if(actionT===0)actionT=1
     }else if(actionT<.245){
       actionT=Math.min(.245,actionT+dt*.151)
+    }else if(!catEnd&&job.id==='nap'){
+      endCat(true)
     }else if(catEnd==='settle'){
-      actionT=Math.min(.66,actionT+dt*.101)
+      const pace=actionT<.447?.067:actionT<.573?.088:.112
+      actionT=Math.min(.66,actionT+dt*pace)
       if(actionT===.66)holdSleep()
     }
     const stroke=clamp((elapsed-catLast)/.84,0,1)
     root.userData.rub=Math.min(1,Math.sin(stroke*Math.PI)*1.72)
     root.userData.nudge=Math.cos(stroke*Math.PI*1.68)
-    if(!indoor.bed&&job.id==='nap'&&job.startX!=null)g.x=job.startX+(8997.46-job.startX)*smooth(actionT,.271,.434)
+    if(!indoor.bed&&job.id==='nap'&&job.startX!=null)g.x=job.startX+(8997.46-job.startX)*smooth(actionT,.246,.457)*(1-smooth(actionT,.82,.897))
     if(actionT>=1){
       catBar.hidden=catSpot.hidden=true;root.userData.rub=0;root.userData.sleepTime=0
       delete body.dataset.pet;catEnd=''

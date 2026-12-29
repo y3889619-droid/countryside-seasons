@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#182720">
   <meta name="referrer" content="no-referrer">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest?v=213">
+  <link rel="icon" href="icon.png?v=213">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=213">
   <meta name="apple-mobile-web-app-title" content="Seasons">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -115,13 +115,13 @@
 <body>
   <main>
     <header>
-      <img class="crest" src="icon-180.png" alt="">
+      <img class="crest" src="icon-180.png?v=213" alt="">
       <h1 lang="en">SEASONS <span>IN THE COUNTRYSIDE</span></h1>
     </header>
     <form id="entry" method="post" novalidate>
       <div class="row">
         <label for="pass">游戏口令</label>
-        <small>v0.21.2 · 单人版</small>
+        <small>v0.21.3 · 单人版</small>
       </div>
       <div class="field">
         <input id="pass" type="password" required placeholder="请输入游戏口令" autocomplete="off" inputmode="text" lang="en"
@@ -146,7 +146,7 @@
       <p id="installHelp" hidden>Safari 分享 → 添加到主屏幕 → 作为网页 App 打开</p>
     </form>
   </main>
-  <script type="application/json" id="gameVersion">{"v":1,"salt":"BPEW4oXw+PUb12zlVWUYwg==","rounds":600000,"iv":"3H33/9yJvT1fDvf4","header":"VF8vvpE2gLWcPzoO7WtbwfGvvq6h4kV2kdJL3dwzomgbwirFxQ8DeM50n9gNYIbOHw2P5Gy2uSC/NCTrJ+4fNyFpUIxAlxrBqg=="}</script>
+  <script type="application/json" id="gameVersion">{"v":1,"salt":"uBL0Nbbeq8Gf1y2cNPYS8w==","rounds":600000,"iv":"t7Jg4sx3XhMyxH/+","header":"OHGErA2x97xUeI+obJkeDCNpM4h3IyhlJgu52Duh30fI4XGd4tlF3AVXeYPZzYZfoYFKd6fYqYDNudEUamDGscDRKpbwqKxBjw=="}</script>
   <script>
     setTimeout(function () {
       var form = document.getElementById('entry')
@@ -454,7 +454,7 @@ const phonePlay = (() => {
     const input = cleanInput(pass.value)
     if (!input) return wrong('请先输入游戏口令')
     pass.value = input
-    if (!window.crypto?.subtle || !window.DecompressionStream || !window.AbortSignal?.timeout) {
+    if (!window.crypto?.subtle || !window.DecompressionStream) {
       return show('请用新版 Edge、Chrome 或 Safari 打开游戏的 HTTPS 链接')
     }
     pass.blur()

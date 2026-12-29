@@ -211,6 +211,8 @@
   window.seasonsBack=()=>{
     if(harvest.active)harvest.close()
     else if(skyMenu.open)closeInstant()
+    else if(body.classList.contains('clearFrame'))clearFrame(false)
+    else if(job?.seat)leaveSeat()
     else if(job?.type==='personal')leavePose()
     else if(depot.open)closeDepot()
     else if(rowSession&&!panel.open)stopRows()
@@ -220,7 +222,6 @@
     else if(panel.open)closePanel()
     else if($('#expressPanel').open)$('#expressClose').click()
     else if(chatting)closeChat()
-    else if(body.classList.contains('clearFrame'))clearFrame(false)
     else if(testSky)endPreview()
     else if(mode==='map')toggle()
     else if(camStyle===7||camStyle===6)setCam(1)

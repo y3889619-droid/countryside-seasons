@@ -25,7 +25,14 @@ body[data-mode=ride] #overlay #boost{bottom:calc(var(--sb,20px) + 66px)}
 @keyframes paw{to{transform:translateY(-28px);opacity:0}}
 body:is([data-mode=air],[data-mode=raft],[data-pet],[data-eve]) #overlay :is(.actions,#pin,#map,#express,#camera,#radar,#destination,#house,#fieldBack,#skyBack),body:is([data-pet],[data-eve]) #overlay :is(#boost,#stick){display:none!important}
 body:is([data-mode=air],[data-mode=raft]) #overlay #stick{display:block!important}
+body[data-mode=raft][data-picnic] #overlay #stick{display:none!important}
+body[data-mode=raft] #skyRide #raftPause{background:#ffdc92;color:#392b1b}
+body[data-mode=raft] #skyRide #raftPause:disabled{background:#192f2ecc;color:#fff}
 #overlay :is(.playDock,.playDock button,#catSpot,#boost)[hidden]{display:none!important}
+body[data-seated] #overlay :is(#stick,#boost,.actions,#pin,#express,#map,#camera,#house,#radar,#destination){display:none!important}
+#overlay #seatBar button{min-width:76px;touch-action:manipulation}
+#seatBar #seatExtra{background:#132f2ae8;color:#fffff4}
+#seatBar #seatStand{background:#ffdc92;color:#392b1b}
 #overlay #eveBar button{background:#7a271cf0;border-color:#eeae65;color:#ffe7a4}
 @media(max-height:550px){#depot{max-height:94dvh}.loftTop{padding:7px 16px}.loftTop h2{font-size:18px}#loftPage{padding:9px 16px}#overlay #boost{height:46px;bottom:calc(var(--sb) + 115px);font-size:13px}.playDock button{padding:0 13px;font-size:13px}.playDock span{font-size:13px}}
 @media(max-width:620px){.playDock{width:95vw;gap:4px}.playDock button{padding:0 11px;font-size:13px}.playDock span{width:100%;text-align:center}#skyRide button{padding:0 10px}#skyRide{max-width:57vw}#loftPage{padding:10px 13px}#depot button{padding:8px 11px}}

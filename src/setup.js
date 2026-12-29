@@ -279,8 +279,8 @@
   }
   const activityCamera={
     pet:[-2.7,.56,1.0,.87,-1.99,.93],nap:[-2.65,.69,1.13,.87,-1.99,.93],warm:[-3.48,.4,.94,.95,-2,.85],
-    tea:[-.93,-.14,.81,1.6,-2,1.2],fire:[-.55,-.66,.75,2,-1,1.1],
-    cook:[2.47,1.69,1.23,-1.74,-1.35,.95],eat:[-2.81,-1.9,.948,.1,-2.35,.85],sit:[2.61,-1.428,.86,-1.872,2.021,1.211]
+    tea:[-.49,-.51,.79,-1.37,3.17,1.89],fire:[-.5,-.49,.76,-1.39,3.21,1.74],
+    cook:[2.47,1.69,1.23,-1.74,-1.35,.95],eat:[2.48,-.77,.89,-3.81,-.25,1.81],sit:[2.52,-.31,1.02,-2.67,-3.31,1.08]
   }
   function roomView(id){
     if(indoor.key==='main')return activityCamera[id]
@@ -288,14 +288,17 @@
     if(id==='nap'&&indoor.bed)return [0,0,0,1.01,-2.42,1.26]
     const q=findSpot(id);return q?[q.x-9000,q.y-9000,.87,.94,-2,1]:null
   }
-  function begin(t){
+  function begin(t,resumeSeat=false){
     if(!t||job)return
     cancel()
     if(t.penDoor)return handleGate(t.penDoor)
     if(t.npc)return converse(t.npc)
     if(t.destination)return board(t.destination,t.guest)
     if(t.id==='inside'||t.id==='out'){if(t.id==='inside')selectHomeRoom(t.roomKey||'main');switchRoom(t.id==='inside');if(t.nextRoomOp)requestOp(t.nextRoomOp);return}
-    job=t;actionT=0;if(['nap','pet'].includes(t.id))beginCat();g.yaw=t.dir;sync()
+    job=t;actionT=0
+    if(['nap','pet'].includes(t.id))beginCat()
+    else if(isSeat(t.id))beginSeat(resumeSeat)
+    g.yaw=t.dir;sync()
     if(inside()&&activityCamera[t.id]){
       setCam(1)
       const [,,,x,y,z]=roomView(t.id)
@@ -308,7 +311,7 @@
     if(act?.resolved){act.resolved();refresh();save();sync();return}
     const source=g.area==='wild'?(penAt()||locationId==='floor'?locationId:locationId==='plain'||locationId==='terrace'?'home':'wild'):g.area
     if(act.id==='nap'&&act.rested)toast(act.morning?'天亮了，起床了':'起身舒展了一下',1.45)
-    else toast(act.cropPlot?finishCrop(act):F.run(act.id,source))
+    else if(!act.seat&&!act.rested)toast(act.cropPlot?finishCrop(act):F.run(act.id,source))
     if(inside()&&activityCamera[act.id])setCam(0)
     if(act.id==='sleep'||act.id==='nap'){setCam(0)}
     if(act.id==='view')setCam(3)

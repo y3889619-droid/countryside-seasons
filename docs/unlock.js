@@ -177,7 +177,7 @@
     const input = cleanInput(pass.value)
     if (!input) return wrong('请先输入游戏口令')
     pass.value = input
-    if (!window.crypto?.subtle || !window.DecompressionStream || !window.AbortSignal?.timeout) {
+    if (!window.crypto?.subtle || !window.DecompressionStream) {
       return show('请用新版 Edge、Chrome 或 Safari 打开游戏的 HTTPS 链接')
     }
     pass.blur()

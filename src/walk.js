@@ -1,3 +1,4 @@
+  const sleepShoes=makeSleepShoes(THREE,scene,root)
   let nearbyAt=-1
   function locomote(dt){
     let speed=0
@@ -5,7 +6,8 @@
     if(job){
       if(job.type==='personal')animatePose(dt)
       else if(job.id==='pet'||job.id==='nap')advanceCat(dt)
-      else actionT+=dt/({wood:3.4,cook:4.4,fire:4.6,tea:5.2,eat:3.8,pet:4,sit:5,nap:7,warm:4.5}[job.id]||(job.type==='harvest'?1.95:job.type==='feed'?2.2:1.55))
+      else if(job.seat)advanceSeat(dt)
+      else actionT+=dt/({wood:3.4,cook:4.4}[job.id]||(job.type==='harvest'?1.95:job.type==='feed'?2.2:1.55))
       if(job&&job.type!=='personal'&&actionT>=1)finish()
     }else{
       let dx=key('d','arrowright')-key('a','arrowleft')+stickX, dz=key('s','arrowdown')-key('w','arrowup')+stickZ
@@ -39,17 +41,19 @@
     detectArea()
     const h=ground(g.x,g.y)+.008
     root.userData.lounge=inside()&&(!g.roomKey||g.roomKey==='main')
-    const seatShift=root.userData.lounge&&['eat','sit'].includes(job?.id)?THREE.MathUtils.smoothstep(actionT,.012,.189)*(1-THREE.MathUtils.smoothstep(actionT,.843,.997)):0
-    const seatedZ=-g.y+seatShift*(job?.id==='sit'?.72:.634)
-    const restLift=job?.id==='nap'&&indoor.bed?(indoor.bed.h-.685)*THREE.MathUtils.smoothstep(actionT,0,.18)*(1-THREE.MathUtils.smoothstep(actionT,.90,1)):0
+    const bench=job?.id==='rest'&&!!job.seat
+    const seatShift=bench||root.userData.lounge&&['eat','sit'].includes(job?.id)?THREE.MathUtils.smoothstep(actionT,.012,.189)*(1-THREE.MathUtils.smoothstep(actionT,.843,.997)):0
+    const seatedZ=-g.y+seatShift*(bench?-.835*Math.cos(job.dir):job?.id==='sit'?.72:.634)
+    const restLift=catPlaying()&&indoor.bed?(indoor.bed.h-.685)*THREE.MathUtils.smoothstep(actionT,0,.18)*(1-THREE.MathUtils.smoothstep(actionT,.90,1)):0
     root.position.set(g.x,h+restLift,seatedZ);contact.position.set(g.x,h+.005,seatedZ)
     moveSpeed+=(speed-moveSpeed)*k
     const hand=!job&&farmerMotion()
     const grade=moveSpeed>.1&&!inside()?clamp((ground(g.x+.4*Math.sin(g.yaw),g.y-.4*Math.cos(g.yaw))-h+.008)*2.5,-.32,.42):0
     const onKang=inside()&&job?.id==='warm'
-    pose(elapsed,dt,moveSpeed,onKang?'pet':hand?.type||job?.type||'',hand?.p??actionT,onKang?'pet':hand?.id||job?.id||'',
+    pose(elapsed,dt,moveSpeed,bench?'sit':onKang?'pet':hand?.type||job?.type||'',hand?.p??actionT,bench?'bench':onKang?'pet':hand?.id||job?.id||'',
       {grade,progressTime:job?.clock||0,rising:!!job?.rising,incline:job?.incline,bank:job?.bank,w:testSky?.w||w,cal:testSky||cal,hour:testSky?.hour??g.time,inside:inside(),near:!!near?.npc,busy:chatting||job||route.length||rowSession})
     {
+      sleepShoes(job,actionT,inside(),indoor)
       contact.visible=!(inside()&&['pet','nap','warm'].includes(job?.id))
       const flat=job?.id==='lie'?actionT:0
       contact.rotation.order='YXZ'

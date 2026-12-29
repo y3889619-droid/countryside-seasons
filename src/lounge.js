@@ -32,10 +32,17 @@ function makeLounge(T,contents,{canvas,box,oval,rod,flush,panel}){
   const {ctx:c,map}=canvas(480,270)
   panel(contents,2.413,2.498,1.157,1.24,.689,new T.MeshBasicMaterial({map,toneMapped:false}))
   let frame=-1
-  return (t,watch)=>{
-    const q=Math.floor(t*(watch?7:1))
+  return (t,on,watch)=>{
+    const q=on?Math.floor(t*(watch?7:1)):-2
     if(frame===q)return
     frame=q
+    if(!on){
+      const glass=c.createLinearGradient(0,0,160,270)
+      glass.addColorStop(0,'#222a2d');glass.addColorStop(1,'#0e1214')
+      c.fillStyle=glass;c.fillRect(0,0,480,270)
+      map.needsUpdate=true
+      return
+    }
     const grad=c.createLinearGradient(0,0,0,270)
     grad.addColorStop(0,'#4999bb');grad.addColorStop(.51,'#fce2a6');grad.addColorStop(.65,'#d89158');grad.addColorStop(1,'#346a7d')
     c.fillStyle=grad;c.fillRect(0,0,480,270)

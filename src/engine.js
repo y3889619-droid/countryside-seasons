@@ -2,7 +2,7 @@
   // suspended while browsing a menu, preview, map or a background tab.
   let printedMinute='',printedWeather='',skyClock=g.time
   function advanceClock(seconds,skip=false){
-    if(!skip&&(document.hidden ||paused||mode==='map'||testSky||chatting||job&&!(job.type==='personal'&&!job.privacy&&job.id!=='style')&&catEnd!=='sleeping'))return
+    if(!skip&&(document.hidden ||paused||mode==='map'||testSky||chatting||job&&!job.seat&&!(job.type==='personal'&&!job.privacy&&job.id!=='style')&&catEnd!=='sleeping'))return
     const old=g.time,day=g.day
     const end=old+seconds*(skip?1:g.rate)/60
     if(end>=24){
@@ -194,7 +194,7 @@
   }
   await loadingStep(96,'正在准备光照和阴影')
   detectArea();setCam(home()&&(g.y<-4||g.y>0||g.x<-4.8||g.x>6)?1:0)
-  root.rotation.y=g.yaw;restoreSleep()
+  root.rotation.y=g.yaw;restoreSleep();restoreSeat()
   clockHUD(.016);save();locomote(.016);camFollow(.016,true);neighborFrame(.016);atmosphere(.016)
   await loadingStep(98,'正在绘制第一帧，首次启动可能需要几十秒')
   renderer.shadowMap.needsUpdate=true
