@@ -180,7 +180,7 @@
       $('#fieldBack').hidden=camStyle!==7||mode!=='play'||!!chatting
       const skyView=camStyle===6&&mode==='play'&&!testSky&&!chatting
       if(skyView!==body.hasAttribute('data-skyview'))body.toggleAttribute('data-skyview',skyView)
-      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt)
+      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt);villageFriend.tick(dt)
       const activeMotion=mode==='ride'||!!outing||!!job||moveSpeed>.03||!!rowDrag
       const shadowGap=activeMotion?[.034,.081,.13][renderTier]:[.14,.235,.37][renderTier]
       renderer.shadowMap.needsUpdate=forceFrame||mode!=='map'&&elapsed-shadowTime>=shadowGap&&(!renderTier||frameNo%2===0)

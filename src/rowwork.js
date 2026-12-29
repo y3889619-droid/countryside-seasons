@@ -216,6 +216,7 @@
     footAction={began:elapsed,type:'store',id:'pick'}
     if(mask===fullMask(n)){
       addHarvest(n)
+      villageRoom.pick()
       if(Object.keys(state.marks).length===patches.get(n.key).nodes.length&&Object.values(state.marks).every(m=>m===fullMask(n))){
         if(n.source==='home'){
           if(n.crop==='corn')g.hay+=Math.round(14*(g.fields.corn?.progress||0))

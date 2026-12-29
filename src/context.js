@@ -108,6 +108,7 @@
     performHere(!herePad.hidden&&shown?shown:list[0].id)
   }
   const menuPaths={
+    friends:'M7 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M1 20a6 6 0 0 1 12 0 M15 4a4 4 0 1 1 0 8 M16 14a6 6 0 0 1 6 6',
     express:'M17 9c0 5-5 10-5 10S7 14 7 9a5 5 0 1 1 10 0 M12 9v.1 M5 17c-6 4 3 5 7 5s13-1 7-5',
     map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
     garage:'M4 11l2-6h12l2 6 M3 11h18v7H3z M6 14h2 M16 14h2 M5 18v2 M19 18v2',
@@ -125,7 +126,7 @@
   }
   function hubPage(){
     menuList=nearbyChoices()
-    const nav=[['person','人物与动作'],['style','换装'],['garage','车库与出游'],['haul','装运与地窖'],['express','一键传送'],['map','地图'],['home',inside()?'出门':home()?'进屋':'导航回家'],['holiday','节日历'],['camera','切换镜头'],['sky','抬头看天'],['audio','声音'],['hideHUD','清屏'],['expand','全屏'],['eat','吃干粮']]
+    const nav=[['friends',villageRoom.label()],['person','人物与动作'],['style','换装'],['garage','车库与出游'],['haul','装运与地窖'],['express','一键传送'],['map','地图'],['home',inside()?'出门':home()?'进屋':'导航回家'],['holiday','节日历'],['camera','切换镜头'],['sky','抬头看天'],['audio','声音'],['hideHUD','清屏'],['expand','全屏'],['eat','吃干粮']]
     const days=festivalDates()
     const next=days[0]
     const today=festivalHint()
@@ -141,6 +142,7 @@
     if(id==='plot'){page.innerHTML=plotCard();return}
     if(id==='holiday'){openPanel('calendar');$('#feastCalendar')?.scrollIntoView({block:'start'});return}
     closePanel()
+    if(id==='friends')return villageRoom.open()
     if(id==='person')return personalMenu()
     if(id==='style')return takePose('style')
     if(id==='garage')return openGarage()

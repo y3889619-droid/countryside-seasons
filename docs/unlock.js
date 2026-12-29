@@ -18,6 +18,71 @@
     go.textContent = active ? '正在进入…' : '进入游戏'
   }
 
+  // Keep only authenticated, encrypted packages. Saves remain in localStorage.
+  const storage = byId('storageState')
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches
+  byId('installHelp').hidden = standalone || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))
+  const worker = (async () => {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return false
+    if (!navigator.serviceWorker.controller) {
+      await navigator.serviceWorker.register('./sw.js',{scope:'./', updateViaCache:'none'})
+      await navigator.serviceWorker.ready
+    } else {
+      navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{})
+    }
+    return true
+  })().catch(()=>false)
+  const packages = (async()=>caches.open('countryside-seasons-payload-v1'))().catch(()=>null)
+  const fileName = entry => './village.pack?salt=' + encodeURIComponent(entry.salt)
+  const cached = (async()=>{
+    const db = await packages
+    const record = await db?.match('./entry.json')
+    if (!record) return null
+    const entry = await record.json()
+    if ((await db.keys(fileName(entry))).length) return entry
+    return null
+  })().catch(()=>null)
+  Promise.all([cached,worker]).then(([entry,ready])=>{
+    if (entry && ready) storage.textContent='已可离线游玩 · 本机存档'
+  })
+  async function readEntry() {
+    const previous = await cached
+    if (!navigator.onLine && previous) return previous
+    try {
+      const response=await fetch('entry.json',{cache:'no-store',signal:AbortSignal.timeout(previous?4500:20000)})
+      if (!response.ok) throw Error('Network')
+      return await response.json()
+    } catch (e) {
+      if (previous) return previous
+      throw e
+    }
+  }
+  async function remember(db,entry,bytes) {
+    if (!db) return false
+    const name=fileName(entry)
+    await db.put(name,new Response(bytes))
+    await db.put('./entry.json',new Response(JSON.stringify(entry)))
+    const keep = new URL(name,location.href).href
+    for (const req of await db.keys()) {
+      if (req.url.includes('/village.pack?') && req.url!==keep) await db.delete(req)
+    }
+    return true
+  }
+  async function loadGame(info,entry,open) {
+    const db = await packages
+    try {
+      const record = await db?.match(fileName(entry))
+      if (record) return await open(info.iv,await record.arrayBuffer())
+    } catch { /* An incomplete local package is replaced only after authentication. */ }
+    const bytes = await download(info,entry.salt)
+    const compressed = await open(info.iv,bytes)
+    const saved = await remember(db,entry,bytes).catch(()=>false)
+    const ready = saved && await Promise.race([worker,new Promise(r=>setTimeout(()=>r(false),4500))])
+    show(ready?'离线资源已备好 · 正在进入村庄':'本次在线游玩 · 离线资源暂未备好')
+    await new Promise(r=>setTimeout(r,ready?650:1500))
+    return compressed
+  }
+
   async function download(info, version) {
     const bytes = new Uint8Array(info.size)
     let done = 0
@@ -62,9 +127,7 @@
     show('正在核对口令…')
     let html
     try {
-      const response = await fetch('entry.json', {cache:'no-store',signal:AbortSignal.timeout(20000)})
-      if (!response.ok) throw Error('Network')
-      const entry = await response.json()
+      const entry = await readEntry()
       if (entry.v !== 1 || entry.rounds !== 600000) throw Error('Version')
       const master = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass.value),
         'PBKDF2', false, ['deriveKey'])
@@ -81,14 +144,13 @@
         return wrong('口令不正确，请检查大小写后重试')
       }
       const info = JSON.parse(new TextDecoder().decode(header))
-      const encrypted = await download(info, entry.salt)
+      const compressed = await loadGame(info,entry,open)
       show('正在准备农院…')
-      const compressed = await open(info.iv,encrypted)
       const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
       html = await new Response(stream).text()
     } catch {
       busy(false)
-      return show('游戏加载失败，请检查网络后重试，或刷新页面')
+      return show(navigator.onLine?'游戏加载失败，请检查网络后重试，或刷新页面':'本机还没有完整资源，请先联网进入一次')
     }
     pass.value = ''
     // Keep the original origin and save slot. Only authenticated game content reaches the document.

@@ -1,7 +1,25 @@
 # SEASONS IN THE COUNTRYSIDE
-Briar Valley · 0.21.0
+Briar Valley · 0.21.1
 
-[在线试玩](https://y3889619-droid.github.io/countryside-seasons/?v=21)　[历史离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
+[在线试玩](https://y3889619-droid.github.io/countryside-seasons/?v=21app)　[历史离线版](https://github.com/y3889619-droid/countryside-seasons/releases/latest)
+
+## 双人同游
+
+进入村庄后打开「菜单 → 好友同游」。一人创建双人房间并把房间码私发给朋友，另一人粘贴房间码加入。两边保持游戏在前台，点「回村里」继续走动。双方用同一版本，可以一个开 Windows 本机版，另一个开手机网页版。只把码发给信任的人。房间码与网页入口的游戏口令各自独立。
+
+好友有位置标记，可以挥手、喊对方来帮忙。两个人在田里一共收完 6 株玉米或土豆，各至少 1 株即可合力完成目标。各自的日期、天气、作物、物资和存档独立。房间和合力计数在退出后结束。乘车、飞行和划筏时以标记显示好友位置。
+
+仅在创建或加入房间时使用 [PeerJS](https://peerjs.com/) 和 WebRTC，通过公网配对，直连时好友可能获知网络地址。不上传存档或网页口令。切到后台、网络限制、配对服务不可用都可能导致掉线，请换网络重试或重新建房。单人模式可离线。
+
+## iPhone
+
+用 Safari 打开上方「在线试玩」，在共享菜单中选「添加到主屏幕」，如有「作为网页 App 打开」就开启。先从新图标联网打开并输入原游戏口令，等进村后下次可以离线玩单人。横屏操作。清除网站数据或存储空间不足可能使缓存失效。主屏幕版和浏览器标签页的存档可能分开。
+
+## Windows
+
+运行新版安装向导，选择空目录或输入新目录，可取消「创建桌面快捷方式」。启动器的本机版和网页版分别保存进度。旧版下载不支持联机。
+
+## 玩法
 
 在 Willowbank 经营农院、照顾牛羊，去 Hill Market 卖粮，随节气安排播种和秋收。地点名称均为虚构。中心区采用逐院绘制的近似布局，外围有按坡度和路网布置的房屋。建筑用途、门的位置和尺寸都有游戏化调整。
 
@@ -41,7 +59,9 @@ node src/build.cjs
 node --test src/*-test.cjs
 ```
 
-更新网页时，在构建离线单页后运行 `node src/lock.cjs`，根据提示输入游戏口令，确认无误后发布 `docs`。该步骤会重新加密网页资源，旧版文件不能与新入口混用。请勿将口令放进命令行参数、链接或仓库。共享口令仅控制当前游戏网页入口，无法限制公开源码和旧副本的使用。
+在 Windows 上用 PowerShell 运行 `./windows/build.ps1 -RebuildPage -OutputDir "$env:TEMP\Seasons-build"` 可构建并检查安装程序。需要 .NET Framework、Windows Installer 和系统自带的打包工具。
 
-[资源说明](src/about.txt) · [Three.js 许可](vendor/three/LICENSE)
+更新网页时，在构建离线单页后运行 `node src/lock.cjs`，根据提示输入游戏口令，确认无误后发布 `docs`。该步骤会重新加密网页资源，旧版文件不能与新入口混用。请勿将口令放进命令行参数、链接或仓库。更新入口资源时也要在 docs/sw.js 中更换入口缓存版本名和对应文件列表。共享口令仅控制当前游戏网页入口，无法限制公开源码和旧副本的使用。
+
+[资源说明](src/about.txt) · [Three.js 许可](vendor/three/LICENSE) · [PeerJS 1.5.5 许可](vendor/peerjs/LICENSE)
 

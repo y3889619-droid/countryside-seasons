@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#182720">
   <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Seasons">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SEASONS IN THE COUNTRYSIDE</title>
   <link rel="preload" as="image" href="cover.png?v=21">
   <style>
@@ -26,7 +33,7 @@
     }
     header, form { width:min(100%,25rem) }
     header { text-shadow:0 2px 18px #10191270 }
-    .crest { display:block; width:78px; margin-bottom:16px; color:#efc87b }
+    .crest { display:block; border-radius:24%; box-shadow:0 3px 22px #0e211e50; width:78px; margin-bottom:16px; color:#efc87b }
     h1 { margin:0; font:normal clamp(3rem,9vw,5.12rem)/1 Georgia,"Times New Roman",serif; letter-spacing:.026em }
     h1 span {
       display:flex; align-items:center; gap:16px; margin-top:12px;
@@ -85,31 +92,37 @@
       h1 span { font-size:clamp(10px,2.9vw,14px); margin-top:8px }
     }
     @media (max-height:600px) and (orientation:landscape) {
-      main { padding:24px 6vw; gap:22px }
+      main { padding:max(10px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)); gap:11px }
       header,form { width:min(100%,22rem) }
-      .crest { display:none }
+      header { display:flex; gap:14px; align-items:center }
+      .crest { width:54px; margin:0 }
       h1 { font-size:3.2rem }
       h1 span { margin-top:5px; font-size:11px }
       #go { margin-top:10px; min-height:46px }
       input { padding-block:10px }
       #hint { min-height:1.8rem; padding-top:4px }
     }
+    #installHelp { font-size:12px; margin:6px 0 0; color:#f6e0af; text-align:center }
+    @media (max-height:360px) and (orientation:landscape) {
+      .crest {width:32px}
+      h1 {font-size:1.8rem}
+      h1 span {display:none}
+      #hint:empty {min-height:8px}
+      .row {margin-bottom:5px}
+    }
   </style>
-  <script src="unlock.js?v=21" defer></script>
+  <script src="unlock.js?v=21app" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <svg class="crest" viewBox="0 0 84 44" aria-hidden="true">
-        <path d="M2 30Q20 22 45 32T82 32M3 37Q22 29 47 41M54 28Q69 22 82 25M65 40L81 38"/>
-        <path d="M25 23a15 15 0 0 1 30-2M40 2v4M27 5l2 4M17 14l4 2M53 5l-2 4M63 14l-4 2"/>
-      </svg>
+      <img class="crest" src="icon-180.png" alt="">
       <h1 lang="en">SEASONS <span>IN THE COUNTRYSIDE</span></h1>
     </header>
     <form id="entry" method="post" novalidate>
       <div class="row">
         <label for="pass">游戏口令</label>
-        <small>v0.21.0 · 免账号</small>
+        <small>v0.21.1 · 单人 / 双人</small>
       </div>
       <div class="field">
         <input id="pass" type="password" required placeholder="请输入游戏口令" autocomplete="current-password"
@@ -128,8 +141,9 @@
         <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M4 2h9l5 5v9q0 2-2 2H4q-2 0-2-2V4q0-2 2-2ZM6 2v5h7V2M6 18v-7h8v7"/>
         </svg>
-        存档保存在本浏览器
+        <span id="storageState">存档保存在本机</span>
       </p>
+      <p id="installHelp" hidden>Safari 分享 → 添加到主屏幕 → 作为网页 App 打开</p>
     </form>
   </main>
   <script>
