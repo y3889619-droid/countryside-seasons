@@ -103,8 +103,11 @@ function createIndoors(THREE,scene,root){
     add(g,v(x,y,z),new T.Vector3(1,1,1),c,q.identity());g.dispose()
   }
   function canvas(w,h){
-    const el=document.createElement('canvas');el.width=w;el.height=h
+    const reduced=typeof navigator!=='undefined'&&navigator.maxTouchPoints>0
+    const scale=reduced&&Math.max(w,h)>=512?.5:1
+    const el=document.createElement('canvas');el.width=Math.ceil(w*scale);el.height=Math.ceil(h*scale)
     const ctx=el.getContext('2d'),map=new T.CanvasTexture(el)
+    ctx.scale(el.width/w,el.height/h)
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
     return {ctx,map,w,h}
   }

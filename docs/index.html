@@ -73,7 +73,7 @@
     #go:hover:enabled { background:#ffda93 }
     #go:active:enabled { background:#e6bc6d }
     #go:disabled::after { display:none }
-    #hint { display:block; text-align:center; min-height:2.3rem; padding-top:9px; color:#fff0c8; font-size:.9rem; overflow-wrap:anywhere }
+    #hint { display:block; line-height:1.4; text-align:center; min-height:2.3rem; padding-top:9px; color:#fff0c8; font-size:.9rem; overflow-wrap:anywhere }
     form:has(#pass[aria-invalid="true"]) #hint { color:#ffb9a5 }
     .field:has(#pass[aria-invalid="true"]) { border-color:#ffb9a5 }
     .save { display:flex; align-items:center; justify-content:center; gap:7px; margin:0; opacity:.88 }
@@ -111,8 +111,6 @@
       .row {margin-bottom:5px}
     }
   </style>
-  <script src="offline.js?v=212" defer></script>
-  <script src="unlock.js?v=212" defer></script>
 </head>
 <body>
   <main>
@@ -123,10 +121,10 @@
     <form id="entry" method="post" novalidate>
       <div class="row">
         <label for="pass">游戏口令</label>
-        <small>v0.21.2 · 单人 · 情景操作</small>
+        <small>v0.21.2 · 单人版</small>
       </div>
       <div class="field">
-        <input id="pass" type="password" required placeholder="请输入游戏口令" autocomplete="current-password"
+        <input id="pass" type="password" required placeholder="请输入游戏口令" autocomplete="off" inputmode="text" lang="en"
           autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="hint" enterkeyhint="go">
         <button type="button" id="peek" aria-label="显示口令" title="显示口令" aria-pressed="false" aria-controls="pass">
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -136,8 +134,9 @@
           </svg>
         </button>
       </div>
-      <button type="submit" id="go">进入游戏</button>
-      <span id="hint" role="status" aria-live="polite" aria-atomic="true"></span>
+      <button type="submit" id="go" disabled>准备中…</button>
+      <span id="hint" role="status" aria-live="polite" aria-atomic="true">正在准备游戏入口…</span>
+      <noscript>请在 Safari 中启用 JavaScript 后打开游戏。</noscript>
       <p class="save">
         <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
           <path d="M4 2h9l5 5v9q0 2-2 2H4q-2 0-2-2V4q0-2 2-2ZM6 2v5h7V2M6 18v-7h8v7"/>
@@ -147,6 +146,15 @@
       <p id="installHelp" hidden>Safari 分享 → 添加到主屏幕 → 作为网页 App 打开</p>
     </form>
   </main>
+  <script type="application/json" id="gameVersion">{"v":1,"salt":"BPEW4oXw+PUb12zlVWUYwg==","rounds":600000,"iv":"3H33/9yJvT1fDvf4","header":"VF8vvpE2gLWcPzoO7WtbwfGvvq6h4kV2kdJL3dwzomgbwirFxQ8DeM50n9gNYIbOHw2P5Gy2uSC/NCTrJ+4fNyFpUIxAlxrBqg=="}</script>
+  <script>
+    setTimeout(function () {
+      var form = document.getElementById('entry')
+      if (form && !form.hasAttribute('data-ready')) {
+        document.getElementById('hint').textContent = '入口未启动，请在新版 Safari 中刷新此页'
+      }
+    }, 3500)
+  </script>
   <script>
     (() => {
       const entry = document.getElementById('entry');
@@ -161,6 +169,304 @@
         peek.setAttribute('aria-label', peek.title);
       });
     })();
+  </script>
+  <script>
+// Shared by the login page and service worker. No passphrases, keys, or decrypted game data.
+const villageDisk = (() => {
+  const database = new Promise((resolve,reject)=>{
+    const request = indexedDB.open('countryside-seasons-offline',1)
+    request.onupgradeneeded = () => request.result.createObjectStore('files')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = request.onblocked = () => reject(Error('Storage unavailable'))
+  }).catch(()=>null)
+  async function access(mode,run){
+    const db = await database
+    if (!db) throw Error('Storage unavailable')
+    return new Promise((resolve,reject)=>{
+      const tx = db.transaction('files',mode)
+      const request = run(tx.objectStore('files'))
+      tx.oncomplete = () => resolve(request?.result)
+      tx.onabort = tx.onerror = () => reject(Error('Storage transaction failed'))
+    })
+  }
+  return {
+    get:key=>access('readonly',store=>store.get(key)),
+    write:entries=>access('readwrite',store=>{
+      for (const [key,data] of entries) store.put(data,key)
+    })
+  }
+})()
+
+;
+// The browser owns the device orientation. Give the game a landscape viewport
+// also when Safari is held upright, without rotating the keyboard or reloading.
+const phonePlay = (() => {
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches
+  const enabled = touch && (Math.min(screen.width,screen.height)<1024 || /iPhone|iPad|iPod|Android/.test(navigator.userAgent))
+  function mount(){
+    const host = document.createElement('div')
+    const frame = document.createElement('iframe')
+    const css = document.createElement('style')
+    css.textContent = `
+      html,body { width:100%; height:100%; margin:0; padding:0; overflow:hidden; background:#101f1c; overscroll-behavior:none }
+      #landscapeHost { position:fixed; inset:0; height:100%; height:100dvh; overflow:hidden }
+      #landscapeGame { position:absolute; display:block; border:0; margin:0; transform-origin:0 0; max-width:none; max-height:none; background:#183b33 }
+    `
+    host.id='landscapeHost'
+    frame.id='landscapeGame'
+    frame.title='乡间四季 · 横屏游戏'
+    frame.setAttribute('allow','fullscreen; autoplay')
+    frame.setAttribute('allowfullscreen','')
+    // Inset controls only on the sides where the device covers the viewport.
+    host.style.padding='env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'
+    document.head.appendChild(css)
+    document.body.replaceChildren(host)
+    host.appendChild(frame)
+    let oldSize=''
+    function fit(){
+      const cs=getComputedStyle(host)
+      const left=parseFloat(cs.paddingLeft)||0,top=parseFloat(cs.paddingTop)||0
+      const width=Math.floor(host.clientWidth-left-(parseFloat(cs.paddingRight)||0))
+      const height=Math.floor(host.clientHeight-top-(parseFloat(cs.paddingBottom)||0))
+      if(width<1||height<1)return
+      const next=[width,height,left,top].join('/')
+      if(oldSize===next)return
+      oldSize=next
+      const turn=height>width
+      Object.assign(frame.style,{
+        width:Math.max(width,height)+'px',height:Math.min(width,height)+'px',
+        left:(turn?left+width:left)+'px',top:top+'px',
+        transform:turn?'rotate(90deg)':'none'
+      })
+    }
+    fit()
+    if('ResizeObserver' in window)new ResizeObserver(fit).observe(host)
+    window.addEventListener('resize',fit)
+    window.addEventListener('pageshow',fit)
+    window.visualViewport?.addEventListener('resize',fit)
+    return frame
+  }
+  async function open(stream) {
+    const frame=mount()
+    const doc=frame.contentDocument
+    const decoder=new TextDecoder()
+    const reader=stream.getReader()
+    try{
+      doc.open()
+      // Parse progressively to avoid creating another complete HTML string.
+      while(true){
+        const {value,done}=await reader.read()
+        if(done)break
+        doc.write(decoder.decode(value,{stream:true}))
+      }
+      doc.write(decoder.decode())
+      doc.close()
+      frame.contentWindow.focus()
+    }catch(e){
+      document.body.replaceChildren()
+      const retry=document.createElement('button')
+      retry.textContent='读取场景失败 · 点此重新打开'
+      retry.style.cssText='width:100%;height:100%;font-size:17px;color:white'
+      retry.onclick=()=>location.reload()
+      document.body.appendChild(retry)
+    }finally{reader.releaseLock()}
+  }
+  return {enabled,open}
+})()
+
+;
+(() => {
+  'use strict'
+  const byId = id => document.getElementById(id)
+  const form = byId('entry'), pass = byId('pass'), go = byId('go')
+  const hint = byId('hint'), peek = byId('peek')
+  const decode = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+  const show = text => { hint.textContent = text }
+  // A keyboard can add full-width Latin characters or invisible separators on paste.
+  // Preserve case and every internal, visible character.
+  const cleanInput = value => value.replace(/[\u200B-\u200F\u2060\uFEFF]/g,'')
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim()
+  function limited(promise,ms,otherwise=null) {
+    let timeout
+    return Promise.race([promise,new Promise(resolve=>{ timeout=setTimeout(()=>resolve(otherwise),ms) })])
+      .finally(()=>clearTimeout(timeout))
+  }
+  const clear = () => { pass.removeAttribute('aria-invalid'); show('') }
+  function wrong(text) {
+    pass.setAttribute('aria-invalid', 'true')
+    show(text)
+    pass.focus()
+    pass.select()
+  }
+  function busy(active) {
+    go.disabled = peek.disabled = pass.disabled = active
+    form.setAttribute('aria-busy', String(active))
+    go.textContent = active ? '正在进入…' : phonePlay.enabled ? '横屏进入游戏' : '进入游戏'
+  }
+
+  // Keep only authenticated, encrypted packages. Saves remain in localStorage.
+  const storage = byId('storageState')
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches
+  byId('installHelp').hidden = standalone || !(/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))
+  const worker = (async () => {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return false
+    if (!navigator.serviceWorker.controller) {
+      await navigator.serviceWorker.register('./sw.js',{scope:'./', updateViaCache:'none'})
+      await navigator.serviceWorker.ready
+    } else {
+      navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>{})
+    }
+    return true
+  })().catch(()=>false)
+  const packages = limited((async()=>caches.open('countryside-seasons-payload-v1'))().catch(()=>null),1800)
+  const fileName = entry => './village.pack?salt=' + encodeURIComponent(entry.salt)
+  const cached = limited((async()=>{
+    const saved = await villageDisk.get('entry').catch(()=>null)
+    if (saved) return saved
+    const db = await packages
+    const record = await db?.match('./entry.json')
+    if (!record) return null
+    const entry = await record.json()
+    if ((await db.keys(fileName(entry))).length) return entry
+    return null
+  })().catch(()=>null),2400)
+  Promise.all([cached,worker]).then(([entry,ready])=>{
+    if (entry && ready && entry.salt===build.salt) storage.textContent='已可离线游玩 · 本机存档'
+  })
+  // The public encrypted header ships with this exact version of the page.
+  // Tapping Enter requires neither a network request nor an IndexedDB read.
+  const build = JSON.parse(byId('gameVersion').textContent)
+  async function remember(db,entry,bytes) {
+    try {
+      await villageDisk.write([['payload',bytes],['entry',entry]])
+      return true
+    } catch { /* Use Cache Storage if IndexedDB is unavailable. */ }
+    if (!db) return false
+    const name=fileName(entry)
+    await db.put(name,new Response(bytes))
+    await db.put('./entry.json',new Response(JSON.stringify(entry)))
+    const keep = new URL(name,location.href).href
+    for (const req of await db.keys()) {
+      if (req.url.includes('/village.pack?') && req.url!==keep) await db.delete(req)
+    }
+    return true
+  }
+  async function loadGame(info,entry,open) {
+    show('口令正确，正在读取本机资源…')
+    const db = await packages
+    try {
+      if ((await cached)?.salt===entry.salt) {
+        const data = await limited(villageDisk.get('payload').catch(()=>null),4500)
+        if (data) return await open(info.iv,data)
+      }
+      const record = await limited(Promise.resolve(db?.match(fileName(entry))),2000)
+      if (record) return await open(info.iv,await record.arrayBuffer())
+    } catch { /* An incomplete local package is replaced only after authentication. */ }
+    const bytes = await download(info,entry.salt)
+    show('资源下载完成，正在校验…')
+    const compressed = await open(info.iv,bytes)
+    const saved = await limited(remember(db,entry,bytes).catch(()=>false),6000,false)
+    const ready = saved && await Promise.race([worker,new Promise(r=>setTimeout(()=>r(false),4500))])
+    show(ready?'离线资源已备好 · 正在进入村庄':'本次在线游玩 · 离线资源暂未备好')
+    await new Promise(r=>setTimeout(r,ready?650:1500))
+    return compressed
+  }
+
+  async function download(info, version) {
+    const bytes = new Uint8Array(info.size)
+    let done = 0
+    const report=()=>show('正在加载村庄 · '+Math.round(done/info.size*100)+'%')
+    const slow=setTimeout(()=>{if(done<info.size)show('网络较慢，已读取 '+Math.round(done/1048576)+' / '+Math.ceil(info.size/1048576)+' MB')},7500)
+    async function part(index) {
+      const url = 'game-' + index + '.bin?v=' + encodeURIComponent(version)
+      const start = index * info.chunk
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          if(attempt)show('正在重试第 '+(index+1)+' 个资源包，已完成 '+Math.round(done/info.size*100)+'%')
+          const resp = await fetch(url, {cache:attempt ? 'reload' : 'default',signal:AbortSignal.timeout(45000)})
+          if (!resp.ok) throw Error('Network')
+          const data = new Uint8Array(await resp.arrayBuffer())
+          if (data.length !== Math.min(info.size-start,info.chunk)) throw Error('Incomplete')
+          bytes.set(data,start)
+          done += data.length
+          report()
+          return
+        } catch (error) {
+          if (attempt === 2) throw error
+        }
+      }
+    }
+    show('正在加载村庄 · 0%')
+    const count = Math.ceil(info.size/info.chunk)
+    for (let i = 0; i < count; i += 3) {
+      const group = Array.from({length:Math.min(3,count-i)}, (_,j) => part(i+j))
+      const result = await Promise.allSettled(group)
+      if (result.some(p => p.status === 'rejected')) { clearTimeout(slow); throw Error('Download') }
+    }
+    clearTimeout(slow)
+    return bytes
+  }
+
+  pass.addEventListener('input', clear)
+  form.addEventListener('submit', async event => {
+    event.preventDefault()
+    if (go.disabled) return
+    clear()
+    const input = cleanInput(pass.value)
+    if (!input) return wrong('请先输入游戏口令')
+    pass.value = input
+    if (!window.crypto?.subtle || !window.DecompressionStream || !window.AbortSignal?.timeout) {
+      return show('请用新版 Edge、Chrome 或 Safari 打开游戏的 HTTPS 链接')
+    }
+    pass.blur()
+    busy(true)
+    show('正在核对口令…')
+    let html
+    try {
+      const entry = build
+      if (entry.v !== 1 || entry.rounds !== 600000) throw Error('Version')
+      const master = await crypto.subtle.importKey('raw', new TextEncoder().encode(input),
+        'PBKDF2', false, ['deriveKey'])
+      const key = await crypto.subtle.deriveKey({
+        name:'PBKDF2', salt:decode(entry.salt), iterations:entry.rounds, hash:'SHA-256'
+      }, master, {name:'AES-GCM',length:256}, false, ['decrypt'])
+      const open = (iv, data) => crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv)},key,data)
+      let header
+      try {
+        header = await open(entry.iv,decode(entry.header))
+      } catch (error) {
+        if (error.name !== 'OperationError') throw error
+        busy(false)
+        return wrong('口令不正确，请检查大小写后重试')
+      }
+      go.textContent = '口令正确 · 正在加载'
+      const info = JSON.parse(new TextDecoder().decode(header))
+      const compressed = await loadGame(info,entry,open)
+      show('正在准备农院…')
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))
+      pass.value = ''
+      if (phonePlay.enabled) {
+        // Leave the decryption scope before loading meshes, textures and shaders.
+        setTimeout(()=>phonePlay.open(stream),0)
+        return
+      }
+      html = await new Response(stream).text()
+    } catch (error) {
+      busy(false)
+      if (error.message==='Download') return show(navigator.onLine?'口令正确，游戏包下载中断。请换个网络再点进入':'本机还没有完整资源，请先联网进入一次')
+      return show(navigator.onLine?'游戏加载失败，请检查网络后重试，或刷新页面':'本机还没有完整资源，请先联网进入一次')
+    }
+    pass.value = ''
+    // Keep the original origin and save slot. Only authenticated game content reaches the document.
+    document.open()
+    document.write(html)
+    document.close()
+  })
+  busy(false)
+  form.setAttribute('data-ready','')
+  clear()
+})()
+
   </script>
 </body>
 </html>

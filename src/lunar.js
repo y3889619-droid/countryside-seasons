@@ -11,14 +11,22 @@ const valleyLunar=(()=>{
   function getDay(d){
     if(dayCache.has(d))return dayCache.get(d)
     let month='',date,len
-    if(calendar){
+    if(calendar)try{
       const parts=k=>calendar.formatToParts(Date.UTC(2025,1,4+k,4))
-      const number=arr=>+arr.find(v=>v.type==='day').value
+      const number=arr=>{
+        const label=arr.find(v=>v.type==='day')?.value
+        const day=Number(label)
+        if(Number.isInteger(day)&&day>=1&&day<=30)return day
+        for(let i=1;i<=30;i++)if(label===dateText(i))return i
+        return 0
+      }
       const today=parts(d)
       date=number(today)
-      month=today.find(v=>v.type==='month').value
-      len=number(parts(d+30-date))===30?30:29
-    }
+      if(date){
+        month=today.find(v=>v.type==='month')?.value||''
+        len=number(parts(d+30-date))===30?30:29
+      }
+    }catch{date=0;month=''}
     if(!date){
       const since=d+6,n=Math.floor((since+.5)/29.53059)
       date=since-Math.round(n*29.53059)+1

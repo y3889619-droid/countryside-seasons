@@ -2,11 +2,11 @@
 importScripts('./offline.js?v=212')
 // Bump the shell name when changing any file in this list. The village has its own version.
 const prefix = 'countryside-seasons-shell-'
-const name = prefix + '212-3'
+const name = prefix + '212-4'
 const scope = self.registration.scope
 const asset = path => new URL(path, scope).href
 const index = asset('index.html')
-const files = [index, ...['unlock.js?v=212','offline.js?v=212','cover.png?v=21','icon.png','icon-180.png','manifest.webmanifest'].map(asset)]
+const files = [index, ...['cover.png?v=21','icon.png','icon-180.png','manifest.webmanifest'].map(asset)]
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -41,7 +41,7 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return
   const path = request.url.split('?')[0]
-  const url = (path === scope || path === index) ? index : request.url
+  const url = (path === scope || path === index || path === asset('iphone.html')) ? index : request.url
   if (!files.includes(url)) return
   event.respondWith((async () => {
     try {

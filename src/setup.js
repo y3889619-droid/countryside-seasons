@@ -24,7 +24,18 @@
   await loadingStep(85,'正在铺设道路和地形')
   const valley=createValley(THREE,scene,world)
   const region=valley.region,homeBeds=region.homeBeds,homeAltitude=region.base,height=valley.ground
-  if(terrain.material.map?.image&&!terrain.material.map.image.complete)await terrain.material.map.image.decode().catch(()=>{})
+  const terrainImage=terrain.material.map?.image
+  if(terrainImage&&!terrainImage.complete&&typeof terrainImage.decode==='function')await terrainImage.decode().catch(()=>{})
+  if(phoneGraphics&&terrainImage?.width>2048){
+    // Keep the same UV layout and walking grid, but downsample before the first GPU upload.
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=safeStart?1024:1792
+    const ink=tile.getContext('2d',{alpha:false})
+    if(ink){
+      ink.drawImage(terrainImage,0,0,tile.width,tile.height)
+      terrain.material.map.image=tile;terrain.material.map.needsUpdate=true
+    }
+  }
   const sounds=createSounds()
   const indoor=createIndoors(THREE,scene,root)
   const inside=()=>g.area==='room',indoorSite={id:'room',name:'Farmhouse',z:0,x:9000,y:9000,actions:indoor.actions,blocks:[],entry:indoor.entry}

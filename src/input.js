@@ -8,7 +8,7 @@
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     const touch=matchMedia('(pointer:coarse)').matches
-    const cap=stableBuffer&&touch?657000:touch?880000:1550000
+    const cap=stableBuffer&&touch?(safeStart?320000:583000):touch?880000:1550000
     const native=Math.min(window.devicePixelRatio||1,touch?1.33:1.27,Math.sqrt(cap/(innerWidth*innerHeight)))
     if(stableBuffer){
       // Size once for landscape play. Only the CSS box and camera aspect change on rotation.

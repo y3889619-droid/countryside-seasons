@@ -1,4 +1,4 @@
-  const world=asset.scene;scene.add(world)
+  scene.add(world)
   const get=n=>world.getObjectByName(n), root=get('PlayerRoot'), face=get('Face'), vec=THREE.Vector3;
   const pose=setupMotion(THREE,root);
   const V=(x,y,h)=>new vec(x,h,-y)

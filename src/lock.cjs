@@ -63,6 +63,7 @@ async function publish(pass) {
     if (found && Number(found[1])>=i) fs.unlinkSync(path.join(docs,name))
   }
   fs.writeFileSync(path.join(docs,'entry.json'), JSON.stringify(entry)+'\n')
+  require('./entry-page.cjs')()
   console.log('Protected game ready:',payload.length,'bytes in',i,'parts')
 }
 module.exports = {readSecret, publish}

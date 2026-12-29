@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#182720">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Seasons">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>SEASONS IN THE COUNTRYSIDE</title>
+  <link rel="preload" as="image" href="cover.png?v=21">
+  <style>
+    * { box-sizing:border-box }
+    body {
+      margin:0; color:#fff9e9; background:#182720;
+      font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+      color-scheme:dark;
+    }
+    main {
+      min-height:100vh; min-height:100svh;
+      display:flex; flex-direction:column; justify-content:center;
+      gap:clamp(30px,6vh,72px);
+      padding:max(36px,env(safe-area-inset-top)) 8vw max(32px,env(safe-area-inset-bottom));
+      background:
+        linear-gradient(90deg,rgba(11,25,20,.94),rgba(16,29,22,.79) 28%,rgba(23,34,25,.32) 53%,transparent 80%),
+        linear-gradient(0deg,rgba(18,25,15,.36),transparent 45%),
+        url("cover.png?v=21") 54% center/cover no-repeat;
+    }
+    header, form { width:min(100%,25rem) }
+    header { text-shadow:0 2px 18px #10191270 }
+    .crest { display:block; border-radius:24%; box-shadow:0 3px 22px #0e211e50; width:78px; margin-bottom:16px; color:#efc87b }
+    h1 { margin:0; font:normal clamp(3rem,9vw,5.12rem)/1 Georgia,"Times New Roman",serif; letter-spacing:.026em }
+    h1 span {
+      display:flex; align-items:center; gap:16px; margin-top:12px;
+      font:500 .18em/1.4 system-ui,sans-serif; letter-spacing:.246em;
+      white-space:nowrap; color:#f6e0af;
+    }
+    h1 span::after { content:""; flex:1; height:1px; background:linear-gradient(90deg,#efc87b99,transparent) }
+    .row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px }
+    label { font-weight:600; letter-spacing:.06em }
+    small,.save { font-size:.83rem; color:#efeede }
+    .field {
+      display:flex; align-items:stretch;
+      background:rgba(15,27,22,.66); border:1px solid #faffec6b; border-radius:12px;
+      backdrop-filter:blur(12px);
+    }
+    input,button { font:inherit; color:inherit; border:0; background:none }
+    input { min-width:0; flex:1; padding:14px 0 14px 17px; letter-spacing:.035em; border-radius:11px 0 0 11px; outline:none }
+    input::placeholder { color:#bbc1b8; letter-spacing:normal }
+    .field:focus-within { border-color:#f6cf84; box-shadow:0 0 0 3px #f6cf842b }
+    button { cursor:pointer; touch-action:manipulation }
+    button:focus-visible { outline:3px solid #fff; outline-offset:3px }
+    button:disabled,input:disabled { opacity:.65; cursor:wait }
+    svg { fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round }
+    #peek { width:54px; display:grid; place-items:center; border-radius:10px; color:#e9ebdf }
+    #peek:hover { color:#f8cf83 }
+    #peek[aria-pressed="false"] .slash { display:none }
+    #go {
+      display:flex; align-items:center; justify-content:center; position:relative;
+      width:100%; min-height:54px; margin-top:16px; border-radius:12px;
+      background:#f2cb80; color:#222b1e; font-weight:700; letter-spacing:.12em;
+      box-shadow:0 4px 16px #11191124;
+    }
+    #go::after {
+      content:""; position:absolute; right:23px; width:9px; height:9px;
+      border:solid currentColor; border-width:1.8px 1.8px 0 0; transform:rotate(45deg);
+    }
+    #go:hover:enabled { background:#ffda93 }
+    #go:active:enabled { background:#e6bc6d }
+    #go:disabled::after { display:none }
+    #hint { display:block; line-height:1.4; text-align:center; min-height:2.3rem; padding-top:9px; color:#fff0c8; font-size:.9rem; overflow-wrap:anywhere }
+    form:has(#pass[aria-invalid="true"]) #hint { color:#ffb9a5 }
+    .field:has(#pass[aria-invalid="true"]) { border-color:#ffb9a5 }
+    .save { display:flex; align-items:center; justify-content:center; gap:7px; margin:0; opacity:.88 }
+    @media (max-width:740px) and (orientation:portrait) {
+      main {
+        align-items:center; justify-content:space-between; padding-inline:7vw;
+        padding-top:max(6svh,env(safe-area-inset-top)); padding-bottom:max(5svh,env(safe-area-inset-bottom));
+        gap:14svh;
+        background:
+          linear-gradient(180deg,rgba(12,26,23,.86),rgba(16,34,29,.42) 24%,transparent 42%),
+          linear-gradient(0deg,#101e19 0%,rgba(15,29,24,.83) 29%,transparent 56%),
+          url("cover.png?v=21") 59% center/cover no-repeat;
+      }
+      .crest { width:58px; margin-bottom:10px }
+      h1 { font-size:min(17vw,5.12rem) }
+      h1 span { font-size:clamp(10px,2.9vw,14px); margin-top:8px }
+    }
+    @media (max-height:600px) and (orientation:landscape) {
+      main { padding:max(10px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom)); gap:11px }
+      header,form { width:min(100%,22rem) }
+      header { display:flex; gap:14px; align-items:center }
+      .crest { width:54px; margin:0 }
+      h1 { font-size:3.2rem }
+      h1 span { margin-top:5px; font-size:11px }
+      #go { margin-top:10px; min-height:46px }
+      input { padding-block:10px }
+      #hint { min-height:1.8rem; padding-top:4px }
+    }
+    #installHelp { font-size:12px; margin:6px 0 0; color:#f6e0af; text-align:center }
+    @media (max-height:360px) and (orientation:landscape) {
+      .crest {width:32px}
+      h1 {font-size:1.8rem}
+      h1 span {display:none}
+      #hint:empty {min-height:8px}
+      .row {margin-bottom:5px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img class="crest" src="icon-180.png" alt="">
+      <h1 lang="en">SEASONS <span>IN THE COUNTRYSIDE</span></h1>
+    </header>
+    <form id="entry" method="post" novalidate>
+      <div class="row">
+        <label for="pass">游戏口令</label>
+        <small>v0.21.2 · 单人版</small>
+      </div>
+      <div class="field">
+        <input id="pass" type="password" required placeholder="请输入游戏口令" autocomplete="off" inputmode="text" lang="en"
+          autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="hint" enterkeyhint="go">
+        <button type="button" id="peek" aria-label="显示口令" title="显示口令" aria-pressed="false" aria-controls="pass">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12Q12-3 22 12Q12 27 2 12Z"/>
+            <circle cx="12" cy="12" r="3"/>
+            <path class="slash" d="M3 3l18 18"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit" id="go" disabled>准备中…</button>
+      <span id="hint" role="status" aria-live="polite" aria-atomic="true">正在准备游戏入口…</span>
+      <noscript>请在 Safari 中启用 JavaScript 后打开游戏。</noscript>
+      <p class="save">
+        <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 2h9l5 5v9q0 2-2 2H4q-2 0-2-2V4q0-2 2-2ZM6 2v5h7V2M6 18v-7h8v7"/>
+        </svg>
+        <span id="storageState">存档保存在本机</span>
+      </p>
+      <p id="installHelp" hidden>Safari 分享 → 添加到主屏幕 → 作为网页 App 打开</p>
+    </form>
+  </main>
+  <script type="application/json" id="gameVersion">@@ENTRY@@</script>
+  <script>
+    setTimeout(function () {
+      var form = document.getElementById('entry')
+      if (form && !form.hasAttribute('data-ready')) {
+        document.getElementById('hint').textContent = '入口未启动，请在新版 Safari 中刷新此页'
+      }
+    }, 3500)
+  </script>
+  <script>
+    (() => {
+      const entry = document.getElementById('entry');
+      const pass = document.getElementById('pass');
+      const peek = document.getElementById('peek');
+      entry.addEventListener('submit', event => event.preventDefault());
+      peek.addEventListener('click', () => {
+        const show = pass.type === 'password';
+        pass.type = show ? 'text' : 'password';
+        peek.setAttribute('aria-pressed', String(show));
+        peek.title = show ? '隐藏口令' : '显示口令';
+        peek.setAttribute('aria-label', peek.title);
+      });
+    })();
+  </script>
+  <script>
+@@LOGIN@@
+  </script>
+</body>
+</html>
