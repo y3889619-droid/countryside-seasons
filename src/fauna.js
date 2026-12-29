@@ -231,14 +231,26 @@ function createFauna(THREE,scene,world,ground,valley){
     if(o.isMesh)read(o);else o.traverse(read)
     return Number.isFinite(low)?low:0
   }
+  // The heightfield is fixed. Reuse the four slope probes while an animal
+  // stands still, even when its legs fold or its grazing posture changes.
+  const footing=new WeakMap()
   function site(o,x,y,yaw,tilt=false,h=0){
-    const z=tilt?ground(x,y):max(.006,ground(x,y))
+    let foot=footing.get(o)
+    if(!foot){foot={};footing.set(o,foot)}
+    if(foot.x!==x||foot.y!==y){
+      foot.x=x;foot.y=y;foot.z=ground(x,y);foot.heading=null
+    }
+    const z=tilt?foot.z:max(.006,foot.z)
     o.position.set(x,z+h,-y)
-    if(!tilt){o.rotation.y=yaw;return}
-    const u=.32*sin(yaw),v=.32*cos(yaw)
-    const rise=(ground(x+u,y-v)-ground(x-u,y+v))/.64
-    const side=(ground(x+v,y+u)-ground(x-v,y-u))/.64
-    o.rotation.set(-Math.atan(rise),yaw,Math.atan(side),'YXZ')
+    if(!tilt){o.rotation.y=yaw;return z}
+    if(foot.heading!==yaw){
+      const u=.32*sin(yaw),v=.32*cos(yaw)
+      foot.pitch=-Math.atan((ground(x+u,y-v)-ground(x-u,y+v))/.64)
+      foot.roll=Math.atan((ground(x+v,y+u)-ground(x-v,y-u))/.64)
+      foot.heading=yaw
+    }
+    o.rotation.set(foot.pitch,yaw,foot.roll,'YXZ')
+    return z
   }
   // A small ambient contact patch grounds feet even when the moving
   // directional shadow box is elsewhere. One instanced draw for all patches.
@@ -258,7 +270,7 @@ function createFauna(THREE,scene,world,ground,valley){
   contacts.count=0;contacts.frustumCulled=false;contacts.name='Contact shadows';animals.add(contacts)
   const patch=new T.Object3D()
   function shade(o,w,l,y){
-    patch.position.copy(o.position);patch.position.y=y+.006
+    patch.position.copy(o.position);patch.position.y=y+.009+(Math.abs(o.position.x)<10&&Math.abs(o.position.z-3.3)<3.31?.012:0)
     patch.quaternion.copy(o.quaternion);patch.scale.set(w,1,l);patch.updateMatrix()
     contacts.setMatrixAt(contacts.count++,patch.matrix)
   }
@@ -532,12 +544,19 @@ function createFauna(THREE,scene,world,ground,valley){
   }
   // The roadside run has its own animals. Clone vertex buffers before binding
   // the joints, so that one cow lowering its head never animates another.
-  const roadsideHerd=[[3.1,-68,.11],[5.55,-66.9,1.24],[9,-72.55,0],[13.48,-67.97,Math.PI],[16.13,-71.45,2.39],[5,-73.22,.82]].map(([x,y,yaw],n)=>{
+  // Opposite bays in the centre shed leave a clear passage between mangers.
+  // Local x follows the ridge and each animal faces across it, towards hay.
+  const ridge=-.16
+  function bay(side){
+    const u=-2.563*side,v=3.098*side
+    return [10+u*cos(ridge)-v*sin(ridge),-56+v*cos(ridge)+u*sin(ridge),ridge+(side<0?PI:0)]
+  }
+  const roadsideHerd=[bay(1),[5.55,-66.9,1.24],[9,-72.55,0],[13.48,-67.97,Math.PI],bay(-1),[5,-73.22,.82]].map(([x,y,yaw],n)=>{
     const o=cattle[n].o.clone(true)
     o.name='Stockyard cow '+(n+1)
     o.traverse(m=>{if(m.isMesh)m.geometry=m.geometry.clone()})
     animals.add(o)
-    return {o,pose:rigImported(o,0,n===5?.684:1),x,y,yaw,bx:x,by:y,step:0,next:-1,drink:0,move:0}
+    return {o,pose:rigImported(o,0,n===5?.684:1,n===4),x,y,yaw,heading:yaw,bx:x,by:y,step:0,next:-1,drink:0,move:0}
   })
   counts.stockyardCows=roadsideHerd.length
   function centerRun(){
@@ -549,8 +568,13 @@ function createFauna(THREE,scene,world,ground,valley){
       const leave=i===2&&gate?.open&&gate.passable&&!late&&!rough
       if(!isFinite(d)&&a.y> -76.35)continue
       let targetX=a.bx,targetY=a.by,aim=a.yaw
+      const indoor=i===0||i===4
       const thirst=i===1&&(S.yardWater||t%40<18)
-      if(i===2){
+      if(indoor){
+        const reach=(S.yardFed||meal?.218:.08)+.068*sin(.26*t)
+        targetX+=reach*sin(a.heading);targetY-=reach*cos(a.heading)
+        aim=a.heading+.082*sin(t*.29)
+      }else if(i===2){
         targetX=9;targetY=leave?-81.24:a.by
         if(leave)aim=.14
         else aim=Math.PI*.83
@@ -567,16 +591,22 @@ function createFauna(THREE,scene,world,ground,valley){
       // Wait before crossing the threshold if a person is standing in it.
       const pass=i===2&&(leave||a.y<=-76.28)
       const blocked=!cowHasRoom(a,d)||pass&&S.mode!=='map'&&abs(S.x-9)<1.58&&abs(S.y-a.y)<2.38&&(targetY-a.y)*(S.y-a.y)>0
-      const stride=blocked?0:advanceAnimal(a,targetX,targetY,i===2?.88:.51,.118)
+      let stride=0
+      if(!blocked&&indoor){
+        // Back away from the manger without turning the entire animal around.
+        const dx=targetX-a.x,dy=targetY-a.y
+        const k=min(1,dt*.24/max(.001,hypot(dx,dy)))
+        a.x+=dx*k;a.y+=dy*k;stride=hypot(dx,dy)*k
+      }else if(!blocked)stride=advanceAnimal(a,targetX,targetY,i===2?.88:.51,.118)
       if(!blocked&&hypot(targetX-a.x,targetY-a.y)<.18)a.yaw+=clamp(angle(aim-a.yaw),-dt*1.61,dt*1.61)
       if(a.y<=-76.12)outside++
       if(!isFinite(d))continue
       a.move=lerp(a.move,clamp(stride/max(.002,dt)*1.82),1-exp(-7*dt))
       a.step+=stride*5.6
-      const graze=(1-a.move)*pulse(t%21,1.9,4.3,i===3&&S.yardFed?16:10,18)
+      const graze=(1-a.move)*pulse(t%21,1.9,4.3,(indoor||i===3)&&S.yardFed?16:10,18)
       a.drink=lerp(a.drink,thirst&&a.x>7.38&&cos(a.yaw)<-.85?1:0,1-exp(-dt*2))
-      site(o,a.x,a.y,a.yaw,true,.001)
-      shade(o,.57*k,1.17*k,ground(a.x,a.y))
+      const floorZ=site(o,a.x,a.y,a.yaw,true,.001)
+      shade(o,.57*k,1.17*k,floorZ)
       if(i===0&&meal&&!S.yardFed&&sin(clock*.38)>.7)call('moo',a.x,a.y,.86,15.4)
       if(a.drink>.9&&S.yardWater)call('splash',a.x,a.y,.39,13)
       if(clock<a.next)continue
@@ -589,7 +619,7 @@ function createFauna(THREE,scene,world,ground,valley){
         a.pose(j,0,.46*k,j>4?-.604*k:.54*k,.06*a.move*sin(f),0,0,0,
           .087*k*a.move*max(0,cos(f)),.179*k*sin(f)*a.move)
       }
-      const nod=.047*sin(t*1.74)+.38*graze+.27*a.drink-.23*toss
+      const nod=(i===4?.022:.047)*sin(t*1.74)+(i===4?.12:.38)*graze+.27*a.drink-(indoor?.08:.23)*toss
       a.pose(1,0,1.18*k,.873*k,nod,.19*sin(.73*t)+.42*turn,.006*cos(t*7)+.13*turn,0,-.029*graze-.044*a.drink,.066*graze)
       a.pose(2,0,1.219*k,-.86*k,.032*sin(t),0,.32*sin(t*2.65)+.46*toss*sin(t*7))
       a.pose(7,0,1.14*k,0,0,0,.004*sin(t*1.4),0,.005*sin(t*1.87))
@@ -647,8 +677,8 @@ function createFauna(THREE,scene,world,ground,valley){
       }
       a.step+=stride*6.21
       a.move=lerp(a.move,clamp(stride/max(.001,dt)*2),1-exp(-dt*8))
-      site(o,a.x,a.y,a.yaw,true,.002-a.foot)
-      shade(o,.58*k,1.19*k,ground(a.x,a.y))
+      const floorZ=site(o,a.x,a.y,a.yaw,true,.002-a.foot)
+      shade(o,.58*k,1.19*k,floorZ)
       const doze=i===5?(late?.97:pulse(t%52,6,9,23,25)):0
       const nibble=front?pulse(t%19,1.2,3.2,meal?15:9,meal?17:11):0
       if(doze>.55)counts.sleeping++
@@ -678,7 +708,7 @@ function createFauna(THREE,scene,world,ground,valley){
       a.pose(2,0,1.221*k,-.86*k,.025*sin(t),0,.37*sin(t*2.49)*soft(sin(t*.64),-.3,.8)+.49*alert*sin(7*t),0,0)
       a.pose(7,0,1.14*k,0,0,0,.004*sin(t*2),0,.006*sin(t*1.51))
       a.pose(0)
-      if(i===5){a.foot=sole(o);o.position.y=ground(a.x,a.y)+.002-a.foot}
+      if(i===5){a.foot=sole(o);o.position.y=floorZ+.002-a.foot}
     }
   }
   // Matching timber troughs have their own water and ground levels.
@@ -1151,10 +1181,10 @@ function createFauna(THREE,scene,world,ground,valley){
     }
   }
   function fowl(name,kind,n,winged){
-    const goose=kind===1||kind===2,small=kind===3,drake=kind===0&&n%3===0
-    const domestic=kind===4,pied=domestic&&n===1
+    const white=kind===5,goose=white||kind===1||kind===2,small=kind===3,drake=kind===0&&n%3===0
+    const domestic=kind===4||white,pied=kind===4&&n===1
     const dark=0x362d23
-    const body=domestic?(n===2?0xeeddbc:0xf9f4df):small?0x70675a:kind===2?0x817057:goose?0xe2c187:drake?0xaba598:0x846347
+    const body=white?0xfffcf0:domestic?(n===2?0xeeddbc:0xf9f4df):small?0x70675a:kind===2?0x817057:goose?0xe2c187:drake?0xaba598:0x846347
     const head=pied?0x493b32:drake?0x225342:kind===2?0x37342b:body
     const bill=domestic?0xf39829:small||kind===2?0x353026:0xd99231
     const b=batch(),{oval,tube,sheet,bone}=b
@@ -1171,7 +1201,7 @@ function createFauna(THREE,scene,world,ground,valley){
       [0,H-.026,L+.175,.045,.014],[0,H-.032,L+.213,.026,.006]],bill,10)
     oval(0,H-.034,L+.141,.038,.007,.066,kind===2?0x282427:0x925024,.09)
     for(const s of [-1,1])oval(s*.016,H-.002,L+.128,.004,.002,.009,dark,.09,8,4)
-    if(kind===1)oval(0,H+.008,L+.082,.035,.031,.034,0xc87a27,.11)
+    if(kind===1||white)oval(0,H+.008,L+.082,.035,.031,.034,white?0xf38c24:0xc87a27,.11)
     for(const s of [-1,1]){
       oval(.066*s,H+.006,L+.039,.012,.013,.013,0x171413)
       oval(.075*s,H+.011,L+.044,.003,.003,.003,0xffffff)
@@ -1181,7 +1211,7 @@ function createFauna(THREE,scene,world,ground,valley){
     for(let k=0;k<2;k++){
       const side=k?-1:1
       if(!winged){
-        const wing=domestic?(pied?0x725b4b:0xe9dfc9):goose?0xcba974:0x665345
+        const wing=white?0xedece4:domestic?(pied?0x725b4b:0xe9dfc9):goose?0xcba974:0x665345
         bone(2+k)
         oval(side*.099,.081,-.044,.059,.075,.217,wing,.228)
         for(let j=0;j<6;j++)oval(side*(.094+.011*j),.13-.01*j,-.137,.017,.013,.144,j===4&&!goose&&!domestic?0x39495c:body,.23,7,4)
@@ -1212,8 +1242,62 @@ function createFauna(THREE,scene,world,ground,valley){
       }
     }
     const o=b.build(name)
-    o.scale.setScalar((domestic?.92:kind===2?1.44:goose?1.19:small?.415:.808)*(.95+.098*rnd(n+5)))
+    o.scale.setScalar((white?1.194:domestic?.92:kind===2?1.44:goose?1.19:small?.415:.808)*(.95+.098*rnd(n+5)))
     return {o,rig:bind(o,b.ranges),n,kind}
+  }
+  // These two domestic geese graze on the verge beside the gate, separately
+  // from the wild reservoir flocks. They withdraw to the wall in bad weather.
+  const whitePair=[0,1].map(i=>({
+    ...fowl('Yard goose '+(i+1),5,i,false),
+    x:-4.52-i*.74,y:-12.61+i*.42,yaw:-1.62,step:0,next:0,walk:0
+  }))
+  const verge=[[-8.8,-13.78],[-9.15,-10.7],[-6.07,-9.94],[-2.75,-11.84],[-4.25,-14.29],[-6.46,-14.69]]
+  let stop=0,wait=0
+  counts.farmGeese=whitePair.length
+  function vergeGeese(){
+    const shelter=rough||late,lead=whitePair[0]
+    const [u,v]=verge[stop]
+    if(!shelter&&hypot(lead.x-u,lead.y-v)<.36){
+      if(!wait)wait=clock+1.74+2.2*rnd(clock)
+      if(clock>wait){wait=0;stop=(stop+1)%verge.length}
+    }
+    for(const a of whitePair){
+      const {o,n,rig}=a,d=nearby(o,a.x,a.y,42)
+      if(!isFinite(d))continue
+      const ox=a.x,oy=a.y,dx=lead.x-ox,dy=lead.y-oy
+      if(shelter)advanceAnimal(a,-5.84-n,-7.26,.77,.13)
+      else if(!n)advanceAnimal(a,u,v,.602,.19)
+      else if(hypot(dx,dy)>1.15)advanceAnimal(a,lead.x,lead.y,.69,.3)
+      function avoid(x,y,r){
+        const x0=a.x-x,y0=a.y-y,h=hypot(x0,y0)
+        if(h>=r)return
+        const k=min(r-h,1.67*dt)/max(.001,h)
+        a.x+=k*x0;a.y+=k*y0
+      }
+      avoid(S.x,S.y,S.mode==='ride'?2.34:1.16)
+      for(const p of S.people||[])if(!p.riding)avoid(p.x,p.y,.88)
+      if(trike)avoid(trike.position.x,-trike.position.z,1.93)
+      if(n)avoid(lead.x,lead.y,.84)
+      a.x=clamp(a.x,-10.65,-1.44);a.y=clamp(a.y,-15.47,-7.12)
+      const stride=hypot(a.x-ox,a.y-oy)
+      a.step+=stride*16.5
+      a.walk=lerp(a.walk,clamp(stride/max(.001,dt*.55)),1-exp(-10*dt))
+      const t=clock+n*4.56,w=a.walk,h=ground(a.x,a.y)
+      o.position.set(a.x,h+.191*o.scale.y,-a.y)
+      o.rotation.set(0,a.yaw,.059*w*sin(a.step),'YXZ')
+      shade(o,.226,.393,h)
+      if(clock<a.next)continue
+      a.next=clock+(d>14?.131:.049)
+      const peck=(1-w)*soft(sin(t*1.72)+.18*sin(t*7),-.16,.72)
+      rig(1,0,.076,.124,.072+.081*w*cos(a.step*2)+1.41*peck,.31*sin(t*1.38),0,0,-.024*peck,0)
+      rig(6,0,.074,-.14,0,.114*sin(10*t)*(.3+peck))
+      for(let j=0;j<2;j++){
+        const k=a.step+j*PI
+        rig(4+j,0,-.04,-.04,0,0,0,0,.063*w*max(0,sin(k)),.091*w*cos(k))
+      }
+      rig(0)
+      if(!n&&!shelter&&sin(1.916*t)>.94)call('goose',a.x,a.y,.46,13.6)
+    }
   }
   const river=region?null:valley.center
   const schools=[]
@@ -1353,7 +1437,7 @@ function createFauna(THREE,scene,world,ground,valley){
     season=S.cal?.season||'春'
     visible=0;contacts.count=0
     for(const key of ['feeding','drinking','sleeping','butting','ducks','geese','birds'])counts[key]=0
-    watchDog();farmBirds();barn();centerRun();pasture();scrub();swimming();flying()
+    watchDog();farmBirds();vergeGeese();barn();centerRun();pasture();scrub();swimming();flying()
     contacts.visible=contacts.count>0;contacts.instanceMatrix.needsUpdate=true
     counts.visible=visible
   }

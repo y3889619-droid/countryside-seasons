@@ -1,0 +1,32 @@
+#depot{color:#1f3b34;width:min(500px,93vw);max-height:88dvh;box-sizing:border-box;background:#faf8ec;padding:0;border:0;border-radius:22px;box-shadow:0 24px 90px #14231c55;overscroll-behavior:contain}
+#depot::backdrop{background:#0e211e73;backdrop-filter:blur(3px)}
+.loftTop{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;background:#faf8ecf9;border-bottom:1px solid #d6d6c6;padding:18px 22px 12px}.loftTop small,#depot small{font-size:12px;font-weight:500;letter-spacing:.04em;color:#526d62}.loftTop h2{font-size:22px;letter-spacing:.04em;margin:3px 0 0}
+#loftPage{padding:12px 22px 20px}#depot h3{font-size:16px;margin:12px 0 9px}#depot p{font-size:13px;color:#53675c;line-height:1.65}
+#depot button{font:600 14px system-ui;color:#234239;border:1px solid #c6d1c5;background:#eef0e4;border-radius:13px;min-height:44px;padding:10px 14px;cursor:pointer}
+#depot #closeLoft{border:none;border-radius:50%;font-size:24px;line-height:1;width:44px}#depot button.primary,#depot button[aria-pressed=true]{color:white;background:#255445;border-color:#255445}
+#depot button[aria-pressed=true] small{color:#e0eada}#depot button:active{filter:brightness(.85)}#depot button:disabled{opacity:.72}
+.loftRow{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:9px 0;font-size:14px;flex-wrap:wrap}
+.garageList,.cellarBin{display:grid;grid-template-columns:1fr 1fr;gap:7px}.garageList button{text-align:left}.garageList small,.cellarBin b{display:block;margin-top:4px}
+.cellarBin{margin:14px 0 0;padding:12px 14px;background:#ede8d8;border-radius:14px;grid-template-columns:repeat(4,1fr);font-size:14px}
+#overlay .depotGrid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));margin-bottom:8px}#overlay .depotGrid button{background:#dfe7d9}
+.fixSpace{position:relative;height:188px;border-radius:15px;background:repeating-linear-gradient(90deg,#c7cdbe 0 1px,transparent 1px 20px),repeating-linear-gradient(#c7cdbe 0 1px,#e3e6da 1px 20px)}
+.chassis{position:absolute;left:19%;top:28%;width:62%;height:44%;background:linear-gradient(90deg,#819a91 25%,#364c43 25% 31%,#819a91 36% 66%,#364c43 71% 77%,#819a91 77%);border:5px double #547067;border-radius:33px 15px 15px 33px}
+.chassis:before,.chassis:after{position:absolute;content:'';background:#24382f;top:-9px;left:12%;height:13px;width:19%;border-radius:3px;box-shadow:0 82px #24382f}.chassis:after{left:70%}
+.fixSpace button{position:absolute;top:38%;left:2%}.fixSpace button:nth-child(3){top:74%;left:55%}.fixSpace button:last-child{top:5%;left:41%}
+#overlay #boost,.playDock button{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:pointer;background:#132f2ac9;backdrop-filter:blur(11px);border:1px solid #fff8;border-radius:24px;color:#fffff4;font:600 14px system-ui;min-height:46px;padding:0 17px;box-shadow:0 2px 8px #132f2a1f}
+#overlay #boost{position:absolute;z-index:3;bottom:calc(var(--sb,18px) + 124px);right:calc(var(--sx,14px) + 8px);border-radius:34px;height:56px;min-width:56px;padding:0 10px}
+#overlay #boost.pressed,.playDock button:active,.playDock button:first-of-type{background:#ffdc92;color:#443016}
+body[data-mode=ride] #overlay #boost{bottom:calc(var(--sb,20px) + 66px)}
+.playDock{position:absolute;display:flex;gap:7px;align-items:center;justify-content:center;bottom:calc(var(--sb,20px) + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;flex-wrap:wrap;z-index:4}
+.playDock span{color:#fff;text-shadow:0 2px 6px #000;padding:7px;font-size:14px;background:#15382f91;border-radius:20px}
+#skyRide{right:calc(var(--sx,12px) + 8px);left:auto;transform:none;max-width:63vw}
+#catSpot{position:absolute;background:transparent;width:clamp(94px,19vh,240px);height:clamp(90px,18vh,223px);transform:translate(-50%,-53%);border:none;border-radius:50%;touch-action:none;cursor:grab;outline-offset:4px}
+#catSpot.respond:after{position:absolute;content:"♥";color:#ffe4af;font-size:22px;top:-8px;left:60%;animation:paw .5s ease-out both}
+@keyframes paw{to{transform:translateY(-28px);opacity:0}}
+body:is([data-mode=air],[data-mode=raft],[data-pet],[data-eve]) #overlay :is(.actions,#pin,#map,#express,#camera,#radar,#destination,#house,#fieldBack,#skyBack),body:is([data-pet],[data-eve]) #overlay :is(#boost,#stick){display:none!important}
+body:is([data-mode=air],[data-mode=raft]) #overlay #stick{display:block!important}
+#overlay :is(.playDock,.playDock button,#catSpot,#boost)[hidden]{display:none!important}
+#overlay #eveBar button{background:#7a271cf0;border-color:#eeae65;color:#ffe7a4}
+@media(max-height:550px){#depot{max-height:94dvh}.loftTop{padding:7px 16px}.loftTop h2{font-size:18px}#loftPage{padding:9px 16px}#overlay #boost{height:46px;bottom:calc(var(--sb) + 115px);font-size:13px}.playDock button{padding:0 13px;font-size:13px}.playDock span{font-size:13px}}
+@media(max-width:620px){.playDock{width:95vw;gap:4px}.playDock button{padding:0 11px;font-size:13px}.playDock span{width:100%;text-align:center}#skyRide button{padding:0 10px}#skyRide{max-width:57vw}#loftPage{padding:10px 13px}#depot button{padding:8px 11px}}
+

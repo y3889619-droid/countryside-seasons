@@ -98,7 +98,8 @@ function createCargo(THREE,world){
   let previous='';
   return function cargo(potato=0,corn=0,jars=0,supplies=0){
     const amounts=[potato,corn,jars,supplies].map(v=>Number.isFinite(v)?Math.max(0,v):0);
-    const key=amounts.join('/');
+    const {vehicle,cropLoad}=car.userData;
+    const key=[vehicle,cropLoad,...amounts].join('/');
     if(key===previous)return;
     previous=key;
     for(const mesh of packages){mesh.count=0;mesh.visible=false}
@@ -106,7 +107,7 @@ function createCargo(THREE,world){
     const weights=amounts.map((v,i)=>v/[52,40,1,2][i]);
     const counts=weights.map(v=>Number(v>0)),slots=[];
     for(let k=0;k<4;k++)if(counts[k])slots.push(k);
-    load.visible=slots.length>0;
+    load.visible=slots.length>0&&!cropLoad&&(!vehicle||vehicle==='trike'||vehicle==='raptor');
     if(!load.visible)return;
     while(slots.length<6){
       let best=-1,ratio=1;

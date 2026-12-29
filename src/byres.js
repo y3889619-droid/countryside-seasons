@@ -75,14 +75,16 @@ function createByres(THREE,scene,ground,settlements){
   const fibres=dryStems()
   // Steel, brick, straw and woven covers share the same wetness and snow.
   const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  mat.customProgramCacheKey=()=>'byres-weather-3'
+  const daylight={value:.77}
+  mat.customProgramCacheKey=()=>'byres-weather-4'
   mat.onBeforeCompile=s=>{
     s.uniforms.byreWeather=weather
+    s.uniforms.byreSun=daylight
     s.uniforms.byreStraw={value:fibres}
     const vars='varying vec3 barnUV,barnP;varying float barnUp;uniform vec4 byreWeather;\n'
     s.vertexShader=vars+'attribute vec3 byreProfile;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbarnUV=byreProfile;barnP=position;barnUp=objectNormal.y;')
-    s.fragmentShader=vars+'uniform sampler2D byreStraw;\n'+s.fragmentShader.replace('#include <color_fragment>',[
+    s.fragmentShader=vars+'uniform sampler2D byreStraw; uniform float byreSun;\n'+s.fragmentShader.replace('#include <color_fragment>',[
       '#include <color_fragment>',
       'vec3 albedo=diffuseColor.rgb;',
       'vec2 uv=barnUV.xy;',
@@ -91,7 +93,21 @@ function createByres(THREE,scene,ground,settlements){
       'float tilt=smoothstep(.09,.88,barnUp);',
       'float wet=byreWeather.y;',
       'float mottled=.5+.25*sin(1.73*barnP.x+3.14*barnP.z)+.25*sin(3.25*barnP.z-.3*barnP.x);',
-      'if(kind>.5&&kind<1.5){',
+      'if(kind>7.5&&kind<8.5){',
+      '  vec2 fibre=texture2D(byreStraw,uv*.76).rg-.5;',
+      '  float crush=texture2D(byreStraw,uv*vec2(.136,.085)).r-.5;',
+      '  float bank=abs(uv.y-5.);',
+      '  float shade=(.58+.42*smoothstep(.31,.86,abs(bank-1.25)))*(.63+.29*smoothstep(3.26,5.2,bank));',
+      '  albedo*=shade*(.91+.12*mottled+detail*(.89*fibre.r+.28*fibre.g+.58*crush));',
+      '}else if(kind>5.5&&kind<6.5){',
+      '  albedo*=.96+detail*(.104*cos(42.5*uv.x)+.042*sin(135.*uv.x));',
+      '}else if(kind>6.5&&kind<7.5){',
+      '  vec2 block=uv/vec2(.411,.203);',
+      '  block.x+=.5*mod(floor(block.y),2.);',
+      '  vec2 edge=abs(fract(block)-.5);',
+      '  float k=fract(sin(dot(floor(block),vec2(13.637,2.315)))*6875.1);',
+      '  albedo*=1.+detail*(.37*k-.19-.29*smoothstep(.446,.501,max(edge.x*.974,edge.y)));',
+      '}else if(kind>.5&&kind<1.5){',
       '  float flute=cos(42.5*uv.x);',
       '  albedo*=1.+detail*(.112*flute-.072*step(.937,fract(uv.x*.92)));',
       '  albedo+=detail*wet*.073*max(0.,flute);',
@@ -117,9 +133,46 @@ function createByres(THREE,scene,ground,settlements){
       '  albedo=mix(vec3(.041,.026,.014),albedo,byreWeather.w);',
       '  tilt=0.;',
       '}',
+`      // Steel oxidation, cement pores and damp near the bottom of the troughs.
+      if(detail>.001){
+        vec2 uvG=barnP.xz+barnP.y*vec2(.372,.937);
+        float grit=texture2D(byreStraw,uvG*.313).g-.5;
+        float mott=texture2D(byreStraw,uvG*.0146).g-.5;
+        float broad=texture2D(byreStraw,uvG*.003).g-.5;
+        if(kind<.5||abs(kind-7.)<.5||abs(kind-2.)<.5){
+          albedo*=1.+detail*(.228*grit+.163*mott+.198*broad);
+          if(kind>.5){
+            float worn=1.-smoothstep(.018,.47+.22*mott,uv.y);
+            albedo*=1.-detail*(.24+.12*broad)*worn;
+          }
+        }else if(abs(kind-1.)<.5){
+          float crease=texture2D(byreStraw,uv*vec2(.11,.006)).g;
+          float end=1.-smoothstep(.06,.36,abs(uv.y-.09));
+          float mark=smoothstep(.71,.93,.89*crease+.51*mott+.42*broad+.36*end);
+          albedo=mix(albedo,vec3(.179,.099,.051),detail*.55*mark);
+          albedo*=1.+detail*(.14*grit+.094*mott+.107*broad);
+        }
+        if(kind<7.6&&(kind<.5||kind>1.5)&&(kind<5.5||kind>6.5)&&barnP.z>46.&&barnP.z<68.){
+          vec2 d=vec2(barnP.x-10.,56.-barnP.z);
+          vec2 local=abs(vec2(dot(d,vec2(.987227,-.159318)),dot(d,vec2(.159318,.987227))));
+          float under=1.-smoothstep(-1.6,.74,max(local.x-9.95,local.y-5.43));
+          albedo*=1.-under*detail*.26;
+        }
+      }
+`,
       'albedo*=1.-wet*(.13+.19*tilt);',
       'float ice=max(byreWeather.z,byreWeather.x*(1.19-.27*mottled));',
+      // Use the centre shed's actual rotation and eave footprint. Snow
+      // drifts a little under the overhang but cannot land in the mangers.
+      'if(barnP.y < -3.05 && barnP.z>49. && barnP.z<64.){',
+      '  vec2 d=vec2(barnP.x-10.,56.-barnP.z);',
+      '  vec2 uvBarn=abs(vec2(dot(d,vec2(.987227,-.159318)),dot(d,vec2(.159318,.987227))));',
+      '  ice*=smoothstep(-.84,.14,max(uvBarn.x-9.92,uvBarn.y-5.3));',
+      '}',
       'diffuseColor.rgb=mix(albedo,vec3(.76,.82,.875)*(.86+.2*mottled),clamp(tilt*ice,0.,1.));'
+    ].join('\n')).replace('#include <emissivemap_fragment>',[
+      '#include <emissivemap_fragment>',
+      'if(barnUV.z>5.5&&barnUV.z<6.5) totalEmissiveRadiance += vec3(.39,.364,.295)*byreSun*(1.-byreWeather.x)*(.87+.11*cos(42.5*barnUV.x))*(gl_FrontFacing?.1:1.);'
     ].join('\n'))
   }
   const colors=new Map(),v1=new T.Vector3(),v2=new T.Vector3()
@@ -157,32 +210,53 @@ function createByres(THREE,scene,ground,settlements){
   function shelter(x,y,a,w,d,color,style,openWest=false){
     const f=frame(x,y,a),{pt,h,block}=f,A=w*.5,B=d*.5
     const back=B-.41,front=-B+.39,span=A-.42,count=ceil(w/4.22)
-    const tall=style==='cattle',fold=style==='fold'
+    const tall=style==='cattle',fold=style==='fold',central=tall&&w>16
     let low=Infinity,high=-Infinity
     for(let j=0;j<=4;j++)for(let i=0;i<=10;i++){
       const z=h((i*.2-1)*A,(j*.5-1)*B)
       low=min(low,z);high=max(high,z)
     }
     const eave=high+(tall?3.03:2.76),rise=B*(tall?.176:.15),peak=eave+rise
-    const girder=tall?steel:0x70483f
+    const girder=central?0x403e3a:tall?steel:0x70483f
     const roofY=v=>peak-Math.abs(v)*rise/B
     // Ridge, paired corrugated sheets, folded eaves and exposed truss webs.
     for(const s of [-1,1]){
       const v=s*B
-      face(main,pt(-A,min(0,v),roofY(min(0,v))),pt(A,min(0,v),roofY(min(0,v))),
-        pt(A,max(0,v),roofY(max(0,v))),pt(-A,max(0,v),roofY(max(0,v))),color,1,w,B)
-      box(main,f,0,v-s*.038,eave-.126,w,.078,.129,0x536579)
-      beam(main,pt(A*s,v,eave-.06),pt(A*s,0,peak-.06),.056,0x526379)
+      const sheet=(l,r,light)=>{
+        const b=min(0,v),t=max(0,v)
+        face(main,pt(l,b,roofY(b)),pt(r,b,roofY(b)),pt(r,t,roofY(t)),pt(l,t,roofY(t)),
+          light?0xe0dbc0:color,light?6:1,r-l,B,l+A)
+      }
+      if(central){
+        // Continuous translucent corrugated strips, laid between the rafters.
+        let l=-A
+        for(let i=0;i<count;i++){
+          const mid=span*((2*i+1)/count-1)
+          sheet(l,mid-.413,false);sheet(mid-.413,mid+.413,true)
+          l=mid+.413
+        }
+        sheet(l,A,false)
+        for(const u of [-A,A])beam(main,pt(u,v,eave-.06),pt(u,0,peak-.06),.056,girder)
+      }else{
+        sheet(-A,A,false)
+        beam(main,pt(A*s,v,eave-.06),pt(A*s,0,peak-.06),.056,0x526379)
+      }
+      box(main,f,0,v-s*.038,eave-.126,w,.078,.129,central?0x606769:0x536579)
       for(let j=1;j<=4;j++){
         const k=v*j/5
-        box(trim,f,0,k,roofY(k)-.092,w-.08,.065,.086,galv)
+        box(trim,f,0,k,roofY(k)-.092,w-.08,.065,.086,central?girder:galv)
       }
     }
     box(main,f,0,0,peak-.022,w,.205,.079,0x9eabb0)
-    const rear=back-.03,top=eave-(fold?.63:.34)
+    const rear=back-.03,top=central?high+1.062:eave-(fold?.63:.34)
     const skirt=high+.49
-    box(main,f,0,rear,low-.23,2*span,.231,skirt-low+.23,0xa86145,2)
-    box(main,f,0,rear,skirt,2*span,.211,top-skirt,fold?0xddd4bd:style==='storage'?0xb88963:0xab6746,tall?2:0)
+    if(central){
+      box(main,f,0,rear,low-.2,2*span,.216,top-low+.2,0x91897b,7)
+      for(const dh of [.345,.817])box(main,f,0,rear,top+dh,2*span,.056,.052,0x614332)
+    }else{
+      box(main,f,0,rear,low-.23,2*span,.231,skirt-low+.23,0xa86145,2)
+      box(main,f,0,rear,skirt,2*span,.211,top-skirt,fold?0xddd4bd:style==='storage'?0xb88963:0xab6746,tall?2:0)
+    }
     if(fold||tall&&w>16){
       // In the cold season clear film is tied up above head height. Leave
       // the middle bay open all year so the animals can reach water.
@@ -221,18 +295,62 @@ function createByres(THREE,scene,ground,settlements){
         }
       }
     }
+    // Rolled eave, galvanized outlet and weathered straps on the roadside sheds.
+    // The western exercise gates and the central passage must stay fully open.
+    if(w>16){
+      const tint=tall?0x787b73:0x838d91, near=-B-.075
+      box(trim,f,0,near,eave-.124,w,.14,.063,tint)
+      box(trim,f,0,near-.068,eave-.102,w,.024,.102,0x697678)
+      box(trim,f,0,near-.074,eave-.018,w,.034,.018,0xaaa99e)
+      const side=tall?1:(x<0?-1:1),x1=side*(span-.115),z0=h(x1,front)+.128
+      const down=front-.138
+      beam(trim,pt(x1,near,eave-.09),pt(x1,down,eave-.39),.05,tint)
+      beam(trim,pt(x1,down,eave-.34),pt(x1,down,z0),.051,tint)
+      beam(trim,pt(x1,down,z0),pt(x1,down-.149,z0-.077),.047,galv)
+      for(const level of [z0+.177,eave-.802])box(trim,f,x1+.051*side,down+.034,level,.218,.189,.024,steel)
+      for(let j=0;j<=count;j++){
+        const u=span*(2*j/count-1),base=h(u,front)
+        // Gusset plates and paired bolt ends below the gutter.
+        box(trim,f,u,front-.078,eave-.435,.175,.033,.263,0x65524a)
+        for(const dz of [.238,.39])box(trim,f,u,front-.104,eave-dz,.042,.027,.037,0x968e7b)
+        for(const s of [-1,1]){
+          if(j===0&&s<0||j===count&&s>0)continue
+          beam(trim,pt(u,front,eave-.638),pt(u+s*.621,front,eave-.11),.026,steel)
+        }
+        box(trim,f,u,front,base+.307,.172,.179,.064,oxide)
+      }
+      // Sheet seams and ridge flashing retain their silhouette along both gables.
+      for(const sign of [-1,1]){
+        for(let k=1;k<12;k++){
+          const q=sign*B*k/12,ix=sign*(A-.026)
+          beam(trim,pt(ix,q,roofY(q)+.016),pt(ix,q-sign*.12,roofY(q-sign*.12)+.022),.016,galv)
+        }
+        for(let i=1;i<18;i++){
+          const q=sign*B,u=w*i/18-A
+          beam(trim,pt(u,q,eave+.003),pt(u,0,peak+.003),.009,0x677075)
+        }
+      }
+      if(central){
+        for(const side of [-1,1]){
+          const x=side*(span-2.18),v=front+.341
+          beam(trim,pt(x,v,eave-.106),pt(x,v,eave-.43),.012,steel)
+          box(trim,f,x,v,eave-.446,.505,.214,.056,0x535a58)
+          box(trim,f,x,v,eave-.488,.457,.173,.04,0xe0dac0)
+        }
+      }
+    }
     // Low return walls with clear sightlines into the open pens.
     for(const s of [-1,1]){
       const px=s*span,m=fold?1.06:.66,z=h(px,0)
       const wall=min(max(z+.88,high+.53),high+1.35)
       // The two west bays open directly into the exercise yard.
       const cut=openWest&&s<0?3.84:0,mid=cut*.5,len=d-cut
-      box(main,f,px,mid,low-.27,.181,len-.79,wall-low+.27,0x985d43,2)
+      box(main,f,px,mid,low-.27,.181,len-.79,wall-low+.27,central?0x948c81:0x985d43,central?7:2)
       box(main,f,px,mid,wall,.224,len-.75,.091,cement)
       block(px,mid,.19,len-.77)
-      for(const v of [.23,.59])box(trim,f,px,mid,wall+v,.049,len-.84,.053,galv)
+      for(const v of [.23,.59])box(trim,f,px,mid,wall+v,.049,len-.84,.053,central?0x604432:galv)
       for(const v of [-B*.45,0,B*.45])box(trim,f,px,mid+v*len/d,wall,.084,.086,.64,steel)
-      box(trim,f,px,back-m,wall+.142,.112,1.93*m,eave-wall-.24,0x8999a4,1)
+      if(!central)box(trim,f,px,back-m,wall+.142,.112,1.93*m,eave-wall-.24,0x8999a4,1)
     }
     // Bound rectangular bales sit against the rear wall, clear of the bays.
     const side=style==='storage'?1:-1
@@ -243,14 +361,92 @@ function createByres(THREE,scene,ground,settlements){
       const z=h(cx,y0)-.058+j*.552
       box(main,f,cx,y0,z,1.361,1.18,.567,(i+j)%2?0xb09051:0xc49e59,3)
       for(const k of [-.39,.39])box(trim,f,cx+k,y0,z+.004,.039,1.194,.573,0x765b3a)
+      // Dry ends project past the twine, varying the silhouette of each bale.
+      for(let k=0;k<19;k++){
+        const seed=i*310+j*27.3+k*7.62
+        const a=cx+.622*sin(seed*1.5),b=y0-.59,c=z+.281+.231*cos(seed*4.27)
+        const e=pt(a+.072*sin(seed),b-.064-.061*cos(seed*4.),c-.038+.06*cos(seed))
+        face(trim,pt(a,b+.022,c),pt(a+.017,b+.022,c+.007),e,e,k%2?0xb69a65:0x927047)
+      }
     }
     block(x0-side*(rows-1)*.695,y0,rows*1.39,1.2)
     return f
   }
   const farmAngle=-.16
-  const pen=shelter(10,-56,farmAngle,20,11,0x99aebe,'cattle')
+  const pen=shelter(10,-56,farmAngle,20,11,0x626665,'cattle')
   const left=shelter(-10.8,-52.8,farmAngle,20,12,0x85929a,'fold')
   const right=shelter(31.1,-59,farmAngle,20,10,0x7c9eb8,'fold')
+  // Two brick mangers run down the length of the cattle shed. Both ends
+  // stay open so a person can walk around the rails into the feed alley.
+  const cutFodder=buffers()
+  {
+    const f=pen,{pt}=f,base=f.h(0,0),Z=(x,y,z)=>pt(x,y,base+z)
+    const edge=6.49,span=edge*2,chestnut=0x684a37
+    let seed=54835
+    const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+    const flakes=[0xc4a66b,0xb69257,0xae8947,0xceb57d,0x92603e,0x81633f]
+    // Pressed chaff under the canopy stays dry where unroofed ground
+    // would collect snow. Keep it below the animated footprint batch.
+    face(main,Z(-9.55,-5,.002),Z(9.55,-5,.002),Z(9.55,5,.002),Z(-9.55,5,.002),
+      0xb99b6e,8,19.1,10)
+    function stalk(g,x,y,z,len,d){
+      const t=rnd()*tau,ux=cos(t)*len,uy=sin(t)*len,vx=sin(t)*d,vy=-cos(t)*d
+      face(g,Z(x-ux+vx,y-uy+vy,z),Z(x+ux+vx,y+uy+vy,z+.003),
+        Z(x+ux-vx,y+uy-vy,z+.007),Z(x-ux-vx,y-uy-vy,z+.004),flakes[floor(rnd()*6)])
+    }
+    for(const side of [-1,1]){
+      const y=side*1.248
+      // The rolled lips cap a sloped cement liner. Block crosspieces split
+      // each continuous trough into three bays, avoiding double end walls.
+      box(main,f,0,y,base-.04,span,.773,.206,0x74654f)
+      for(const sign of [-1,1]){
+        const b=y+.333*sign
+        box(main,f,0,b,base-.044,span,.116,.548,sign===side?0x99573d:0xa86244,2)
+        box(main,f,0,b,base+.504,span+.013,.131,.055,0xaba18e)
+        face(main,Z(-edge,y+.182*sign,.16),Z(edge,y+.182*sign,.16),Z(edge,y+.275*sign,.514),Z(-edge,y+.275*sign,.514),0x857d6c)
+        const x=sign*(edge-.064)
+        box(main,f,x,y,base-.022,.126,.552,.539,0x8e5439,2)
+        box(trim,f,x,y,base+.516,.126,.538,.042,0xb4ad9f)
+        box(main,f,x*.396,y,base+.165,.109,.54,.364,0x998f7f)
+      }
+      const railY=y+side*.327
+      for(let i=0;i<=5;i++){
+        const u=(i*.4-1)*(edge-.071)
+        box(main,f,u,railY,base+.556,.06,.06,1.228,chestnut)
+        box(trim,f,u,railY,base+.564,.106,.098,.071,steel)
+        box(trim,f,u,railY,base+1.683,.072,.076,.085,0x81604d)
+      }
+      beam(main,Z(-edge,railY,1.731),Z(edge,railY,1.731),.031,chestnut)
+      for(const [x,w] of [[-4.502,3.673],[0,4.953],[4.502,3.673]]){
+        const steps=ceil(w/.19)
+        const point=(i,k)=>Z(x+w*(i/steps-.5),y+k*.186,.235+.043*(1-k*k)+.018*sin(i*1.67))
+        for(let i=0;i<steps;i++)for(let j=-1;j<1;j++){
+          face(cutFodder,point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),0xb09353,3,w/steps,.236,i*w/steps,j*.236)
+        }
+        for(let i=0;i<w*36;i++){
+          const u=rnd(),v=rnd()*2-1
+          stalk(cutFodder,x+w*(u-.5),y+v*.142,.236+.044*(1-v*v)+.022*rnd(),.039+rnd()*.069,.007+rnd()*.008)
+        }
+      }
+      // A light scattering inside the aisle, thicker mats under the cattle
+      // and some spill below the roof edge. Follow the actual ground outside.
+      for(let i=0;i<1370;i++){
+        const u=rnd()*17.4-8.7,v=side*(i<975?1.8+2.6*rnd():.83*rnd())
+        stalk(trim,u,v,.005+rnd()*.006,.028+rnd()*.084,.0028+rnd()*.0068)
+      }
+    }
+    for(let i=0;i<840;i++){
+      const u=rnd()*18-9,v=-5.22-rnd()*2.13
+      stalk(trim,u,v,f.h(u,v)-base+.005+rnd()*.006,.044+rnd()*.092,.003+rnd()*.007)
+    }
+    for(const side of [-1,1])f.block(0,side*1.248,span,.793)
+    for(const side of [-1,1]){
+      const x=1.916*side
+      beam(trim,Z(x,0,2.922),Z(x,0,2.691),.014,steel)
+      box(trim,f,x,0,base+2.618,.147,.327,.102,0x363a3a)
+      box(trim,f,x,0,base+2.605,.153,.303,.078,0xc4bfab)
+    }
+  }
   const west=frame(-62,6,-.085)
   for(const row of [-1,1])for(const col of [-1,1]){
     const [x,y]=west.xy(col*6.12,row*5.71)
@@ -267,12 +463,12 @@ function createByres(THREE,scene,ground,settlements){
     let prev
     for(let j=0;j<=n;j++){
       const u=l*j/n,z=f.h(u,0),top=z+height+(j===0||j===n?.075:0)
-      box(main,f,u,0,z-.213,post,post,top-z+.213,cattle?0x596568:0x6a7472)
+      box(main,f,u,0,z-.213,post,post,top-z+.213,cattle?0x684638:0x6a7472)
       box(trim,f,u,0,z-.148,post+.099,post+.106,.286,cement)
       box(trim,f,u,0,top,post+.027,post+.029,.041,0x596061)
       if(prev){
         for(const h of cattle?[.235,.538,.842,1.146,1.45]:[.212,.46,.75,1.061]){
-          beam(main,f.pt(prev.u,0,prev.z+h),f.pt(u,0,z+h),cattle?.037:.026,galv)
+          beam(main,f.pt(prev.u,0,prev.z+h),f.pt(u,0,z+h),cattle?.031:.026,cattle?0x724d39:galv)
         }
         if(n>=3&&(j===1||j===n)){
           beam(trim,f.pt(prev.u,0,prev.z+.241),f.pt(u,0,z+height-.119),cattle?.035:.023,0x777469)
@@ -354,7 +550,7 @@ function createByres(THREE,scene,ground,settlements){
     const z=max(ground(x-2.2,y),ground(x,y),ground(x+2.2,y)),height=cattle?1.45:1.082
     for(const sign of [-1,1]){
       const hx=x-sign*2.2,f=frame(hx,y)
-      const start=gateParts.p.length,tint=cattle?0x4c6469:0x667b7a
+      const start=gateParts.p.length,tint=cattle?0x624436:0x667b7a
       for(const h of [.32,height-.076])box(trim,f,0,0,z+h-.074,.207,.203,.154,0x4e5759)
       const l=.106*sign,r=2.139*sign
       for(const edge of [l,r])box(gateParts,f,edge,0,z+.143,.072,.094,height-.109,tint)
@@ -732,6 +928,9 @@ function createByres(THREE,scene,ground,settlements){
   }
   const solids=finish(main,'Stock shelters and fodder',mat)
   const hardware=finish(trim,'Steel braces and bindings',mat)
+  farmVisibility(T,solids,18)
+  farmVisibility(T,hardware,18)
+  const mangerHay=finish(cutFodder,'Chopped straw in double mangers',mat)
   const ration=finish(westHay,'West bunk hay',mat)
   const refill=finish(westWater,'West trough water',drinking.material)
   const cover=finish(film,'Winter shelter film',new T.MeshLambertMaterial({
@@ -749,11 +948,14 @@ function createByres(THREE,scene,ground,settlements){
     // The neighbouring family tends its own hay bunk and float valve.
     // Refilling the player's roadside trough never changes these supplies.
     const hour=state.hour??8
+    daylight.value=clamp((hour-5.9)/1.6)*clamp((19.9-hour)/1.6)
     refill.position.y=.406+.023*cos(hour*1.7)
     ration.visible=doors.visible&&(hour>=7.25&&hour<10.2||hour>=11.8&&hour<14.1||hour>=17.33&&hour<20.3)
     root.visible=map||d<2340
     if(!root.visible)return
-    hardware.visible=map?(state.range??0)<340:d<142
+    hardware.visible=map?(state.range??0)<340:d<(state.tier>=2?44:state.tier?83:142)
+    mangerHay.visible=hardware.visible
+    mangerHay.position.y=state.yardFed?.139:0
     solids.castShadow=!map&&d<103
     hardware.castShadow=!map&&d<55
     const white=max(Math.sqrt(max(0,snow)/50),w.type==='大雪'?.74:w.type==='小雪'?.31:0)

@@ -36,6 +36,20 @@ function createSounds(){
     loop('engine',motor,'lowpass',1200,.8);loop('wind',buffer,'bandpass',260,.63)
     loop('rain',buffer,'highpass',2300,.3);loop('brook',buffer,'bandpass',1170,1.18)
     loop('hearth',buffer,'lowpass',430,1.05)
+    // One reusable buffer keeps hundreds of roof impacts off the render thread.
+    // Hit intervals, ring frequency, contact strength and rebounds vary per stone.
+    const hail=ac.createBuffer(1,rate*5,rate),ice=hail.getChannelData(0)
+    for(let start=0;start<ice.length;start+=Math.floor(rate*(.01+.108*Math.random()**2))){
+      const hz=360+530*Math.random(),size=.1+.29*Math.random()
+      for(let n=0;n<.091*rate;n++){
+        const x=n/rate,tone=2*Math.PI*x*hz
+        ice[(start+n)%ice.length]+=size*(Math.exp(-x*59)*(.68*Math.sin(tone)+.24*Math.sin(tone*2.14))
+          +Math.exp(-x*265)*1.5*(Math.random()*2-1))
+      }
+    }
+    loop('hail',hail,'lowpass',4200,.5)
+    loop('gale',buffer,'bandpass',530,5.9)
+    loop('grit',buffer,'bandpass',3130,1.78)
   }
   display()
   for(const event of ['pointerdown','keydown'])addEventListener(event,start,{passive:true})
@@ -95,26 +109,82 @@ function createSounds(){
       for(const t of [0,high?.49:.28])emit(t,high?.42:.24,.31,high?[396,590,606,374]:[304,337,275,222],high?1070:736,2.7,'square')
     }else if(name==='thunder'){emit(0,2.6,.85,null,74,.7);emit(.16,2.2,.34,null,141,1.1)}
     else if(name==='fire')emit(0,.092,.15,null,1350,1.4,'sawtooth',.05)
+    else if(name==='split'){
+      emit(0,.096,.55,null,330,1.7,'sine',.013)
+      emit(.012,.18,.38,[192,124,73],170,1.2,'triangle',.018)
+      for(let i=0;i<4;i++)emit(.022+i*.031,.052,.18/(1+i*.34),null,1800+i*520,1,'sine',.04)
+    }else if(name==='husk'||name==='sickle'){
+      for(let i=0;i<6;i++)emit(i*.03,.089,.09,null,1280+310*i,1.2)
+      if(name==='husk'){emit(.064,.074,.33,null,472,.66,'sine',.013);emit(.072,.086,.17,[621,178],419,.8,'sine',.012)}
+    }else if(name==='dropcrop'||name==='dig'||name==='tie'){
+      const low=name==='dropcrop'
+      emit(.01,.17,low?.25:.17,null,low?153:362,.82)
+      for(let i=0;i<(low?3:7);i++)emit(Math.random()*.19,.09,.074,null,(name==='tie'?1450:620)+Math.random()*1033,.93)
+    }else if(name==='gong'){
+      for(const [i,f] of [191,267,401,575,761,1280,2060].entries())emit(0,2.46-i*.22,.135/(1+i*.56),[f*.91,f*1.025,f],f,1.6,'sine',.009)
+      emit(0,.76,.17,null,2185,.83,'sine',.012)
+    }else if(name==='drum'){
+      emit(0,.58,.54,[175,92,66,55],105,.85,'sine',.013)
+      emit(0,.133,.3,null,321,1.33,'sine',.013)
+    }else if(name==='bang'||name==='impact'){
+      emit(0,.54,.47,null,98,.84,'sine',.018);emit(0,.176,.47,null,1331,.56,'sine',.009)
+      emit(.137,1.2,.21,null,180,.84)
+    }else if(name==='cracker'){
+      for(let i=0;i<9;i++)emit(i*.064+Math.random()*.03,.105,.4,null,740+2300*Math.random(),.64,'sine',.01)
+    }else if(name==='rotor'){
+      for(let i=0;i<8;i++)emit(.057*i,.104,.206,null,84+i*4,.74,'sine',.176)
+    }else if(name==='purr'){
+      // A low fluttering purr with a slower breathing envelope.
+      for(let i=0;i<46;i++)emit(i*.039,.052,.091+.066*Math.sin(Math.PI*i/46),null,134+23*Math.sin(.16*i),2.1,'sine',.26)
+    }else if(name==='clink'){
+      emit(0,.24,.08,[1725,1701],1700,4,'sine',.018)
+      emit(.003,.13,.046,[2991,2940],2930,3.8,'sine',.018)
+    }else if(name==='simmer'){
+      emit(0,1.88,.075,null,3150,.68,'sine',.19)
+      for(let i=0;i<10;i++)emit(.11+i*.15,.092,.08,[230+i*11,570+i*14],400,1,'sine')
+    }
     else if(name==='splash')emit(0,.44,.18,null,835,.8)
     else{emit(0,.17,.35,null,112,1.1);emit(.055,.11,.13,null,610,1.85)}
+  }
+  let previous='',progress=0
+  const cues={
+    wood:[[.488,'split']],cook:[[.14,'fire'],[.25,'simmer'],[.78,'clink']],
+    tea:[[.1,'fire'],[.17,'simmer'],[.42,'clink']],fire:[[.13,'fire'],[.53,'fire']],
+    eat:[[.18,'clink'],[.49,'clink']]
   }
   function tick(s,t){
     view=s
     if(!ac||muted)return
+    if(previous!==s.action||progress>s.phase)progress=0
+    const cue=cues[s.action]
+    if(cue)for(const [at,key] of cue)if(progress<at&&s.phase>=at)call(key)
+    previous=s.action;progress=s.phase
     const tm=ac.currentTime,set=(v,x,lag=.11)=>v.setTargetAtTime(x,tm,lag)
     const volume=(k,v)=>set(loops[k].v.gain,v)
-    const speed=Math.abs(s.speed||0),rev=1+.118*speed+(s.gas?.27:0)+.027*Math.sin(t*13)
+    const speed=Math.abs(s.speed||0),geared=s.vehicle&&s.vehicle!=='trike',
+      shift=geared?Math.floor(speed/9):0,
+      rev=(geared?.82+.105*(speed-5.59*shift)+(s.vehicle==='m4'?.21:.03):1+.118*speed)+(s.gas?.27:0)+.027*Math.sin(t*13)
     if(s.driving&&!wasDriving)call('thud',s.x,s.y)
     wasDriving=s.driving
     set(loops.engine.s.playbackRate,rev,.064);set(loops.engine.f.frequency,580+speed*49)
     volume('engine',s.driving?.30+Math.min(.16,speed*.013)+(s.gas?.06:0):0)
     const damp=s.inside?.095:1
-    const precipitation=/雨|冰雹/.test(s.w.system||s.w.type)
-    const rain=s.w.shower===undefined?Math.min(.18,.045+s.w.mm*.004):Math.min(.18,.055*s.w.shower+.049*Math.sqrt(s.w.mm))
-    volume('rain',damp*(precipitation?rain:0))
-    volume('wind',damp*(.016+s.w.wind**2*.006)*(.72+.25*Math.sin(t*.83)))
+    const w=s.w,type=w.type,ice=type==='冰雹',dust=type==='沙尘'?Math.min(1,w.dust??.52):0
+    const whiteout=type==='大雾'&&w.glaze===true,wind=Math.min(11,Math.max(0,w.wind||0))
+    const gust=.52+.24*Math.sin(.86*t+.53*Math.cos(t*.32))+.17*Math.cos(1.72*t)+.06*Math.sin(4.71*t)
+    const gale=type==='大风'?1:dust>.7?1:dust*.76
+    const rain=Math.min(.18,(w.shower===undefined?.045:.055*w.shower)+.049*Math.sqrt(Math.max(0,w.mm||0)))
+    volume('rain',damp*(ice?rain*.25:/雨|雷暴/.test(type)?rain:0))
+    volume('wind',(s.inside?gale?.22:.095:1)*(.016+wind**2*.005)*(.34+.74*gust)*(whiteout?.25:1))
+    // The roof resonates indoors. Outside the impacts sound sharper and less prominent.
+    volume('hail',ice?(s.inside?.66:.38)*(.72+.41*gust):0)
+    set(loops.hail.f.frequency,s.inside?2670:7160)
+    set(loops.hail.s.playbackRate,(s.inside?.86:1.09)+.18*gust)
+    set(loops.gale.f.frequency,(s.inside?245:380)+gust*(dust?574:372))
+    volume('gale',gale*(.035+.36*gust**2)*(s.inside?.53:1))
+    volume('grit',dust*(dust>.7?.29:.14)*(.16+.84*gust)*(s.inside?.23:1))
     volume('brook',s.river?.104:0);volume('hearth',s.inside?s.heat*.0016:0)
-    if(t>lastBird&&!s.inside&&s.hour<19&&s.cal.season!=='冬'&&s.w.wind<6){
+    if(t>lastBird&&!s.inside&&!gale&&!ice&&!whiteout&&s.hour<19&&s.cal.season!=='冬'&&s.w.wind<6){
       lastBird=t+(s.cal.season==='夏'?2.3:5)+Math.random()*6
       call('bird',s.x+Math.random()*26-13,s.y+3,.53)
     }

@@ -276,21 +276,32 @@ function createSettlements(THREE,scene,world,ground,region={}){
   // surface profile keeps the map and pedestrian view on the same weather.
   const weather={value:new T.Vector4()},plant={value:new T.Vector4()},clock={value:0}
   const lights={value:new T.Vector2(0,0)}
+  // Each channel retains its own grain at window, wall and courtyard scales.
+  // A shared mip chain keeps grit stable on thin silhouettes and at distance.
+  const grit=(()=>{
+    const size=256,d=new Uint8Array(size*size*4)
+    let k=35539
+    for(let i=0;i<d.length;i++)d[i]=((k=k*16807%2147483647)>>>12)&255
+    const m=new T.DataTexture(d,size,size,T.RGBAFormat)
+    m.wrapS=m.wrapT=T.RepeatWrapping;m.magFilter=T.LinearFilter
+    m.minFilter=T.LinearMipmapLinearFilter;m.generateMipmaps=true;m.needsUpdate=true
+    return {value:m}
+  })()
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   material.customProgramCacheKey=()=>'settlement-v9'
   material.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{houseRain:weather,houseSeason:plant,houseTime:clock,homeLights:lights})
-    const vars='uniform vec4 houseRain,houseSeason;uniform float houseTime;uniform vec2 homeLights;varying vec4 houseSurface;varying vec3 housePos;\n'
-    s.vertexShader=vars+'attribute vec3 homeProfile;\n'+s.vertexShader.replace('#include <begin_vertex>',[
+    Object.assign(s.uniforms,{wallSeed:grit,houseRain:weather,houseSeason:plant,houseTime:clock,homeLights:lights})
+    const vars='uniform vec4 houseRain,houseSeason;uniform float houseTime;uniform vec2 homeLights;varying vec4 houseSurface;varying vec3 housePos;varying vec4 wallRelief;\n'
+    s.vertexShader=vars+'attribute vec3 homeProfile;attribute vec4 wearProfile;\n'+s.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>',
       'houseSurface=vec4(homeProfile,objectNormal.y);',
       'if(homeProfile.z==9.){',
       '  transformed.x+=homeProfile.y*.074*houseRain.w*sin(1.5*houseTime+position.z);',
       '  transformed.y-=homeProfile.y*.122*houseRain.x;',
       '}',
-      'housePos=transformed;'
-    ].join('\n'))
-    s.fragmentShader=vars+s.fragmentShader.replace('#include <color_fragment>',[
+      'housePos=transformed;wallRelief=wearProfile;'
+    ].join('\n')).replace('#include <shadowmap_vertex>', T.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias','(directionalLightShadows[ i ].shadowNormalBias + (homeProfile.z>12.5 && homeProfile.z<13.5 ? .021 : 0.))'))
+    s.fragmentShader=vars+'uniform sampler2D wallSeed;\n'+s.fragmentShader.replace('#include <color_fragment>',[
       '#include <color_fragment>',
       'float surfaceID=houseSurface.z;',
       'vec2 st=houseSurface.xy;',
@@ -351,6 +362,26 @@ function createSettlements(THREE,scene,world,ground,region={}){
       '  float trim=max(max(f.x,f.y*.99),(1.-abs(st.y-.704)*3.3)*.49);',
       '  float frameMask=smoothstep(.459,.473,trim);',
       '  tone=mix(tone*(.68+.56*st.y),vec3(.412,.411,.349),frameMask);',
+`
+      // Drapes are inside the sash. Daylight picks out the upper lights;
+      // a downcast view sees more of the dark room, not a painted sky.
+      if(closeFade>.0){
+        vec3 gaze=normalize(housePos-cameraPosition);
+        float angle=gaze.x+gaze.z*.47;
+        float band=.025+.026*sin(angle*7.)+.016*sin(19.*angle)+.009*sin(72.*angle);
+        float sky=smoothstep(band-.009,band+.01,gaze.y);
+        vec3 reflected=mix(vec3(.046,.065,.06),vec3(.188,.258,.326),sky)*(.92+.145*sin(angle*33.+gaze.y*27.));
+        float opening=.15+.265*fract(family*2.21);
+        float curtains=smoothstep(opening-.022,opening,abs(st.x-.50+.11*(family-.5)));
+        float pleat=.53+.35*sin(67.*st.x)+.107*cos(139.*st.x+.78*st.y);
+        vec3 cloth=mix(vec3(.24,.186,.103),vec3(.406,.375,.319),family)*(.8+.62*pleat);
+        float daylight=1.-homeLights.x;
+        vec3 velvet=mix(tone*.42,cloth,curtains*.76*(1.-step(.68,st.y)));
+        float inset=smoothstep(.012,.086,.5-max(f.x,f.y));
+        tone=mix(tone,velvet*(.46+.54*inset),closeFade*(1.-frameMask));
+        totalEmissiveRadiance+=reflected*(1.-frameMask)*(.21+.19*family)*daylight*closeFade;
+      }
+`,
       '  float fabric=.86+.09*sin(57.*st.x)+.05*sin(32.*st.x);',
       '  float pane=mix(.84,(1.-.967*frameMask)*fabric*(1.16-.59*f.y),smoothstep(0.,.24,closeFade));',
       '  vec3 tungsten=mix(vec3(1.,.397,.093),vec3(1.,.689,.33),fract(family*3.49));',
@@ -402,6 +433,57 @@ function createSettlements(THREE,scene,world,ground,region={}){
       '  float line=1.-smoothstep(.017,.048,min(seam.x*2.,seam.y));',
       '  tone*=1.-.23*line*closeFade;',
       '}',
+`
+      // Patched lime, fired masonry, old timber and rain runs on sheet-metal.
+      if(closeFade>.001&&surfaceID<19.5){
+        vec2 p=housePos.xz+housePos.y*vec2(.472,1.011);
+        vec3 speck=texture2D(wallSeed,p*.3587).rgb-.5;
+        vec3 sand=texture2D(wallSeed,p*.0616+.03).rgb-.5;
+        vec3 stain=texture2D(wallSeed,p*.00811+.28).rgb-.5;
+        bool masonry=surfaceID>.5&&surfaceID<3.5||surfaceID>15.5&&surfaceID<17.5||surfaceID>13.5&&surfaceID<14.5;
+        float falloff=1.-smoothstep(.035,.18,length(fwidth(p)));
+        if(masonry){
+          float chalk=surfaceID>2.5&&surfaceID<3.5?1.:0.;
+          float salt=smoothstep(.391,.76,.94*stain.g+.71*sand.b+.39*speck.g);
+          float rain=texture2D(wallSeed,vec2(housePos.x*.077-housePos.z*.027,housePos.y*.006)).b;
+          float foot=1.-smoothstep(.04,.72+.31*stain.g,st.y);
+          float shade=1.-smoothstep(.015,.51,max(0.,wallRelief.w-st.y));
+          float age=.18*stain.r+.098*sand.r+.154*speck.g+.082*speck.b;
+          float marks=shade*(.28+.18*rain)+foot*(.13+.096*stain.r);
+          tone*=1.+closeFade*(age*(1.06-.51*chalk)+salt*.15-marks-.021);
+          if(chalk>.5){
+            vec2 tile=fract(st/vec2(.294,.10));
+            vec2 edge=min(tile,1.-tile);
+            float fw=clamp(length(fwidth(st))*4.,.006,.19);
+            float crease=(1.-smoothstep(.011,.024+fw,min(edge.x*2.94,edge.y)))*(.028/(.028+fw));
+            tone*=1.-crease*falloff*.34;
+          }else if(surfaceID<2.5){
+            bool earth=surfaceID>1.5;
+            vec2 brick=(st+.004*(speck.gr+stain.gb))/(earth?vec2(.44,.202):vec2(.268,.096));
+            brick.x+=.5*mod(floor(brick.y),2.);
+            vec2 f=fract(brick);
+            // Thin rounded lips left by worn mortar.
+            float lip=1.-smoothstep(.046,.11,min((1.-f.x)*2.,1.-f.y));
+            float under=1.-smoothstep(.034,.109,min(f.x*2.,f.y));
+            tone*=1.+falloff*closeFade*(.15*lip-.21*under);
+          }
+        }else if(surfaceID>12.5&&surfaceID<13.5){
+          vec2 dh=abs(wallRelief.xy)-wallRelief.zw;
+          float shade=1.-smoothstep(.0,1.43,length(max(dh,vec2(0.))));
+          vec2 joint=abs(fract(p/2.14+.13)-.5);
+          float crack=smoothstep(.495,.499,max(joint.x,joint.y)+.00056*speck.r);
+          float stone=smoothstep(.38,.53,speck.g+.27*sand.b+.15*stain.g);
+          tone*=1.+closeFade*(.23*speck.r+.14*sand.g+.11*stain.r-.45*shade-.16*stone-.08*crack*falloff);
+        }else if(surfaceID>3.5&&surfaceID<5.5){
+          float rust=texture2D(wallSeed,vec2(st.x*.067,st.y*.004)).r;
+          tone*=1.+closeFade*(.12*speck.g+.17*stain.b+.08*sand.b+.15*(rust-.5));
+          if(surfaceID<4.5)tone+=vec3(.007,.012,.019)*falloff*smoothstep(.16,.99,cos(st.x*37.));
+        }else if(surfaceID>17.5||surfaceID>7.5&&surfaceID<8.5){
+          float grainY=texture2D(wallSeed,vec2(st.x*.82+.018*sin(st.y*8.),st.y*.05)).r-.5;
+          tone*=1.+closeFade*(.29*grainY+.14*speck.r+.12*stain.g);
+        }else if(surfaceID<.5)tone*=1.+closeFade*(.18*speck.r+.12*stain.b);
+      }
+`,
       'tone*=1.-houseRain.y*(.164+.239*top);',
       'float snow=clamp(houseRain.x*(1.23-.29*grain),0.,1.);',
       'tone=mix(tone,vec3(.76,.82,.875)*(.86+.2*grain),top*max(snow,houseRain.z));',
@@ -428,7 +510,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
     return cache.get(c)
   }
   function batch(){
-    const verts=[],normals=[],col=[],attr=[],index=[],closeIndex=[]
+    const verts=[],normals=[],col=[],attr=[],wear=[],index=[],closeIndex=[]
     let p,distant=true
     function keep(visible){distant=visible}
     function set(yard){p=yard}
@@ -443,6 +525,10 @@ function createSettlements(THREE,scene,world,ground,region={}){
         verts.push(v.x,v.y,v.z)
         normals.push(normal.x,normal.y,normal.z)
         col.push(tint.r*tone,tint.g*tone,tint.b*tone)
+        if(type===13&&p.house){
+          const dx=v.x-p.x,dy=-v.z-p.y
+          wear.push(dx*p.u+dy*p.v-p.house.x,dy*p.u-dx*p.v-p.house.y,p.house.w*.5,p.house.d*.5)
+        }else wear.push(0,0,0,height)
         if(type===13&&p.apron!=='gate'){
           const dx=v.x-p.x,dy=-v.z-p.y,entry=p.gateX/p.w+.5
           attr.push((dx*p.u+dy*p.v)/p.w+.5,(dy*p.u-dx*p.v)/p.d+.5,
@@ -486,6 +572,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
       for(const [k,values] of [['position',verts],['normal',normals],['color',col],['homeProfile',attr]]){
         g.setAttribute(k,new T.Float32BufferAttribute(values,3))
       }
+      g.setAttribute('wearProfile',new T.Float32BufferAttribute(wear,4))
       g.userData.silhouette=index.length
       for(const k of closeIndex)index.push(k)
       g.setIndex(index);g.computeBoundingSphere()
@@ -495,7 +582,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
       mesh.castShadow=detail;mesh.receiveShadow=true;group.add(mesh)
       return mesh
     }
-    return {set,keep,quad,point,box,panel,top,rod,finish}
+    return {set,keep,quad,point,box,panel,top,rod,finish,count:()=>index.length}
   }
 
   // The measured roof rectangles stay fixed. The openings, wall finishes
@@ -960,6 +1047,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
     if(!p.old||p.tile)box(x,y,roof-.194,w+.115,d+.115,.105,p.old?0x796249:p.trim,0,true)
     if(p.tile){
       const depth=d*.5+.28,ridge=roof+depth*(p.metal?range(.132,.216):range(.218,.318))
+      p.crest=ridge
       for(const s of [-1,1]){
         const u=x+s*w*.5
         // The two coincident ridge vertices close the gable as a triangle.
@@ -1248,8 +1336,146 @@ function createSettlements(THREE,scene,world,ground,region={}){
     }
     const base=basic.finish(id,false)
     const {center,radius}=base.geometry.boundingSphere
+    if(hypot(center.x,center.z)-radius<300)farmVisibility(T,base,28,base.geometry.userData.silhouette)
     clusters.push({base,yards:groupYards,id,detail:null,center,radius})
   }
+  // Separate near index for fittings. Only items within sight are submitted;
+  // nearby courtyards keep a single shared draw even while driving.
+  function fitNeighbour(p,m){
+    m.set(p)
+    const {box,panel,rod,top,point,quad}=m
+    const {x,y,w,d,h,floor:z}=p.house
+    const f=y-d*.5,dw=p.doorWidth,dh=p.doorHeight,u=p.entrance,roof=z+h
+    const dark=p.old?0x392d21:0x354042,steel=p.old?0x645543:0x858982
+    const brass=p.old?0x987144:0xbb935d
+    const isTin=p.metal,lip=p.tile?f-.278:f-.14
+    // Eaves: underside strip, rafter ends, visible lip, rolled clay tile ends.
+    box(x,f-.104,roof-.131,w+.24,.195,.109,p.tile?0x514238:0x706b5e)
+    if(p.tile){
+      for(let j=0,n=ceil(w/.62);j<=n;j++){
+        const a=x+(j/n-.5)*(w-.15)
+        box(a,f-.137,roof-.226,.089,.264,.106,p.old?0x5e4430:0x766450)
+      }
+      const crest=p.crest
+      for(const s of [-1,1])for(const l of [-1,1]){
+        const a=x+s*(w*.5+.183)
+        rod(a,y+l*(d*.5+.284),roof+.018,a,y,crest+.027,.057,p.metal?0x707f85:0x804539,5)
+      }
+      if(!isTin){
+        const n=ceil((w+.41)/.186)
+        for(let j=0;j<n;j++){
+          const a=x+((j+.5)/n-.5)*(w+.4),r=.068
+          const low=point(a-r,lip-.052,roof-.031),high=point(a+r,lip-.052,roof-.031)
+          const r1=point(a-r*.65,lip-.055,roof+.028),r2=point(a+r*.65,lip-.055,roof+.028)
+          quad(low,high,r2,r1,j%3?0x603b2e:0x724330)
+          rod(a,lip-.037,roof-.013,a,lip+.303,roof-.018+(crest-roof)*.29/(d*.5+.28),.047,p.roof,5)
+        }
+      }
+    }
+    if(!p.old&&p.seed%3!==0){
+      const ax=x+p.flip*(w*.5-.128),foot=level(p,ax,f-.157)+.09
+      box(x,lip-.072,roof-.153,w+.207,.083,.082,0x787f7e)
+      box(x,lip-.118,roof-.083,w+.225,.018,.016,0xadb1ac)
+      rod(ax,lip-.072,roof-.13,ax,f-.157,roof-.21,.053,steel,6)
+      for(const yy of [foot+.35,roof-.54])box(ax,f-.12,yy,.164,.187,.033,steel)
+      rod(ax,f-.155,foot+.047,ax,f-.303,foot-.048,.046,steel,6)
+    }
+    // Set the lintels and the glazing beads proud of the glass.
+    for(const {u:a,width:r,h:wh,base} of p.windows){
+      const b=z+base
+      const bars=p.old?3:r>1.68?2:1
+      for(const t of [0,.701,1])box(a,f-.078,b+t*wh-.018,r+.055,.052,.038,p.sash)
+      for(let j=0;j<=bars+1;j++){
+        const q=a+r*(j/(bars+1)-.5)
+        box(q,f-.079,b,.031,.049,wh,p.sash)
+        panel(q-.011,f-.105,b,.009,wh,p.old?0x99795b:0xc9cdc6)
+        if(j===1)box(q+.023,f-.116,b+wh*.32,.027,.041,.118,steel)
+      }
+      box(a,f-.121,b-.028,r+.161,.172,.033,p.old?0xa88d70:0xb1aa99)
+    }
+    if(!p.openHouse){
+      for(const s of [-1,1]){
+        const a=u+s*dw*.25,v=f-.067
+        if(!p.old){
+          for(const ht of [.113,.84]){ 
+            const ww=dw*.401,hh=ht<.3?.563:.984,t=z+ht
+            for(const side of [-1,1]){
+              box(a+side*ww*.5,v,t,.027,.052,hh,p.door)
+              panel(a+side*ww*.5+.01,v-.028,t,.006,hh,dark)
+            }
+            for(const yy of [t,t+hh])box(a,v,yy,ww+.027,.055,.029,p.door)
+            panel(a,v-.031,t+hh+.007,ww,.009,0xa99478)
+          }
+        }
+        const k=u+s*.084
+        box(k,f-.08,z+.928,.063,.067,.231,dark)
+        rod(k,f-.153,z+.981,k,f-.153,z+1.112,.014,brass,6)
+        for(const yy of [.981,1.112])rod(k,f-.086,z+yy,k,f-.159,z+yy,.012,brass,5)
+        for(const yy of [.292,1.751])rod(u+s*(dw*.5-.018),f-.081,z+yy,u+s*(dw*.5-.018),f-.081,z+yy+.118,.019,steel,4)
+      }
+    }
+    box(u,f-.102,z+.014,dw,.123,.045,0x857960)
+    // Wall-mounted power box, drip loop and porcelain insulator.
+    const sx=x-p.flip*(w*.5-.285)
+    if(w>5&&p.seed%3!==1&&!p.windows.some(q=>abs(sx-q.u)<q.width*.5+.165)){
+      box(sx,f-.079,z+1.53,.253,.155,.354,steel)
+      panel(sx,f-.159,z+1.72,.173,.103,dark)
+      panel(sx,f-.162,z+1.747,.123,.044,0x8a9b91)
+      rod(sx,f-.078,z+1.84,sx,f-.078,roof-.265,.017,steel,4)
+      rod(sx,f-.078,roof-.258,sx+p.flip*.44,f-.075,roof-.27,.013,dark,4)
+      rod(sx+p.flip*.438,f-.075,roof-.295,sx+p.flip*.438,f-.075,roof-.19,.043,0xaba992,5)
+    }
+    // Occasional pairs of glazed clay pots. Keep the passage between them clear.
+    if(!p.hasSteps||p.openHouse||p.planIndex%3===1)return
+    for(const sign of [-1,1]){
+      if(sign<0&&p.planIndex%2===0)continue
+      const a=u+sign*(dw*.5+.63),b=f-.24,r=.147+.031*(p.seed%3)
+      if(abs(a-x)>w*.5-.16||p.wings?.some(([x,y,w,d])=>abs(a-x)<w*.5+.29&&abs(b-y)<d*.5+.29))continue
+      const foot=level(p,a,b),top=foot+.281
+      const tint=p.planIndex%2===1?0x825441:0x675239
+      rod(a,b,foot-.045,a,b,top-.033,r*.64,tint,9,r)
+      rod(a,b,top-.049,a,b,top,r+.013,tint,9)
+      for(let i=0;i<9;i++){
+        const t=i*PI*2/9,s=(i+1)*PI*2/9
+        const mid=point(a,b,top-.022)
+        const A=point(a+r*cos(t),b+r*sin(t),top),B=point(a+r*cos(s),b+r*sin(s),top)
+        quad(A,B,mid,mid,0x483323)
+        const ht=.139+.019*(i%4)
+        const l=point(a+r*.62*cos(t)-.05*sin(t),b+r*.62*sin(t)+.05*cos(t),top+ht)
+        const k=point(a+r*.62*cos(t)+.05*sin(t),b+r*.62*sin(t)-.05*cos(t),top+ht-.012)
+        const tip=point(a+1.02*r*cos(t),b+1.02*r*sin(t),top+ht*1.28)
+        quad(mid,k,tip,l,i%2?0x58713f:0x405e3e,10)
+      }
+    }
+  }
+  const extras=(()=>{
+    const m=batch(),parts=[]
+    for(const p of yards){
+      if(hypot(p.x,p.y)>300||p.planIndex===undefined)continue
+      const start=m.count()
+      fitNeighbour(p,m)
+      parts.push({x:p.x,y:p.y,extent:hypot(p.hw,p.hd),start,end:m.count()})
+    }
+    if(!parts.length)return ()=>{}
+    const model=m.finish('courtyard fittings',true),geo=model.geometry,src=geo.index.array.slice()
+    geo.index.setUsage(T.DynamicDrawUsage);model.visible=false
+    let prev=''
+    return (x,y,state)=>{
+      const tier=state.tier||0
+      const key=[floor(x/7),floor(y/7),tier,state.mode].join('_')
+      if(prev===key)return
+      prev=key
+      if(state.mode==='map'||state.mode==='inside'){model.visible=false;return}
+      let count=0
+      for(const p of parts){
+        if(hypot(x-p.x,y-p.y)>p.extent+(tier===2?32:tier?45:58))continue
+        geo.index.array.set(src.subarray(p.start,p.end),count)
+        count+=p.end-p.start
+      }
+      geo.setDrawRange(0,count);geo.index.needsUpdate=true
+      model.castShadow=!tier;model.visible=count>0
+    }
+  })()
   function tick(dt,time,state={}){
     const {w={},cal={},snow=0,pond=0,x=0,y=0,mode='play'}=state
     const season=cal.term??({春:4,夏:9,秋:15,冬:20}[cal.season]??4)
@@ -1265,6 +1491,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
     const h=(hour%24+24)%24
     const altitude=typeof meadowSunDirection==='function'?meadowSunDirection(h,season)[1]:.8*cos((h-13)*PI/12)
     lights.value.set(clamp((.082-altitude)/.21),clamp(min((h<12?h+24:h)-21.77,(h<12?6.46-h:9))/2.42))
+    extras(x,y,state)
     clock.value=time||0
     for(const c of clusters){
       const d=hypot(x-c.center.x,y+c.center.z)-c.radius,near=mode==='map'?state.range<540&&d<228:d<132
@@ -1279,6 +1506,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
         const m=batch()
         for(const p of c.yards)finishHouse(p,m)
         c.detail=m.finish(c.id+' trim',true)
+        if(c.detail&&hypot(c.center.x,c.center.z)-c.radius<300)farmVisibility(T,c.detail,22)
       }
       if(c.detail){
         c.detail.visible=near

@@ -1,11 +1,11 @@
   const hints={
     shu:['地里的墒情你看了吗？今年我留了些种薯，匀你一份。','领一份种薯','种薯 +1',()=>g.seeds.potato++],
     aunt:['忙了一早上，先垫垫肚子吧。我刚烙了些馍，路上带着。','收下干粮','干粮 +1',()=>g.meals++],
-    vendor:['我这儿要点洋芋，给摊上补个货。给我十斤，给你十五块，成不？','卖 10 斤洋芋','洋芋 −10 斤 · 收入 15 元',()=>{g.stock.potato-=10;g.coins+=15;g.pay+=15},()=>g.stock.potato>=10?'':'仓里还不够十斤洋芋。'],
-    trader:['今年的玉米晒干了没？我收点回去做饲料，你有就先过十斤。','卖 10 斤玉米','玉米 −10 斤 · 收入 14 元',()=>{g.stock.corn-=10;g.coins+=14;g.pay+=14},()=>g.stock.corn>=10?'':'仓里还不够十斤玉米。'],
+    vendor:['我这儿要点洋芋，给摊上补个货。给我十斤，给你十五块，成不？','卖 10 斤洋芋','洋芋 −10 斤 · 收入 15 元',()=>{g.stock.potato=Math.max(0,g.stock.potato-10);g.coins+=15;g.pay+=15}],
+    trader:['今年的玉米晒干了没？我收点回去做饲料，你有就先过十斤。','卖 10 斤玉米','玉米 −10 斤 · 收入 14 元',()=>{g.stock.corn=Math.max(0,g.stock.corn-10);g.coins+=14;g.pay+=14}],
     tech:['你看，雨天得先管好地头的沟。再给你留一袋试用肥，等雨停了再下地。','领一袋农肥','肥料 +1',()=>g.fert++],
-    porter:['这几袋料得赶紧码起来。你帮着搭把手，给你算工钱。','搭把手 · 12 体力','体力 −12 · 工钱 16 元',()=>{g.energy-=12;g.coins+=16;g.time+=.7},()=>g.energy<12||g.time>18.2?'今天先歇着，明早再来吧。':''],
-    elder:['这坡底下就是咱们的村子。喝碗热茶，歇歇脚再走。','坐下喝茶','体力恢复 20 点',()=>g.energy=Math.min(100,g.energy+20),()=>g.energy===100?'你精神头挺足，累了再来歇脚。':''],
+    porter:['这几袋料得赶紧码起来。你帮着搭把手，给你算工钱。','搭把手','工钱 16 元',()=>{g.coins+=16;g.time=Math.min(23.98,g.time+.7)}],
+    elder:['这坡底下就是咱们的村子。喝碗热茶，歇歇脚再走。','坐下喝茶','喝了碗热茶',()=>{g.time=Math.min(23.98,g.time+.12)}],
     walker:['村里的新路修到了合作社。你去买农资的话，我帮你标在地图上。','打听合作社','已标记村合作社',()=>navigate(lookup('coop'),'村合作社')],
     herder:['天一冷，牛就得多喂点草。刚拉回来一车，给你分两槽。','接过草料','草料 +2',()=>g.hay+=2],
     worker:['我正要去集上。头一趟路不好认，给你指个方向吧。','打听集市','已标记农贸集市',()=>navigate(lookup('market'),'农贸集市')],
@@ -55,7 +55,7 @@
     $('#responses').innerHTML='<button id="ask">聊聊农事</button><button id="favor"></button><button id="lift">捎一程</button><button id="bye">回头见</button>'
     const update=()=>{
       setText('#bond','交情 '+friend(n))
-      const used=g.favors[n.id]===g.day
+      const used=false
       setText('#favor',used?'今日已办':hint[1])
       $('#favor').disabled=used
     }
@@ -67,7 +67,7 @@
       if(g.favors['talk'+n.id]!==g.day){g.favors['talk'+n.id]=g.day;g.friends[n.id]=friend(n)+1;update();save()}
     }
     $('#favor').onclick=()=>{
-      if(g.favors[n.id]===g.day)return
+      
       const a=hint,blocked=a[4]?.()
       if(blocked)return setText('#speech',blocked)
       a[3]();g.friends[n.id]=friend(n)+2;g.favors[n.id]=g.day

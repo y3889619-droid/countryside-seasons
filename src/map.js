@@ -5,7 +5,7 @@
     $('#regions').onclick=e=>{if(e.target.dataset.landmark)visitSpot(e.target.dataset.landmark)}
     const label=$('#navOnly');label.disabled=!!trip;label.parentNode.hidden=!!trip
     label.onchange=()=>setText('#walkMode',trip||label.checked?'选点导航':'快速步行');label.onchange()
-    setText('#road',w.type+' · 车速 '+pct(F.road()))
+    setText('#road',skyLabel(currentEffect(F.current()))+' · 车速 '+pct(F.road()))
     $('#routes').innerHTML=places.map(p=>{
       const auto=autoAvailable()&&p.id!==g.dock
       return '<button class="station" data-ride="'+p.id+'"><span><b>'+p.name+'</b><small>'+labels[p.id]+'</small><small>'+(auto?'自动前往 · '+meters(transit.distance(g.dock,p.id)):'标记 · '+meters(d2(self(),p)))+'</small></span></button>'
@@ -44,9 +44,12 @@
   function centerMap(local=false,view='valley'){
     const p=self(),q=camera.aspect,factor=clamp(1.57/q,1,view==='wide'?2.31:3.25)
     const target=controls.target,span=view==='wide'?7400:view==='slope'?1120:local?215:1740
-    const oblique=view==='oblique'
-    camera.fov=oblique?30.20:48;camera.updateProjectionMatrix()
-    const yards=oblique||view==='west'||view==='house'||view==='yards'||view==='farm'||view==='foot'||view==='banks'
+    const oblique=view==='oblique',rear=view==='rear'
+    controls.minDistance=rear?1.45:view==='house'?5:25
+    controls.maxPolarAngle=rear?1.68:1.43
+    camera.near=rear?.045:.21
+    camera.fov=rear?(q<1?84:Math.max(47,Math.min(74,2*Math.atan(.854/q)*180/Math.PI))):oblique?30.20:48;camera.updateProjectionMatrix()
+    const yards=rear||oblique||view==='west'||view==='house'||view==='yards'||view==='farm'||view==='wild'||view==='foot'||view==='banks'
     if(yards||body.classList.contains('mapYards')){
       body.classList.toggle('mapBare',yards);body.classList.toggle('mapYards',yards)
       setText('#mapLabels',yards?'显示村名':'隐藏村名')
@@ -57,9 +60,14 @@
     }else if(view==='west'){
       target.set(-36.5,0,-.5+(factor-1)*3.2)
       camera.position.copy(target).add(new vec(1.8,69,49).multiplyScalar(Math.max(1,factor*.94)))
+    }else if(rear){
+      target.set(q<1?-4.1:-3.23,1.9,-7.94)
+      camera.position.set(-7.73,1.84,-1.91)
     }else if(view==='house'){
-      target.set(.1,1.5,1.9+(factor-1)*1.73)
-      camera.position.copy(target).add(new vec(-7.8,28,15.8).multiplyScalar(Math.max(1,factor*.89)))
+      target.set(.94,1.34,-2.72+(factor-1)*1.38)
+      camera.position.copy(target).add(new vec(-6.9,27.85,15.27).multiplyScalar(Math.max(1,factor*.89)))
+    }else if(view==='wild'){
+      target.set(-13,22,-12);camera.position.set(-155,69,193);camera.fov=52;camera.updateProjectionMatrix()
     }else if(view==='banks'){
       target.set(576,78,-217+(factor-1)*101)
       camera.position.copy(target).add(new vec(46,654,128).multiplyScalar(Math.max(1,factor*.93)))
@@ -83,9 +91,11 @@
     controls.update();forceFrame=true
   }
   $('#panBanks').onclick=()=>centerMap(false,'banks')
+  $('#panWild').onclick=()=>centerMap(false,'wild')
   $('#panFoot').onclick=()=>centerMap(false,'foot')
   $('#panOblique').onclick=()=>centerMap(false,'oblique')
   $('#panWest').onclick=()=>centerMap(false,'west')
+  $('#panRear').onclick=()=>centerMap(false,'rear')
   $('#panHome').onclick=()=>centerMap(false,'house')
   $('#panFarm').onclick=()=>centerMap(false,'farm')
   $('#panYards').onclick=()=>centerMap(false,'yards')
@@ -154,6 +164,7 @@
     }
     rc.font='bold 23px "Microsoft Yahei"';rc.textAlign='center'
     for(const p of places)if(d2(player,p)<range*.88)dot(p,7,'#f4d37d',({home:'Home',market:'Market',coop:'Co-op',lookout:'Rest'})[p.id])
+    for(const b of g.haul.waiting)if(d2(player,b)<range*.92)dot(b,6,'#ffcb53')
     if(!trip)dot(transit.position(),8,'#e58558',d2(g,transit.position())>7?'车':'')
     for(const n of people)if(!n.riding)dot(n,5,'#a3cc92')
     if(navGoal){

@@ -1,14 +1,7 @@
   let testSky=null,returnCam=null
   const seasons={'春花':['春',5],'夏野':['夏',10],'秋色':['秋',15],'雪原':['冬',20]}
   const samples={'春花':[2,0,0],'夏野':[2,0,0],'秋色':[3,0,0],'雪原':[2,0,0],'晴':[1,0,0],'卷云':[3,0,0],'积云':[2,0,0],'阴':[3,0,0],'小雨':[2,2,6],'大雨':[5,38,82],'雷雨':[6,45,94],'大雾':[1,0,13],'霜冻':[2,0,0],'小雪':[2,1.6,0],'大雪':[5,13,0]}
-  const sampleClouds={
-    晴:{cover:.015,cirrus:.15,stratus:0,scale:1.18},
-    卷云:{cover:.115,cirrus:1,stratus:0,scale:1.29},
-    积云:{cover:.34,cirrus:.07,stratus:0,scale:.85},
-    阴:{cover:.74,cirrus:0,stratus:.96,scale:1.22},
-    小雨:{cover:.76,cirrus:0,stratus:.86,scale:1.16},
-    雷雨:{cover:.98,cirrus:0,stratus:1,scale:.66}
-  }
+  const skiesSeen=new Map()
   let choices=[]
   function randomSky(){
     const previous=testSky?.name||F.current().type
@@ -19,10 +12,11 @@
     return name
   }
   function weatherSample(type){
-    const [wind,mm,pond]=samples[type],snow=type.includes('雪'),frost=type==='霜冻'||snow
+    const pond=samples[type][2],snow=type.includes('雪'),frost=type==='霜冻'||snow
     const amount=snow?['大雪','雪原'].includes(type)?94:12:0
-    const climate={type:seasons[type]?'晴':type==='卷云'||type==='积云'?'多云':type,
-      wind,mm,frost,low:frost?-9:11,high:frost?0:23,...sampleClouds[type]}
+    const seed=(skiesSeen.get(type)??Math.floor(Math.random()*0x7fffffff))+1
+    skiesSeen.set(type,seed)
+    const climate=weatherVariant(type,seed)
     const sample={...cal,w:climate,pond,snow:amount,season:snow?'冬':frost?'秋':'夏',term:snow?20:frost?17:10,offset:5,length:15,hour:12,moisture:pond?88:42}
     if(seasons[type])[sample.season,sample.term]=seasons[type]
     return sample
@@ -33,7 +27,7 @@
     updateBanks({...g,banks:pond>80?{corn:80,potato:100}:g.banks,pond,snow},sample.w)
     forceFrame=true
   }
-  const hoursPreview={'朝阳':6.8,'白天':12,'晚霞':19.2,'星空':23.5}
+  const hoursPreview={'朝阳':6.8,'白天':12,'晚霞':19.2,'星空':23.5,'上弦月':20.7,'满月':23.8,'下弦月':4.5}
   function previewWeather(type){
     if(mode==='map')return
     if(!testSky){
@@ -49,7 +43,8 @@
     const h=hoursPreview[type]
     if(h!==undefined){
       const a=weatherSample('晴');a.hour=h
-      if(type!=='星空')Object.assign(a.w,{type:'多云',cover:.31,cirrus:.52,scale:.89})
+      if(type.endsWith('月')){a.moonPhase=({'上弦月':.25,'满月':.5,'下弦月':.75})[type];a.term=6;Object.assign(a.w,{cover:.025,cirrus:0,stratus:0,clarity:1})}
+      else if(type!=='星空')Object.assign(a.w,{type:'多云',cover:.31,cirrus:.52,scale:.89})
       applySample(a);lookUpSky(h,a.term,true)
     }else{
       applySample(weatherSample(type))
@@ -61,7 +56,7 @@
       }else if(camStyle===6){setCam(home()?0:1);pitch=.14;camFollow(1,true)}
     }
     testSky.name=type
-    $('#preview span').textContent=type+'预览 · 不改变存档'
+    $('#preview span').textContent=type+'预览 · '+(h===undefined&&!seasons[type]?'再点换景 · ':'')+'不改变存档'
     $('#sunChoices').innerHTML=Object.keys(hoursPreview).map(name=>'<button data-sky="'+name+'" class="'+(name===type?'selected':'')+'">'+name+'</button>').join('')
     $('#skyChoices').innerHTML='<button data-sky="随机天气">随机天气</button>'+Object.keys(samples).map(name=>'<button data-sky="'+name+'" class="'+(name===type?'selected':'')+'">'+name+'</button>').join('')
     $('#endSky').textContent='返回实况'

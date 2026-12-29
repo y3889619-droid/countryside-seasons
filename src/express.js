@@ -18,21 +18,21 @@
     function renderDestinations(){
       content.replaceChildren();targets.clear()
       const origin=inside()?farm:self()
-      for(const [heading,items] of [['农院与服务点',places],['村庄',spots.filter(s=>s.village)],['路边棚圈',spots.filter(s=>s.pen)],['地标',spots.filter(s=>!s.village&&!s.pen)]]){
+      for(const [heading,items] of [['农院与服务点',places],['看庄稼',spots.filter(s=>s.crop)],['村庄',spots.filter(s=>s.village)],['路边棚圈',spots.filter(s=>s.pen)],['地标',spots.filter(s=>!s.crop&&!s.village&&!s.pen)]]){
         if(!items.length)continue
         const title=document.createElement('h3'),grid=document.createElement('div')
         title.textContent=heading;grid.className='exGrid'
         for(const dest of items){
           const b=document.createElement('button'),name=document.createElement('span'),small=document.createElement('small')
           b.type='button';b.dataset.express=dest.id;b.title=dest.name
-          name.textContent=dest.name
+          name.textContent=dest.crop?dest.label:dest.name
           const d=d2(origin,dest)
-          small.textContent=d<3?'当前位置':meters(d)
+          small.textContent=dest.crop?fieldEdges.stage(dest.crop,cal).stage:d<3?'当前位置':meters(d)
           b.append(name,small);grid.append(b);targets.set(dest.id,dest)
         }
         content.append(title,grid)
       }
-      note.textContent=carChoice.checked?'点选即到，三轮车停在附近的空地。':'点选即到，三轮车留在原地。'
+      note.textContent=carChoice.checked?'点选即到，车辆停在附近的空地。':'点选即到，车辆留在原地。'
     }
     function close(){
       if(!menu.open)return
@@ -42,7 +42,7 @@
     }
     function open(){
       if(menu.open)return close()
-      if(paused||chatting||testSky&&mode!=='map')return
+      if(body.classList.contains('handWork')||outing||paused||chatting||testSky&&mode!=='map')return
       if(job)return toast('忙完手里的活再出发吧')
       if(mode==='map')showMapSky(false)
       release();drag=null;paused=true
@@ -53,15 +53,16 @@
     }
     // Keep the car and its two ends clear of walls, gardens, trees and water.
     // Prefer the local road tangent. A dry, driveable patch is the fallback.
+    parkNear=parking
     function parking(p){
       const safe=(x,y,yaw)=>{
         if(x>-22.8&&x<42&&y< -46.4&&y> -83.5)return false
         const heading=p.az||0,along=(x-p.x)*Math.sin(heading)-(y-p.y)*Math.cos(heading)
         const across=(x-p.x)*Math.cos(heading)+(y-p.y)*Math.sin(heading)
         if(along>0&&along<14&&Math.abs(across)<2.85)return false
-        if(!land.canDrive(x,y,yaw))return false
+        if(transit.fleet.blocked(x,y,1.1,true)||!land.canDrive(x,y,yaw))return false
         const dx=Math.sin(yaw),dy=-Math.cos(yaw)
-        for(const d of [0,1.08,-1.08]){
+        for(const d of [0,1.08,-1.08,2.2,-2.2]){
           const u=x+d*dx,v=y+d*dy
           if(valley.water(u,v)!=null||!settlements.free(u,v,.83)||!gardens.free(u,v,.83)||blossoms.free?.(u,v,.83)===false)return false
           if(people.some(n=>!n.riding&&Math.hypot(n.x-u,n.y-v)<1.35))return false
@@ -118,8 +119,8 @@
       onFoot(landing,yaw,!!service)
       if(!service){
         az=dest.az??0
-        pitch=dest.village ? .104 : dest.pen==='west'?.148:dest.pen ? .095 : .075
-        distance=dest.village?9.5:dest.pen==='west'?3.86:dest.pen?5.7:({floor:5.35,terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
+        pitch=dest.crop?.26:dest.village ? .104 : dest.pen==='west'?.148:dest.pen ? .095 : .075
+        distance=dest.crop?4.6:dest.village?9.5:dest.pen==='west'?3.86:dest.pen?5.7:({floor:5.35,terrace:9.4,pasture:5.3,bridge:8,river:6})[dest.id]||7
         if(dest.id==='peak'||dest.id==='gully')setCam(5)
         camFollow(1,true)
       }
@@ -128,7 +129,7 @@
     }
     launch.onclick=open
     $('#expressClose').onclick=close
-    carChoice.onchange=()=>{note.textContent=carChoice.checked?'三轮车随行，到达后自动下车。':'只传送人物，三轮车留在原地。'}
+    carChoice.onchange=()=>{note.textContent=carChoice.checked?'车辆随行，到达后自动下车。':'只传送人物，车辆留在原地。'}
     menu.oncancel=e=>{e.preventDefault();close()}
     menu.onclick=e=>{
       const b=e.target.closest('[data-express]')

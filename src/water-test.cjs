@@ -67,7 +67,7 @@ test('清院与清车道互不代替，残雪持续期间保持效果，再次�
   const opposite=load(g);
   run(f,'yard');
   assert.equal(f.road(),road);
-  assert.ok(option(f,'yardfeed').cost<feeding&&option(f,'wood').cost<wood);
+  assert.ok(option(f,'yardfeed').cost===feeding&&option(f,'wood').cost===wood);
   assert.ok(g.yardClear);
   locked(f,'yard');
   run(opposite,'clear');
@@ -95,7 +95,7 @@ test('清院与清车道互不代替，残雪持续期间保持效果，再次�
   locked(f,'yard');locked(f,'clear');
 });
 
-test('雨水冲坏田埂，雨中限制修埂，补好一块只消除本地后续冲刷',()=>{
+test('雨水冲坏田埂，雨中可以修埂，补好一块只消除本地后续冲刷',()=>{
   const {f,g,set,load}=history();
   fields(f);
   set(1,storm,clear,clear);
@@ -103,10 +103,10 @@ test('雨水冲坏田埂，雨中限制修埂，补好一块只消除本地后�
   assert.ok(g.pond>24);
   for(const k of f.keys){
     assert.ok(g.banks[k]>=60&&g.banks[k]<=100);
-    locked(f,'repair-'+k);
+    assert.equal(option(f,'repair-'+k).block,'');
   }
   assert.equal(g.log.filter(s=>s.includes('冲出缺口')).length,2);
-  locked(f,'channel-drain');locked(f,'ditch');
+  assert.equal(option(f,'channel-drain').block,'');assert.equal(option(f,'ditch').block,'');
   f.advance(1);
   const before=copy(g.fields),control=load(g);
   assert.ok(before.potato.damage['冲刷']>0&&before.corn.damage['冲刷']>0);
@@ -202,18 +202,13 @@ test('引水只增加指定作物的墒情，连续晴天无额外灌溉',()=>{
   locked(a,'channel-corn');
 });
 
-test('深雪和冻土限制水利施工，体力不足或离家不执行',()=>{
+test('深雪和冻土可以施工，离家不执行',()=>{
   const {f,g,set}=history();
   g.banks.potato=45;g.pond=38;
   set(0,cold);
-  locked(f,'repair-potato');locked(f,'channel-cistern');
-  set(0,clear);
-  g.snow=25;
-  for(const id of ['ditch','repair-potato','channel-potato'])locked(f,id);
-  g.snow=0;
-  g.energy=1;
-  for(const id of ['ditch','repair-potato','channel-potato'])locked(f,id);
-  g.energy=100;
+  g.energy=1;g.snow=25
+  for(const id of ['ditch','repair-potato','channel-potato'])run(f,id);
+  assert.equal(g.energy,1);assert.equal(g.channel,'potato')
   g.area='coop';
   for(const id of ['ditch','repair-potato','channel-potato'])locked(f,id);
 });
@@ -236,7 +231,7 @@ test('气候引擎生成的大雾降低车速，积水和积雪在雾天叠加�
   const ordinary=history();
   const sunny=option(ordinary.f,'yardfeed').cost;
   ordinary.set(0,fog);
-  assert.ok(option(ordinary.f,'yardfeed').cost>sunny);
+  assert.ok(option(ordinary.f,'yardfeed').cost===sunny);
 });
 
 test('跨节气快进、逐日结算与中途读档得到相同水文状态',()=>{

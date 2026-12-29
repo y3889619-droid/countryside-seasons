@@ -207,7 +207,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
                 [-.8,.34,.34],[-.8,-.34,.34],[-.29,.34,.34],[-.29,-.34,.34],
                 [.18,.29,.32],[.18,-.29,.32],[.65,.18,.29],[.65,-.18,.29],
                 [1.02,.2,.26],[1.02,-.2,.26],[1.315,0,.182]];
-  function canDrive(x,y,yaw){
+  function canDrive(x,y,yaw,fast=false){
     const fx=sin(yaw),fy=-cos(yaw);
     if(valley&&!valley.drivable(x,y))return false
     if(!free(x,y,.4))return false;
@@ -221,7 +221,7 @@ function createLand(world,terrainHeight,transit,places,valley) {
     const front=ground(x+1.178*fx,y+1.178*fy);
     const rx=x-.805*fx,ry=y-.805*fy;
     const left=ground(rx+.523*fy,ry-.523*fx),right=ground(rx-.523*fy,ry+.523*fx);
-    return abs(left-right)<.70&&abs(front-(left+right)*.5)<1.55;
+    return fast&&front<(left+right)*.5-.24||abs(left-right)<.70&&abs(front-(left+right)*.5)<1.55;
   }
   return {ground,free,canDrive,limit,area,yards:[...yards.values()]};
 }

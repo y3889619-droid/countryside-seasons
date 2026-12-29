@@ -52,8 +52,8 @@ function createTracks(T,scene,ground,valley,land,settlements,trees,animals){
   let own=0,others=0,total=0,clock=0,nextFade=0,dirty=false,alive=0,frame=0
   let day,mode,cleared,yardClear,snow=0,mud=0,autumn=false,leafReady=0
   function swept(x,y){
-    if(abs(x)>11||y>3.1||y< -15.6)return false
-    if(yardClear&&(abs(x+2.28)<5.34&&abs(y+.62)<3.16||abs(x-4.24)<1.61&&abs(y+2.18)<.87))return true
+    if(abs(x)>11||y>7.8||y< -15.6)return false
+    if(yardClear&&(abs(x+2.28)<5.34&&abs(y+.62)<3.16||abs(x-4.24)<1.61&&abs(y+2.18)<.87||abs(x-.67)<7.85&&abs(y-5.24)<2.02||abs(x-6.9)<.87&&y>-.5&&y<3.7))return true
     return cleared&&y<-.38&&abs(x+6.1*(1-ramp((-y-1.12)/4.74)))<1.53
   }
   function level(x,y){

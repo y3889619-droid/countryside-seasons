@@ -360,6 +360,16 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
       oval(.265*v,.736,.08,.033,.075,.039,0xa6704e,6,4)
     }
     oval(0,1.568,.029,.092,.143,.117,0xae7855,9,6)
+    loft([[1.38,.064,.054,0],[1.51,.061,.057,0]],0x966343,7)
+    for(const sign of [-1,1]){
+      oval(sign*.09,1.555,.018,.017,.033,.018,0xa56b4a,6,3)
+      oval(sign*.035,1.576,.135,.016,.005,.006,0x342a24,7,3)
+      oval(sign*.036,1.598,.131,.023,.004,.005,0x49352b,7,3)
+      cord([[.077*sign,1.406,.053,.012],[.012*sign,1.308,.134,.011]],s.vest||s.arms,5)
+    }
+    oval(0,1.549,.144,.014,.023,.012,0xbc8261,6,4)
+    oval(0,1.511,.135,.022,.004,.007,0x713e37,6,3)
+    oval(0,1.592,-.032,.096,.11,.077,s.hair||0x27211d,9,4)
     oval(0,1.657,.014,.107,.083,.124,s.cap||s.flat||s.hair,10,5)
     if(s.cap||s.flat)oval(0,1.651,.117,.088,.013,.086,s.cap||s.flat,9,3)
     const m=finish();m.scale.set(s.build,s.h,s.h);m.castShadow=false
@@ -491,7 +501,7 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
       a.talk+=((active?1:0)-a.talk)*(1-exp(-6.1*dt))
       g.rotation.y=p.yaw
       g.position.set(p.x,p.z+.004,-p.y)
-      const close=active||distance<(a.full?.rig.visible?17.6:15.5)
+      const close=active||distance<(driving?4.6:a.full?.rig.visible?9.1:7.8)
       a.low.visible=!close
       if(!close){
         if(a.full)a.full.rig.visible=false
@@ -524,5 +534,6 @@ function createVillagers(THREE,scene,root,height,setupMotion,hamlets){
       }
     }
   }
-  return {people,tick,seat,drop}
+  const family=(group,style,id)=>assemble({id:'house-'+id,group},style,id+27)
+  return {people,tick,seat,drop,family}
 }

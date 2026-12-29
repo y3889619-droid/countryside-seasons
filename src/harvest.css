@@ -1,0 +1,23 @@
+body.handWork #overlay, #handView[hidden], #handView button[hidden]{display:none!important}
+#handView{--edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--cream:#fff9e6;position:fixed;inset:0;z-index:5000;background:linear-gradient(#2a200b6b,transparent 22%,transparent 77%,#22190f7d);font:500 clamp(14px,1.6vw,18px)/1.4 system-ui,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#handView button,#handView .handTitle,#handTip{position:absolute;display:block;box-sizing:border-box;min-width:0;margin:0;font:inherit;color:inherit;background:#24251dcf;border:1px solid #fff2c442;padding:10px 17px;box-shadow:0 3px 15px #18120f30;border-radius:24px;text-shadow:none}
+#handView button{cursor:pointer;touch-action:none}
+#handView button:hover{filter:brightness(1.12)}
+#handView button:active{filter:brightness(1.3)}
+#handView .handTitle,#leaveField{top:max(12px,env(safe-area-inset-top))}
+#handView .handTitle{left:var(--edge);border-radius:16px;line-height:1.25}
+#handView .handTitle small{display:block;margin-top:4px;color:#f4deb1;font-size:.81em;font-variant-numeric:tabular-nums}
+#leaveField,#bindRow{right:var(--edge)}
+#handTip,#bindRow{bottom:max(13px,env(safe-area-inset-bottom))}
+#handTip{left:50%;transform:translateX(-50%);pointer-events:none;font-weight:600;white-space:nowrap}
+#handView #bindRow{color:#3a2814;background:#ffcf73;border-color:#fff3a9;font-weight:700}
+#handView #handGrips{position:absolute;inset:0;pointer-events:none}
+#handView #handGrips button{--size:clamp(36px,6vh,56px);width:var(--size);height:var(--size);padding:0;display:grid;place-content:center;pointer-events:auto;border:1.6px solid #fff3cdcc;box-shadow:0 0 0 5px #ffe2a337,0 2px 5px #24251dae;border-radius:50%;color:#fffbe7;font-size:calc(var(--size)*.6);font-weight:700;line-height:1;transform:translate(-50%,-50%);background:#27261569;text-shadow:0 1px 3px #120f0f;cursor:grab}
+#handView #handGrips button::after{content:"";position:absolute;inset:-15px}
+#handView #handGrips button.pulling{background:conic-gradient(#ffd676 var(--pulled),#352d14cf 0);cursor:grabbing}
+#handView #handGrips button[data-pick]{cursor:pointer;background:#59411c4d;border-color:#ffd589}
+#handView #handGrips button[data-pick][aria-label^=捡]{width:clamp(42px,5vw,65px);height:clamp(22px,3.5vh,29px);margin-top:clamp(15px,3vh,29px);background:#372614d9;box-shadow:0 1px 5px #34291469;font-size:clamp(11px,1.2vw,15px);border-radius:17px}
+#handView #handGrips button[data-pick][aria-label^=捡]::after{inset:-37px -1px -6px}
+@media(max-height:470px){#handView .handTitle,#handTip,#handView button{padding:7px 13px}#handView .handTitle{font-size:13px}#handTip{font-size:13px}}
+@media(orientation:portrait){#handView #bindRow{bottom:85px}#handView #handGrips button[data-pick][aria-label^=捡]{width:27px;font-size:9px}}
+

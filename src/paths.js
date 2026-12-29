@@ -1,13 +1,13 @@
   function d2(p,q){return Math.hypot(p.x-q.x,p.y-q.y)}
   function clear(a,b){
-    const n=Math.ceil(d2(a,b)*10)
+    const n=Math.ceil(d2(a,b)*16)
     for(let i=1;i<=n;i++)if(!ok(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false
     return true
   }
   function pathTo(end){
     if(clear(g,end))return [end]
     // Local visibility shortcuts over a half-metre grid, also for paths between districts.
-    const step=.49,dist=d2(g,end)
+    const step=inside()?.22:.49,dist=d2(g,end)
     if(dist>165)return []
     const start={x:g.x,y:g.y,i:0,j:0,cost:0,score:0},open=[start],seen=new Map([[0,0]])
     for(let count=0;open.length&&count<6200;count++){

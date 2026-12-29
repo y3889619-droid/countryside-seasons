@@ -179,7 +179,15 @@ function meadowClimate(seed, site = {}) {
         .76*bank,mist),0,1);
       const cirrus=bound(random(3)*1.12+(edge?0:winter?.17:summer?-.24*heat:0),0,1)*(1-stratus);
       const scale=.77+.66*random(4);
-      points.push({cover,stratus,cirrus,scale,wind,shower,mist,frost,dust});
+      // Slow synoptic variation and faster local wind fluctuations. Matching
+      // endpoints keep the same cloud field across a midnight or a reload.
+      const cycle=day+i/24,theta=cycle*.74+6.28*u(0,331);
+      const bearing=1.7*Math.sin(theta)+.72*Math.cos(theta*2.9)+.35*(random(5)-.5);
+      const clarity=.2+.48*(1+Math.cos(theta*1.61))*.5+.32*random(6);
+      const tint=.5+.32*Math.sin(theta*1.11)+.34*(random(7)-.5);
+      const gust=.12+.58*random(8)+.3*shower;
+      const skyPhase=60*u(0,332)+cycle*3.73;
+      points.push({cover,stratus,cirrus,scale,wind,shower,mist,frost,dust,bearing,clarity,tint,gust,skyPhase});
     }
     if(curves.size>=4)curves.delete(curves.keys().next().value);
     const curve={daily,points,total};
@@ -208,7 +216,44 @@ function meadowClimate(seed, site = {}) {
     else if(daily.type==='大风'&&wind>=4)type='大风';
     const shape=mist>.4?'雾层':shower>.45?'雨层云':stratus>.58?'层云':
       cirrus>.56?'卷云':cover<.09?'少云':scale>1.16?'碎积云':'积云';
-    return {...daily,type,mm,cover,stratus,cirrus,scale,wind,shower,mist,rime:frost,dust,shape,system:daily.type};
+    return {...daily,type,mm,cover,stratus,cirrus,scale,wind,shower,mist,rime:frost,dust,shape,system:daily.type,
+      bearing:at('bearing'),clarity:at('clarity'),tint:at('tint'),gust:at('gust'),skyPhase:at('skyPhase')};
   }
   return {terms,weather,calendar,hourly};
+}
+
+// Presets are pure so that a pinned sky survives a save/load cycle. Each
+// family has four different cloud structures and many spatial realisations.
+function weatherVariant(name,seed=0){
+  const samples={'春花':[2,0,0],'夏野':[2,0,0],'秋色':[3,0,0],'雪原':[2,0,0],'晴':[1,0,0],'卷云':[3,0,0],'积云':[2,0,0],'阴':[3,0,0],'小雨':[2,2,6],'大雨':[5,38,82],'雷雨':[6,45,94],'大雾':[1,0,13],'霜冻':[2,0,0],'小雪':[2,1.6,0],'大雪':[5,13,0]}
+  const type=/^(春花|夏野|秋色|雪原)$/.test(name)?'晴':name==='卷云'||name==='积云'?'多云':name
+  const [wind,mm]=samples[name]||({多云:[2,0],中雨:[3,16],雨夹雪:[3,6],大风:[6,0],沙尘:[6,0],冰雹:[6,27]})[type]||[2,0]
+  const snow=type.includes('雪'),frost=type==='霜冻'||snow,dust=type==='沙尘',fog=type==='大雾'
+  const storm=/雷雨|冰雹/.test(type),wet=mm>0
+  let n=seed>>>0
+  const i=n%4,random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
+  random()
+  const patch=type==='多云'||type==='大风'
+  const sky=wet?[
+    ['雨幕',.81,.85,.03,.86,.68],['低云急雨',.94,.58,.03,1.27,.95],
+    ['云隙阵雨',.56,.4,.16,1.48,.55],['层云',.97,.99,0,.61,.9]
+  ]:fog||dust||type==='阴'?[
+    ['层云',.87,.98,.04,.68],['碎层云',.72,.68,.12,1.42],
+    ['云带',.79,.79,.05,.95],['低云',.95,.96,0,1.21]
+  ]:patch?[
+    ['高积云',.4,.19,.28,1.52],['积云',.49,.02,.03,.82],
+    ['卷积云',.28,.07,.81,1.33],['层积云',.53,.46,.04,.75]
+  ]:[
+    ['晴空',.016,0,.04,.66],['卷云',.09,0,.98,1.24],
+    ['碎积云',.19,0,.02,1.48],['薄云',.14,.12,.42,.77]
+  ]
+  let [shape,cover,stratus,cirrus,scale,shower=0]=sky[i]
+  if(name==='卷云'){cirrus=.95;stratus=0;cover=.10;shape=name}
+  if(name==='积云'){cirrus=.04;stratus=.02;cover=.37;shape=name}
+  if(storm){cover=Math.max(cover,.8);shower=Math.max(shower,.77)}
+  if(snow)shape=['细雪','风雪','阵雪','雪云'][i]
+  const clarity=[.99,.68,.86,.18][i],tint=[.12,.52,.31,.93][i],gust=.19+.75*random()
+  return {type,system:type,shape,cover,stratus,cirrus,scale,shower,clarity,tint,gust,skyPhase:88*random(),bearing:6.28*random(),
+    mist:fog?.65+.35*random():0,rime:+(type==='霜冻'),dust:+dust,wind:Math.max(1,Math.round(wind+.84*i-1.25+random())),
+    mm:Math.round(mm*(.82+.36*random())*10)/10,frost,low:frost?-9:11,high:frost?0:23}
 }

@@ -1,8 +1,49 @@
-  function resize(){const a=innerWidth/innerHeight;camera.aspect=a;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.27,Math.sqrt(1550000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight)}
-  addEventListener('resize',resize);resize()
+  // Adapt only after sustained slow frames. Avoid resizing while a finger owns a gesture.
+  // WebKit can drop the composited WebGL layer on a mid-frame buffer resize
+  // even with a live context. Keep its buffer stable until the viewport changes.
+  const stableBuffer=/AppleWebKit/.test(navigator.userAgent)&&(!/Chrome|Chromium|Edg\//.test(navigator.userAgent)||/iP(hone|ad|od)/.test(navigator.userAgent))
+  let webkitSized=false
+  let renderTier=0,sampleTime=0,sampleN=0,fastSamples=0
+  if(!['auto','smooth','detail'].includes(g.quality))g.quality='auto'
+  function resize(){
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+    const touch=matchMedia('(pointer:coarse)').matches
+    const cap=stableBuffer&&touch?657000:touch?880000:1550000
+    const native=Math.min(window.devicePixelRatio||1,touch?1.33:1.27,Math.sqrt(cap/(innerWidth*innerHeight)))
+    if(stableBuffer){
+      // Size once for landscape play. Only the CSS box and camera aspect change on rotation.
+      if(!webkitSized){
+        const a=touch?Math.max(innerWidth,innerHeight):innerWidth,b=touch?Math.min(innerWidth,innerHeight):innerHeight
+        renderer.setPixelRatio(native);renderer.setSize(a,b,false)
+        renderer.domElement.style.width=renderer.domElement.style.height='100%'
+        webkitSized=true
+      }
+    }else{
+      renderer.setPixelRatio(native*[1,.88,.77][renderTier]);renderer.setSize(innerWidth,innerHeight)
+    }
+    forceFrame=true
+  }
+  function setQuality(tier=0){
+    sampleTime=sampleN=fastSamples=0
+    renderTier=g.quality==='auto'?tier:g.quality==='smooth'?2:0
+    if(!stableBuffer)resize()
+    forceFrame=true
+  }
+  function checkPerformance(dt){
+    if(g.quality!=='auto'||frameNo<20||dt<=0||dt>1||mode==='map'||job?.id==='style')return
+    sampleTime+=dt;sampleN++
+    if(sampleN<26||sampleTime<1.4||drag||rowDrag||stickId!=null)return
+    const fps=sampleN/sampleTime
+    sampleTime=sampleN=0
+    fastSamples=fps>47?fastSamples+1:0
+    if(fps<26&&renderTier<2)setQuality(fps<19?2:renderTier+1)
+    else if(fastSamples>=3&&renderTier>0)setQuality(renderTier-1)
+  }
+  addEventListener('resize',resize);setQuality(matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=6?2:1);if(stableBuffer)resize()
 
   const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),floor=new THREE.Plane(new vec(0,1,0),0)
-  let drag=null
+  let drag=null,pinch=null
+  const fingers=new Map()
   const surface=renderer.domElement
   // A short tap only restores the controls. Dragging still moves the camera.
   function clearFrame(value){
@@ -38,12 +79,19 @@
     return null
   }
   surface.onpointerdown=e=>{
-    if(chatting||e.button!==0||!e.isPrimary){drag=null;return}
-    drag={x:e.clientX,y:e.clientY,t:trip?rideLook:az,p:trip?ridePitch:pitch}
+    if(chatting||e.button!==0||paused)return
+    if(mode!=='map'&&!trip&&e.pointerType==='touch'){
+      fingers.set(e.pointerId,e);surface.setPointerCapture(e.pointerId)
+      if(fingers.size>1){const [a,b]=fingers.values();pinch={span:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),distance};drag=null;return}
+    }
+    if(drag)return
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:trip?rideLook:az,p:trip?ridePitch:pitch}
     if(mode!=='map')surface.setPointerCapture(e.pointerId)
   }
   surface.onpointermove=e=>{
-    if(!drag)return
+    if(fingers.has(e.pointerId))fingers.set(e.pointerId,e)
+    if(pinch&&fingers.size>1){const [a,b]=fingers.values();distance=clamp(pinch.distance*pinch.span/Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),.88,camStyle===5?124:36);return}
+    if(!drag||drag.id!==e.pointerId)return
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true
     if(mode==='map')return
     if(trip){
@@ -53,17 +101,23 @@
     az=drag.t-(e.clientX-drag.x)*.007
     pitch=clamp(drag.p+(e.clientY-drag.y)*.006,inside()?-.035:camStyle===6?-1.55:-.98,1.37)
   }
-  surface.onpointercancel=()=>drag=null
+  function endFinger(e){fingers.delete(e.pointerId);if(fingers.size<2)pinch=null}
+  surface.onpointercancel=surface.onlostpointercapture=e=>{endFinger(e);if(drag?.id===e.pointerId)drag=null}
   surface.onpointerup=e=>{
+    endFinger(e);if(drag?.id!==e.pointerId)return
     const p=drag;drag=null
-    if(p?.moved)return
+    if(p?.moved||outing)return
     if(p&&body.classList.contains('clearFrame')&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=6){clearFrame(false);return}
     if(!p||chatting||testSky&&mode!=='map'||mode==='ride'||Math.hypot(e.clientX-p.x,e.clientY-p.y)>6)return
+    if(job)return
+    if(rowSession&&aimUnderPointer(e))return
+    if(inside()&&petHouseHit(e))return
+    if(inside()&&indoor.catTarget&&catHit(e))return requestOp('pet')
     if(camStyle===6&&mode==='play')return
     const q=hitGround(e)
     if(!q)return
     if(mode==='map')return navigate(q,'目标地点')
-    if(d2(q,transit.position())<1.7)return getIn()
+    if(transit.fleet.nearest(q.x,q.y,2.18)&&transit.fleet.nearest(g.x,g.y,4))return getIn()
     const loc=avail().find(a=>Math.hypot(q.x-a.px,q.y-a.py)<1.05)
     if(loc)choose(loc)
     else if(d2(q,g)>160)navigate(q,'目标地点')
@@ -77,12 +131,14 @@
     const a=stick.getBoundingClientRect(),x=e.clientX-(a.left+a.width/2),z=e.clientY-(a.top+a.height/2)
     const n=Math.max(1,Math.hypot(x,z)/(a.width*.32))
     stickX=x/n/(a.width*.32);stickZ=z/n/(a.width*.32)
-    stick.firstElementChild.style.transform='translate('+stickX*34+'px,'+stickZ*34+'px)'
+    stick.firstElementChild.style.transform='translate('+stickX*a.width*.3+'px,'+stickZ*a.width*.3+'px)'
   }
   stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickmove(e)}
   stick.onpointermove=stickmove
-  stick.onpointerup=stick.onpointercancel=()=>{stickId=null;stickX=stickZ=0;stick.firstElementChild.style.transform='none'}
+  stick.onpointerup=stick.onlostpointercapture=stick.onpointercancel=()=>{stickId=null;stickX=stickZ=0;stick.firstElementChild.style.transform='none'}
   addEventListener('keydown',e=>{
+    if(job?.type==='personal'&&e.key.toLowerCase()==='t'&&!skyMenu.open)return
+    if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(!paused||skyMenu.open)){toggleSkyMenu();return}
     if(paused||e.metaKey||e.ctrlKey||e.altKey)return
     let k=e.key.toLowerCase()
     if(k==='p'&&!chatting){if(!e.repeat)clearFrame(!body.classList.contains('clearFrame'));return}
@@ -94,23 +150,30 @@
     if(chatting){if(['escape','e'].includes(k))closeChat();return}
     if(testSky&&mode!=='map'){if(k==='escape')endPreview();return}
     if(e.repeat)return;keys.add(k)
+
+    if(outing){if(k==='v'||k==='escape')endOuting();return}
+    if(catPlaying()){if(k==='e'){if(catEnd==='sleeping')wakeCat(false);else if(indoor.bed)endCat(true);else patCat()}if(k==='escape')endCat(false);return}
+    if(job?.type==='personal')return poseKey(k)
+    if(['i','z','l','x'].includes(k)&&!job&&mode==='play')return takePose(({i:'style',z:'squat',l:'lie',x:'groundSit'})[k])
+    if(rowSession&&k==='escape'){stopRows();return}
+    if(k==='b')return openGarage()
     if(k==='h'){door();return}
     if(k==='v'&&mode!=='map'){if(trip)askExit();else getIn();return}
     if(mode==='ride'){
       if(['a','d','arrowleft','arrowright'].includes(k)&&!manualMode())takeOver()
       if(k===' '&&!manualMode())$('#brake').click()
-      if(k==='c'){rideLook=0;ridePitch=0}
+      if(k==='c')toggleCabin()
       if(k==='e')askExit()
       if(k==='m')toggle()
       return
     }
-    if(k==='e')use()
+    if(k==='e')nearbyKey()
     if(k==='g'){realSky();return}
-    if(k==='t')$('#almanac').click()
+
     if(k==='f')openPanel('ops')
     if(k==='m')toggle()
     if(k==='c')$('#camera').click()
-    if(k==='escape'){if(mode==='map'&&!mapClimate.hidden)showMapSky(false);else if(mode==='map')toggle();else{cancel();setCam(0);sync()}}
+    if(k==='escape'){if(mode==='play'&&camStyle===7)return $('#fieldBack').click();if(mode==='map'&&!mapClimate.hidden)showMapSky(false);else if(mode==='map')toggle();else{cancel();setCam(0);sync()}}
   })
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
   addEventListener('blur',()=>{release();if(trip)stopped=true;save()});addEventListener('pagehide',save)

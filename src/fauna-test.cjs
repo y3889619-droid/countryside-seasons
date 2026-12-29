@@ -120,11 +120,11 @@ for(const kind of ['bark','moo','baa','splash','thud','duck','goose','bird']){
 state.mode='map'
 assert.equal(step().visible,0)
 console.log('PASS fauna',seen,'Near/far sheep indices',close,ram.geometry.index.count,Array.from(new Set(sounds)))
-const village=Function(source('settlements.js')+'\nreturn createSettlements')()(T,scene,world,valley.ground,valley.region)
+const village=Function(source('fields.js')+'\n'+source('settlements.js')+'\nreturn createSettlements')()(T,scene,world,valley.ground,valley.region)
 const region=valley.region
 assert.equal(region.villages.length,14)
 assert.equal(region.yardAnchors.length,116)
-const byres=Function(source('byres.js')+'\nreturn createByres')()(T,scene,valley.ground,village)
+const byres=Function(source('fields.js')+'\n'+source('byres.js')+'\nreturn createByres')()(T,scene,valley.ground,village)
 const residential=village.free
 village.free=(x,y,r=.22)=>residential(x,y,r)&&byres.free(x,y,r)
 const planned=village.yards.filter(p=>p.main)

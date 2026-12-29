@@ -24,7 +24,7 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
   const distant=new T.OctahedronGeometry(1,0)
   distant.setIndex(Array.from({length:distant.attributes.position.count},(_,i)=>i))
   const matrix=new T.Matrix4(),normal=new T.Matrix3(),point=new V(),color=new T.Color()
-  const quat=new T.Quaternion(),rot=new T.Euler()
+  const quat=new T.Quaternion(),petalTurn=new T.Quaternion(),rot=new T.Euler()
   const layers=new Map()
   let X=0,Y=0,Z=0,angle=0,u=1,w=0,zone=0
   function site(x,y,z,a=0){X=x;Y=y;Z=z;angle=a;u=cos(a);w=sin(a)}
@@ -36,20 +36,26 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
   // skipped entirely out of season, including their shadows.
   function add(g,center,scale,tint,kind=0){
     const key=kind+zone*10
-    if(!layers.has(key))layers.set(key,{p:[],c:[],n:[],i:[],kind,zone})
+    if(!layers.has(key))layers.set(key,{p:[],c:[],n:[],i:[],short:[],kind,zone})
     const a=layers.get(key),base=a.p.length/3
+    if(kind===1||kind===3)a.botanical??=[]
     matrix.compose(center,quat,scale);normal.getNormalMatrix(matrix)
     color.setHex(tint)
     const shade=.85+rand()*.16
     for(let i=0;i<g.attributes.position.count;i++){
       point.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix)
       a.p.push(point.x,point.y,point.z)
+      if(a.botanical){
+        const uv=g.userData.veins
+        a.botanical.push(uv?uv[i*2]:0,uv?uv[2*i+1]:-1)
+      }
       point.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(normal)
       a.n.push(point.x,point.y,point.z)
-      const f=shade*(.92+.08*point.y)
+      const f=shade*(.92+.08*point.y)*(g.userData.tones?.[i]??1)
       a.c.push(color.r*f,color.g*f,color.b*f)
     }
     for(const k of g.index.array)a.i.push(base+k)
+    if(!zone&&kind>0)for(const k of g.userData.low||g.index.array)a.short.push(base+k)
   }
   function box(x,y,z,width,depth,h,c,pitch=0,turn=0,kind=0){
     quat.setFromEuler(rot.set(pitch,angle+turn,0,'YXZ'))
@@ -65,16 +71,70 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     add(zone||r<.025?twig:cylinder,start.clone().lerp(end,.5),new V(r,start.distanceTo(end),r),c,kind)
   }
   const iron=0x5d6461,bark=0x71503c,wood=0xa6794d,twine=0xc9ae74,soil=0x79523a
-  const leafColors=[0x618040,0x7d9443,0x4c7437,0x72873c]
+  const leafColors=[0x4d6b39,0x60843f,0x3d672e,0x799346]
   const fired=[0x9d583d,0xb66f4d,0x995436,0xad684a,0x8d533e]
   // A creased blade uses only six triangles rather than a full ellipsoid.
   const blade=new T.BufferGeometry()
   blade.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.43,.13,-.45,.38,.23,0,.43,.13,.45,.82,.19,-.34,.82,.19,.34,1,.08,0],3))
   blade.setIndex([0,2,1,0,3,2,1,2,4,2,3,5,2,6,4,2,5,6]);blade.computeVertexNormals()
-  const petal=blade.clone();petal.setIndex([0,3,1,1,3,6])
+  // A cupped flower with a slightly rolled rim and a raised central vein.
+  // Keep folded silhouettes even in the lower-detail neighbouring plots.
+  const petal=new T.BufferGeometry()
+  petal.setAttribute('position',new T.Float32BufferAttribute([
+    0,0,0,.48,.19,-.43,.5,.08,0,.47,.17,.43,.86,.24,-.35,.88,.23,.36,1,.22,0
+  ],3))
+  petal.setIndex([0,2,1,0,3,2,1,2,4,2,3,5,2,6,4,2,5,6]);petal.computeVertexNormals()
+  const folded=blade.clone()
+  folded.setIndex([0,2,1,0,3,2,1,2,6,2,3,6]);folded.computeVertexNormals()
+  // Folded vegetables use a longitudinal rib and a changing cross-section.
+  // Height / radius vary across a head, leaving a pale, curled inner cup.
+  function foldedLeaf(rows,frill=0){
+    const p=[],i=[],tones=[]
+    for(let j=0;j<rows.length;j++){
+      const [x,h,w,y,shade]=rows[j]
+      for(const side of [-1,0,1]){
+        p.push(x+(side?frill*.067*cos(j*3.1+side):0),h+(side?frill*.076*sin(j*2+side):y),side*w)
+        tones.push(shade*(side?(1+.093*side):1.265))
+      }
+      if(j){
+        const k=j*3
+        i.push(k-3,k-2,k,k-2,k+1,k,k-2,k-1,k+1,k-1,k+2,k+1)
+      }
+    }
+    const shape=new T.BufferGeometry()
+    shape.setAttribute('position',new T.Float32BufferAttribute(p,3))
+    shape.setIndex(i);shape.computeVertexNormals();shape.userData.tones=tones
+    shape.userData.veins=rows.flatMap((row,j)=>[-1,j/(rows.length-1),0,j/(rows.length-1),1,j/(rows.length-1)])
+    
+    const k=3*(rows.length-1),m=3*Math.floor(rows.length/2)
+    shape.userData.low=[0,1,m,1,m+1,m,1,2,m+1,2,m+2,m+1,m,m+1,k,m+1,k+1,k,m+1,m+2,k+1,m+2,k+2,k+1]
+    return shape
+  }
+  const greens=foldedLeaf([[0,0,.023,0,.46],[.29,.055,.212,.072,.69],[.62,.083,.379,.108,.87],[.846,-.03,.194,.071,1.08],[1,-.16,.003,0,1.19]],.33)
+  const ribbon=foldedLeaf([[0,0,.4,.15,.41],[.37,.018,.502,.24,.87],[.742,.045,.426,.2,1],[1,-.05,.036,0,1.12]])
+  const leafWrap=foldedLeaf([[0,0,.04,0,.32],[.31,.079,.216,-.044,.52],[.67,.25,.39,-.085,.74],[.95,.46,.425,-.115,.92],[1,.65,.31,-.154,1],[.885,.689,.112,-.092,1.11]],1)
+  const leafCup=foldedLeaf([[0,0,.07,0,.58],[.295,.23,.335,.017,.68],[.45,.53,.46,.137,.74],[.33,.808,.468,.121,.87],[.101,.975,.31,.037,1.02],[-.08,.984,.072,.028,1.19]],.37)
+  const curl=foldedLeaf([[0,.01,.08,-.01,.49],[.36,.116,.296,-.084,.79],[.78,.17,.425,-.063,1.06],[1,.14,.27,-.036,1.23]],.12)
+  const bell=foldedLeaf([[0,0,.035,0,.58],[.268,.021,.245,-.053,.81],[.7,.282,.46,-.142,1.05],[.77,.515,.22,-.066,1.23]],.15)
+  const fruitForm=new T.SphereGeometry(1,9,6)
+  const fruitPos=fruitForm.attributes.position
+  fruitForm.userData.tones=[]
+  for(let j=0;j<fruitPos.count;j++){
+    const h=fruitPos.getY(j),x=fruitPos.getX(j),z=fruitPos.getZ(j)
+    const lobed=1+.073*cos(5*Math.atan2(z,x))*(h*h+.23)
+    fruitPos.setXYZ(j,x*lobed,h-.25*max(0,h)**7,z*lobed)
+    fruitForm.userData.tones.push(.88+.25*h+.093*x)
+  }
+  fruitForm.computeVertexNormals()
+  fruitForm.userData.low=[]
+  for(let i=0;i<6;i+=2)for(let j=0;j<9;j+=2){
+    const a=10*i+j,b=10*i+min(9,j+2)
+    fruitForm.userData.low.push(a,a+20,b,b,a+20,b+20)
+  }
+  const toss=(x,y,a=0)=>sin(x*23.91+y*17.53+X*15.742+Y*20.37+a*2.17)
   function leaf(x,y,z,a,t,r,b,c,kind=1){
-    quat.setFromEuler(rot.set(0,angle+a,t,'YXZ'))
-    add(zone?petal:blade,pos(x,y,z),new V(r,r,b),c,kind)
+    quat.setFromEuler(rot.set(.19*sin(a*2.1+x+y),angle+a,t,'YXZ'))
+    add(zone?folded:kind===3?petal:b<.035?ribbon:greens,pos(x,y,z),new V(r,r,b),c,kind)
   }
   function bed(width,depth,h,edging,low=0){
     block(width,depth)
@@ -91,6 +151,20 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     }
   }
   function cabbage(x,y,z,r){
+    const turn=toss(x,y)*PI
+    r*=.938+.102*toss(x,y,8)
+    if(!zone){
+      const width=r*(1+.101*toss(x,y,2))
+      for(let i=0;i<11;i++){
+        const outer=i<6,a=i*2.399+turn,shape=outer?leafWrap:leafCup
+        const t=outer?-.239+.049*i+.165*sin(a*2):.14*sin(5*a)
+        const s=width*(outer?.92+.11*cos(a*3):.956+.119*cos(a))
+        const c=outer?[0x3c643f,0x607e50,0x6a8e54,0x385c40][i%4]:[0x9eb777,0x89ae62,0xbac78e][i%3]
+        quat.setFromEuler(rot.set(.12*cos(a),angle+a,t,'YXZ'))
+        add(shape,pos(x,y,z+.012),new V(s*(outer?1.18:1),r*(outer?.92:1.05),width*1.23),c,1)
+      }
+      return
+    }
     for(let i=0;i<9;i++){
       const a=i*2.399,t=.1+.077*i
       leaf(x,y,z,a,t,r*(.97+rand()*.21),r*.87,pick(leafColors))
@@ -98,41 +172,76 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     oval(x,y,z+r*.39,.52*r,.51*r,.61*r,pick([0x99b75c,0xadbe72,0x93ac58]),1)
   }
   function tomato(x,y,z,h){
-    pole([x-.065,y,z],[x+.036,y,h+.11],.018,wood)
-    pole([x,y,z],[x-.033,y,h],.012,0x456331,1)
-    for(let i=0;i<7;i++){
-      const a=i*2.44+.43,l=.116+.046*rand(),b=z+.102+i*(h-z-.18)/7
+    const offset=toss(x,y)*.714
+    pole([x-.065,y,z],[x+.036,y,h+.11],.011,wood)
+    pole([x,y,z],[x-.033,y,h],.009,0x456331,1)
+    for(let i=0;i<8;i++){
+      const a=i*2.44+.43+offset,l=.11+.102*rand(),b=z+.12+i*(h-z-.087)/8
       const ex=x+l*cos(a),ey=y+l*sin(a)
-      pole([x,y,b],[ex,ey,b+.052],.007,0x52743d,1)
-      for(let j=-1;j<=1;j++)leaf(ex,ey,b+.052,a+j*1.26,.09+rand()*.36,.142,.083,pick(leafColors))
+      pole([x-.028*i/8,y,b],[ex,ey,b+.052],.006,0x52743d,1)
+      for(let j=-1;j<=1;j++)leaf(ex,ey,b+.052,a+j*1.26,.06+rand()*.31,.153+.045*sin(a*3),.095,pick(leafColors))
+      if(!zone){
+        const saved=seed
+        for(const side of [-1,1]){
+          leaf(x+(ex-x)*.53,y+(ey-y)*.53,b+.03,a+side*1.3,-.12+.17*cos(i),.141,.094,side<0?0x537136:0x416532)
+          leaf(ex,ey,b+.045,a+side*2.1,-.21+.29*sin(i),.097,.053,0x426934)
+        }
+        seed=saved
+      }
       if(i%2===0){
-        oval(ex,ey,b-.017,.062,.059,.062,pick([0xb93724,0xd05429,0xd07837]),2)
-        oval(ex-.052,ey+.029,b+.003,.04,.043,.045,0xb8a53e,2)
+        const n=1+(cos(a)>.29?1:0)
+        for(let j=0;j<n;j++){
+          const dx=ex+.079*j*cos(a+1.18),dy=ey+.079*j*sin(a+1.18),dz=b-.061+.046*j
+          const r=j?.042:.055+.011*sin(i+1.4*x+offset)
+          const c=j===1?0xa1a347:i>4?0xd88d36:pick([0xbc381c,0xc83a18,0xe7632b])
+          pole([ex,ey,b+.056],[dx,dy,dz+r*.65],.0046,0x427533,2)
+          quat.setFromEuler(rot.set(.11,angle+a,-.23,'YXZ'))
+          add(fruitForm,pos(dx,dy,dz),new V(r,.946*r,.95*r),c,2)
+          for(let k=0;k<4;k++){
+            quat.setFromEuler(rot.set(0,angle+a+k*1.57,.043,'YXZ'))
+            add(blade,pos(dx,dy,dz+.801*r),new V(r*.819,r*.45,.026),0x51732b,2)
+          }
+        }
       }
     }
   }
   function border(x,y,z,width,depth=.69,count=14,low=0){
     bed(width,depth,.174,true,low)
-    const palette=[0xbe502d,0xe4aa34,0xe58f28,0xd36350,0xe1cda0,0xaf3343]
+    const palette=[0xe9884d,0xe9b52d,0xffdb76,0xd54956,0xe5dec6,0xb73c52]
     for(let j=0;j<count;j++){
-      const a=x+(j/(count-1)-.5)*(width-.221),b=y+(j%2?.152:-.141)*depth/.69
-      const h=z+.43+rand()*.314,c=pick(palette)
-      pole([a,b,z+.164],[a,b,h],.009,0x425e37,1)
-      for(let i=0;i<9;i++)leaf(a,b,z+.169+(h-z-.18)*i/13,i*2.419,.2+rand()*.83,.11+.094*rand(),.092,pick(leafColors))
-      const outer=zone?5:8
-      for(let i=0;i<outer;i++){
-        const t=i*2*PI/outer
-        leaf(a,b,h,t,.126+.23*rand(),.089,.061,c,3)
+      const a=x+(j/(count-1)-.5)*(width-.264)+.025*sin(j*4),b=y+(j%2?.137:-.131)*depth/.69+.012*cos(4.22*j)
+      const h=z+.434+rand()*.253,c=pick(palette),tilt=toss(a,b)
+      const fx=a+.094*tilt,fy=b+.044*sin(j*7.13)
+      pole([a,b,z+.164],[fx,fy,h],.0056,0x4b6837,1)
+      for(let i=0;i<7;i++){
+        const t=i/10
+        leaf(a+(fx-a)*t,b+(fy-b)*t,z+.169+(h-z-.18)*t,i*2.419+tilt,.22+rand()*.59,.088+.07*rand(),.066,pick(leafColors))
       }
-      oval(a,b,h+.018,.032,.033,.028,0xce8226,3)
+      function head(ox,oy,height,s){
+        const size=s*(.058+.012*sin(j*4.21)),outer=zone?5:7+(j%4),shape=j%3===0?bell:curl
+        const dx=.63*cos(tilt*3.4),dy=.74*sin(j*2.841)
+        for(let i=0;i<outer;i++){
+          const t=i*2*PI/outer+.21*tilt
+          quat.setFromEuler(rot.set(dx,angle,dy,'YXZ'))
+          quat.multiply(petalTurn.setFromEuler(rot.set(0,t,.055+.11*cos(t*4), 'YXZ')))
+          add(zone?folded:shape,pos(ox,oy,height),new V(size,size,size*.84),c,3)
+        }
+        oval(ox,oy,height+.006,.017*s,.017*s,.011*s,j%3?0xc38426:0x934b1d,3,.21*dy)
+      }
+      head(fx,fy,h,1)
+      if(!zone&&j%3===2){
+        pole([(a+fx)/2,(b+fy)/2,.5*(h+z+.164)],[fx+.056,fy-.063,h-.049],.0036,0x486439,1)
+        head(fx+.056,fy-.063,h-.049,.72)
+      }
     }
   }
   // Cross-sections travel east along a terrace, or north up the footpath.
   // Reuse the opaque garden batch so wet weather and snow reach the earth.
   function strip(n,profile,sample,tint){
-    const p=[],idx=[],m=profile.length
+    const p=[],idx=[],tones=[],m=profile.length
     for(let i=0;i<=n;i++)for(let k=0;k<m;k++){
-      const [x,y,z]=sample(i/n,...profile[k])
+      const [x,y,z,tone=1]=sample(i/n,...profile[k])
+      tones.push(tone)
       p.push(x,z,-y)
       if(i&&k){
         const j=i*m+k
@@ -140,16 +249,23 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
       }
     }
     const g=new T.BufferGeometry()
+    g.userData.tones=tones
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
     g.setIndex(idx);g.computeVertexNormals()
     quat.identity();add(g,new V(),new V(1,1,1),tint);g.dispose()
   }
   // The centre strip joins the track at y=-20.5 and continues between
   // the lower beds and the orchard. Leave both ends free of posts.
-  strip(56,[[-.70,-.04],[-.55,.022],[0,.029],[.55,.022],[.70,-.04]],(t,d,h)=>{
-    const y=-28.83+11.23*t,x=-d*(1+.064*sin(y*3.3))+.33*sin((y+20.45)*1.11)*max(0,min(1,y+20.45))
-    return [x,y,ground(x,y)+h]
-  },0xbf9869)
+  strip(75,[[-.70,-.034],[-.55,.014],[-.22,.022],[.14,.019],[.54,.013],[.70,-.038]],(t,d,h)=>{
+    const y=-28.83+11.23*t
+    const reach=min(1,(y+28.83)/1.62,(-17.6-y)/1.32)
+    const taper=reach*reach*(3-2*reach)
+    const edge=sin(y*6.6+d*3.4)*.072+.057*sin(y*13.2+d*1.21)
+    const center=.33*sin((y+20.45)*1.11)*max(0,min(1,y+20.45))+.061*sin(y*1.84)+.024*sin(y*5.6)
+    const x=center-d*(.24+.76*taper)*(1+edge)
+    const worn=.005*sin(y*7.2+d*4.7)-.034*(1-reach)**3
+    return [x,y,ground(x,y)+h+worn,.98-.16*abs(d)+edge+.09*sin(y*2.65-d*4.5)]
+  },0xac9274)
   for(let i=0;i<42;i++){
     const x=(i%2?1:-1)*(.43+.18*rand()),y=-20.58-8.1*rand(),r=.021+.052*rand()
     site(x,y,ground(x,y))
@@ -165,23 +281,37 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     site(mid,y,ground(mid,y));block(width,1.26)
     const n=Math.ceil(width/.36)
     strip(n,profile,(t,d,h)=>{
-      const x=left+t*width,offset=d*(1+.026*sin(6.31*x+y))
+      const x=left+t*width,offset=d*(1+.037*sin(6.31*x+y)+.029*cos(x*13.4-y*2.17))
       const end=t===0||t===1
-      return [x,y+offset,end||abs(d)>.6?ground(x,y+offset)-.036:top(x)+h+.008*sin(7*x+3*d)]
-    },pick([0x885839,0x825136,0x8d6041]))
+      return [x,y+offset,end||abs(d)>.6?ground(x,y+offset)-.036:top(x)+h+.015*sin(7*x+3*d)+.012*cos(14*x+6*d+y)]
+    },pick([0x73543a,0x795336,0x825b3d]))
     // Clods and small fieldstones pin the outer bank above the next row.
     for(let i=0;i<n;i++){
       const x=left+width*(i+.5)/n
       site(x,y,top(x))
-      oval(0,-.555,-.043,.115+rand()*.104,.082,.063+rand()*.039,
-        pick([0x996c45,0xa07048,0x855a40,0x927a5e]),0,.14*rand(),.13)
+      // Scattered clods and chips, with exposed faces of varying heights.
+      const main=.033+.112*rand()**2,high=.023+.054*rand(),tint=pick([0x906d4d,0x956e49,0x74583f,0x967d62]),a=rand()
+      oval(.12*toss(x,y),-.548+.032*cos(a*27),-.024,main,.059,high,tint,0,.53*a,.38)
+      const saved=seed
+      for(let j=0;j<5;j++){
+        const l=(rand()-.5)*.43,d=(j%2?1:-1)*(.457+.059*rand()),r=.017+rand()*.026
+        oval(l,d,.016-.026*rand(),r,r*.85,r*.87,pick([0x735437,0x95704c,0x816040,0x583e26]),0,rand()*1.57,rand()*6.28)
+      }
+      if(i%2===0){
+        const d=.1*toss(x,y)
+        for(let j=0;j<3;j++){
+          const t=rand()*6.28
+          pole([d,.09,.006],[d+.133*cos(t),.09+.13*sin(t),.014],.0029,0xb69862)
+        }
+      }
+      seed=saved
     }
     const count=Math.floor((width-.5)/({cabbage:.46,onion:.185,tomato:.64}[crop]))
     for(const d of crop==='tomato'?[0]:[-.23,.23]){
       let prev
       for(let i=0;i<count;i++){
-        const x=left+.25+(i+.5)*(width-.5)/count+(rand()-.5)*.046
-        const by=y+d+.035*(rand()-.5),z=top(x)-.012
+        const x=left+.25+(i+.5)*(width-.5)/count+(rand()-.5)*.067
+        const by=y+d+.061*(rand()-.5),z=top(x)-.012
         site(x,by,z)
         if(crop==='cabbage')cabbage(0,0,0,.191+.042*rand())
         if(crop==='onion')for(let k=0;k<6;k++)
@@ -189,7 +319,7 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
         if(crop==='tomato'){
           tomato(0,0,-.052,.88+.22*rand())
           if(prev)for(const h of [.47,.91])
-            pole([prev.x-x,prev.y-by,prev.z-z+h],[0,0,h],.011,twine)
+            pole([prev.x-x,prev.y-by,prev.z-z+h],[0,0,h],.0049,twine)
           prev={x,y:by,z}
         }
       }
@@ -205,6 +335,23 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
   terrace(6.23,10.21,-21.5,'onion')
   terrace(.76,5.48,-23.48,'tomato')
   terrace(6.23,10.21,-23.48,'cabbage')
+  // Short grasses are restricted to the unmanaged shoulders of each bed.
+  // Plants are batched with the leaves, so they vanish under winter snow.
+  {
+    const saved=seed
+    for(const [left,right,y] of [[-4.81,-.82,-21.5],[-5,-.81,-23.48],[-5.62,-.79,-25.47],[-6.13,-.82,-27.51],[.84,5.48,-21.5],[6.28,10.21,-21.5],[.84,5.48,-23.48],[6.28,10.21,-23.48]]){
+      for(const side of [-1,1])for(let x=left+.22;x<right-.05;x+=.21+rand()*.72){
+        const by=y+side*(.654+rand()*.066),count=3+Math.floor(8*rand())
+        site(x,by,ground(x,by)-.023)
+        for(let j=0;j<count;j++){
+          const t=j*2.4+rand()*1.2,sz=.081+rand()**1.61*.16
+          quat.setFromEuler(rot.set(.29*cos(t),t,.74+.74*rand(),'YXZ'))
+          add(folded,pos(.046*cos(t),.055*sin(t),.006),new V(sz,.72*sz,.013+.007*rand()),pick([0x748138,0x9b994d,0x76833c,0x839348,0x567337]),1)
+        }
+      }
+    }
+    seed=saved
+  }
   // A narrow worked field continues the west bank next to the vegetable beds.
   // Leave a headland under the apricot and follow the slant of the lane.
   for(let j=0;j<10;j++){
@@ -324,27 +471,66 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     if(open(x,y,1.36))orchard(x,y,2.97+rand()*.871)
   }
   const sky={value:new T.Vector4()},clock={value:0},palette={value:new T.Vector3()}
+  // A small, repeated high-frequency soil texture is shared by every bed.
+  // It is sampled in ground metres and fades with distance through mipmaps.
+  const grit=new Uint8Array(256*256)
+  let grainSeed=12347
+  for(let i=0;i<grit.length;i++){
+    grainSeed=(Math.imul(1664525,grainSeed)+1013904223)>>>0
+    grit[i]=grainSeed>>>24
+  }
+  // Bake the bright lips, dark crevices and partial burial of small crumbs once.
+  for(let i=0;i<1450;i++){
+    const x=27*i+floorRandom(i*12),y=61*i+floorRandom(i*21)
+    const size=1+floorRandom(i*135)%4
+    function floorRandom(j){return Math.floor((sin(j)*.5+.5)*254)}
+    for(let u=-size;u<=size;u++)for(let v=-size;v<=size;v++){
+      const r=(u*u+v*v)/(size*size)
+      if(r>=1)continue
+      const p=((x+u)&255)+256*((y+v)&255)
+      grit[p]=Math.min(255,Math.max(0,grit[p]*.31+(.7-.39*r-.35*(u-v)/size)*180))
+    }
+  }
+  const grainTexture=new T.DataTexture(grit,256,256,T.RedFormat)
+  grainTexture.wrapS=grainTexture.wrapT=T.RepeatWrapping
+  grainTexture.generateMipmaps=true;grainTexture.minFilter=T.LinearMipmapLinearFilter
+  grainTexture.magFilter=T.LinearFilter;grainTexture.needsUpdate=true
   const batches=[]
-  for(const {p,n,c,i,kind,zone} of layers.values()){
+  for(const {p,n,c,i,short,kind,zone,botanical} of layers.values()){
     const g=new T.BufferGeometry()
     for(const [k,data] of [['position',p],['normal',n],['color',c]])g.setAttribute(k,new T.Float32BufferAttribute(data,3))
+    if(botanical)g.setAttribute('botanical',new T.Float32BufferAttribute(botanical,2))
     g.setIndex(i);g.computeBoundingSphere()
     const film=kind===5
-    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:film?.43:.87,side:kind?T.DoubleSide:T.FrontSide,
+    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:film?.43:kind===2?.46:kind===1?.64:.94,side:kind?T.DoubleSide:T.FrontSide,
       transparent:film,opacity:film?.32:1,depthWrite:!film})
     mat.customProgramCacheKey=()=>'meadow-gardens-'+kind
     mat.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,{gardenSky:sky,gardenTime:clock,gardenTone:palette})
-      const head='uniform vec4 gardenSky;uniform float gardenTime;uniform vec3 gardenTone;varying float gardenTop;\n'
-      s.vertexShader=head+s.vertexShader.replace('#include <begin_vertex>',[
+      Object.assign(s.uniforms,{gardenSky:sky,gardenTime:clock,gardenTone:palette,grainMap:{value:grainTexture}})
+      const head='uniform vec4 gardenSky;uniform float gardenTime;uniform vec3 gardenTone;varying float gardenTop;varying vec3 gardenSpace;\n'
+      s.vertexShader=head+(botanical?'attribute vec2 botanical;varying vec2 veins;\n':'')+s.vertexShader.replace('#include <begin_vertex>',[
         '#include <begin_vertex>',
-        'gardenTop=objectNormal.y;',
+        'gardenTop=objectNormal.y;gardenSpace=position;',botanical?'veins=botanical;':'',
         kind>=1&&kind<=4?
           'transformed.x+=gardenSky.y*.018*sin(transformed.x*3.5+transformed.z*1.8+gardenTime*2.75);':''
       ].join('\n'))
-      s.fragmentShader=head+s.fragmentShader.replace('#include <color_fragment>',[
+      s.fragmentShader=head+(botanical?'varying vec2 veins;\n':'')+'uniform sampler2D grainMap;\n'+s.fragmentShader.replace('#include <color_fragment>',[
         '#include <color_fragment>',
         kind===1?'diffuseColor.rgb*=gardenTone;':'',
+        botanical?`
+          if(veins.y>=0.){
+            float w=abs(veins.x);
+            float ridge=abs(fract((veins.y-.17*w-.047*veins.x*veins.x)*6.+.5)-.5);
+            float aa=min(.56,fwidth(veins.y)*6.);
+            float fine=(1.-smoothstep(.0,.067+aa,ridge))*(1.-smoothstep(.02,.24,aa));
+            float rib=1.-smoothstep(.012,.055+aa*.15,w);
+            float freckle=texture2D(grainMap,gardenSpace.xz*1.8).r;
+            diffuseColor.rgb*=.67+.25*veins.y+.21*freckle;
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.786,.45),(.24*rib+.119*fine)*(1.-.65*w));
+          }
+        `:'',
+        kind===2?'diffuseColor.rgb*=.84+.29*texture2D(grainMap,gardenSpace.xy*1.32+gardenSpace.zx*.54).r;':'',
+        kind===0?'vec2 earth=gardenSpace.xz+vec2(.58,.71)*gardenSpace.y; float grit=texture2D(grainMap,earth*.821).r;float patchy=texture2D(grainMap,earth*.061).r;float soil=texture2D(grainMap,earth*.229).r; diffuseColor.rgb*=max(.21,.08+.69*grit+.45*patchy+.58*soil);':'',
         'float cap=smoothstep(.13,.91,gardenTop);',
         'diffuseColor.rgb*=1.-.27*gardenSky.z;',
         'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.871,.93),gardenSky.x*cap);'
@@ -352,10 +538,11 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     }
     const mesh=new T.Mesh(g,mat);mesh.name=['砖畦与农具','菜叶果树','番茄与果实','花坛','春花','小拱棚膜'][kind]
     mesh.castShadow=!film&&!zone;mesh.receiveShadow=true;garden.add(mesh)
-    batches.push({mesh,kind,zone})
+    const low=short.length&&short.length<g.index.count?new T.BufferAttribute(new g.index.array.constructor(short),1):g.index
+    batches.push({mesh,kind,zone,low,high:g.index})
   }
   layers.clear()
-  for(const g of [sphere,blade,cylinder,cube,berry,twig,petal,distant])g.dispose()
+  for(const g of [sphere,blade,cylinder,cube,berry,twig,petal,distant,greens,ribbon,leafCup,leafWrap,curl,bell,fruitForm])g.dispose()
   // Use the existing house walls and their real openings. Only the pale masonry
   // receives the new texture, with a separate bond for fired brick and adobe.
   const white=[0xebe4d4,0xdcdbc9,0xcfc8b7,0xdfdfd5].map(c=>new T.Color(c))
@@ -414,11 +601,18 @@ function createGardens(THREE,scene,world,ground,land,transit,valley){
     sky.value.set(cover,min(1,(w.wind||0)/7),min(1,max(pond/100,/雨|雷/.test(w.type||'')?.81:0)),0)
     for(const {mesh,kind} of batches)if(kind===5)mesh.material.opacity=.31+.41*cover
     const visible=mode==='map'||x*x+y*y<170*170
-    const day=cal.term??3,stamp=[season,winter,day,cover>.48,visible].join('/')
+    const range=hypot(x,y+15)
+    const close=mode!=='map'&&range<35-3*(state.tier||0)
+    const day=cal.term??3,stamp=[season,winter,day,cover>.48,visible,close].join('/')
     if(stamp===last)return
     last=stamp
     palette.value.set(...(summer?[.81,1.06,.89]:autumn?[1.64,.93,.61]:[1.04,1.17,.79]))
-    for(const {mesh,kind,zone} of batches){
+    for(const {mesh,kind,zone,low,high} of batches){
+      if(!zone&&kind>0){
+        const index=close?high:low
+        if(mesh.geometry.index!==index)mesh.geometry.setIndex(index)
+        mesh.castShadow=close&&kind!==5
+      }
       if(!zone&&!visible){mesh.visible=false;continue}
       mesh.visible=kind===0||kind===5||(!winter&&cover<.49&&(
         kind===1||(kind===2&&(summer||autumn&&day<16))||

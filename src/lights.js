@@ -52,6 +52,9 @@ function createVillageLights(THREE,scene,world,transit,valley){
   world.traverse(o=>{
     if(!o.isMesh||!(o.name==='HouseGlass'||o.name.includes('双层隔热玻璃')))return
     const mat=o.material=o.material.clone()
+    if(o.name==='HouseGlass'){
+      mat.transparent=true;mat.depthWrite=false;mat.opacity=.38
+    }
     panes.push([mat,mat.opacity])
   })
   const warm=lens(0xffd796),porch=[]
@@ -112,14 +115,14 @@ function createVillageLights(THREE,scene,world,transit,valley){
     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
       const u=i*2/n-1,v=j*2/n-1,x=cx+u*radius,y=cy+v*radius
       const a=power*(1-smooth(hypot(u,v)))**1.55
-      positions.push(x,flat?.015:ground(x,y)+.048,-y)
+      positions.push(x,flat?transit.surface(x,y)+.007:ground(x,y)+.048,-y)
       tints.push(1,.41,.094,a)
       if(i&&j){const h=k+i+j*(n+1);indices.push(h-n-2,h-n-1,h,h-n-2,h,h-1)}
     }
   }
   for(const p of poles)pool(p.lx,p.ly,5.35,.22)
   for(const x of [-2.22,2.22])pool(x,-5.83,2.82,.28,true)
-  for(const x of [-5.12,1.05])pool(x,2.71,3.6,.14,true)
+  for(const x of [-6.85,-1.66,2.31,6.18])pool(x,6.18,2.38,.135,true)
   const patch=new T.BufferGeometry()
   patch.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   patch.setAttribute('color',new T.Float32BufferAttribute(tints,4))
@@ -138,7 +141,7 @@ function createVillageLights(THREE,scene,world,transit,valley){
   // Share one unshadowed local light across the yard and roadside fixtures.
   const nearby=new T.PointLight(0xffc078,0,10,1.95)
   nearby.name='邻近灯光';scene.add(nearby)
-  const fixtures=[{lx:-1.52,ly:2.04,h:2.76,power:29},
+  const fixtures=[{lx:-6.88,ly:6.95,h:3.18,power:23},
     ...[-2.22,2.22].map(lx=>({lx,ly:-5.76,h:2.15,power:14})),
     ...poles.map(p=>({lx:p.lx,ly:p.ly,h:p.z+4.37,power:33}))]
   let active=null
@@ -148,7 +151,7 @@ function createVillageLights(THREE,scene,world,transit,valley){
     const dusk=inside?0:smooth((.176-altitude)/.22)
     const bad=/大雨|雷暴|雷雨|雾|大雪|沙尘/.test(w.type)
     const {riding,braking,reversing}=transit.lamps()
-    const on=!inside&&riding,level=on?max(dusk,bad?.68:0):0
+    const on=!inside&&riding&&transit.fleet.id==="trike",level=on?max(dusk,bad?.68:0):0
     beam.intensity=level*(bad?72:96);beam.distance=bad?20:33
     bulb.visible=glare.visible=level>.01
     glare.material.opacity=.53*level

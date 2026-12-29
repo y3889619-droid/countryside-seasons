@@ -1,0 +1,17 @@
+body[data-personal] #overlay>:not(#personBar,#stick,dialog),body[data-personal=style] #overlay #stick{display:none!important}
+#overlay :is(#personBar,#needsBar)[hidden],body:not([data-personal=style]) #wardrobePanel,body[data-personal=style] #poseState{display:none!important}
+#personBar,#needsBar{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:calc(var(--sb,15px) + 6px);display:flex;align-items:center;gap:14px;background:#132923eb;border:1px solid #fff3;border-radius:20px;padding:8px 9px 8px 18px;box-shadow:0 5px 24px #0002;z-index:9;backdrop-filter:blur(13px);color:#fffbe9}
+#needsBar{top:calc(var(--st,15px) + 55px);bottom:auto;right:50%;transform:translateX(50%);white-space:nowrap}
+#overlay :is(#personBar,#needsBar) button{font:600 14px/1.25 system-ui;border:1px solid #fff3;border-radius:13px;min-width:44px;min-height:42px;padding:0 13px;background:#edf7ef14;color:#fffbf1;touch-action:manipulation}
+#overlay :is(#personBar,#needsBar) :is(#poseEnd,#resolveNeed){background:#ffdc90;color:#32280e}
+body[data-personal=style] #personBar{top:50%;bottom:auto;transform:translateY(-50%);display:grid;gap:10px;padding:20px;width:clamp(172px,23vw,245px)}
+#wardrobePanel{display:grid;gap:7px}
+#wardrobePanel div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#wardrobePanel small{font:13px system-ui;color:#ffd990;letter-spacing:.08em}
+#wardrobePanel strong{font-size:22px;letter-spacing:.04em}
+#outfitDetail,#wardrobePanel span{line-height:1.48;font-size:13px;color:#fffde0dc}
+#outfitDetail{min-height:44px}
+#overlay #wardrobePanel :is(#prevStyle,#nextStyle){font-size:23px;flex:1}
+@media(max-height:480px){body[data-personal=style] #personBar{padding:13px;gap:7px}#wardrobePanel{gap:6px}#wardrobePanel strong{font-size:18px}}
+@media(max-width:555px) and (orientation:portrait){body[data-personal=style] #personBar{top:auto;bottom:var(--sb,12px);left:10px;right:10px;width:auto;transform:none;display:flex;align-items:flex-end;padding:10px}#wardrobePanel{display:grid;grid-template-columns:1fr 1fr;flex:1}#wardrobePanel span,#outfitDetail{display:none}#wardrobePanel strong{font-size:16px}#wardrobePanel small{align-self:center}}
+

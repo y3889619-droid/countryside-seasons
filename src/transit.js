@@ -97,10 +97,11 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
       if(abs(x-p.x)<=1.97&&p.s*(y-rampStart(p,x))>=0&&p.s*(y-p.edge)<=0)return rampGrade(p,x,y);
     // Raised stoops under the tiled elevations, including the kitchen landing.
     if((x>=-3.49&&x<=6.02||x>=7.91&&x<=9.33)&&y>=-1.05&&y<=-.22)return .42;
-    if(x>=-3.48&&x<=9.34&&y>=3.81&&y<=4.45)return .51;
+    if(x>=-7.425&&x<=4.007&&y>=6.86&&y<=7.94)return .369;
+    if(x>4.007&&x<9.28&&y>=7.17&&y<=8.05)return .327;
     if(x>=1.28&&x<=3.75&&y>=-1.49&&y< -1.05)return y< -1.272?.149:.285;
-    if(x>=-5.72&&x<=15.38&&y>=-6&&y<=11.65)
-      return .014+.211*clamp((y-.12)/3.28)+.195*clamp((y-5.05)/2.61);
+    if(x>=-10.59&&x<=15.38&&y>=-6&&y<=11.65)
+      return .014+.211*clamp((y-.12)/3.28);
     if(x>=-23.52&&x< -5.72&&y>=(x< -10.59?-4.46:-6)&&y<=11.36)return .014;
     if(abs(x)<=2.16&&y>=-13.52&&y< -6)return .006;
     const ground=height(x,y);
@@ -111,6 +112,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   }
   // Establish the chassis plane from front contact and the two rear contacts.
   function seatCar(x,y,yaw){
+    if(fleet.current.group)return fleet.seat(car,fleet.current,x,y,yaw);
     const fx=sin(yaw),fy=-cos(yaw),rx=-fy,ry=fx;
     const contact=(a,b)=>surface(x+a*fx+b*rx,y+a*fy+b*ry);
     const front=contact(1.178,0),l=contact(-.805,-.523),r=contact(-.805,.523);
@@ -138,7 +140,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
       }
       const park=v(p.px,p.py),home=p.id==='home',s=home?1:p.s;
       const knee=v(p.x,p.y+s*(home?3.24:3.82));
-      if(home){
+      if(home&&fleet.id==='trike'){
         const gate=v(0,-6.55);
         join(new T.CubicBezierCurve3(park,v(-4.001,-3.145),v(-.035,-1.98),gate));
         join(new T.LineCurve3(gate,knee));
@@ -174,7 +176,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   const distance=(a,b)=>route(a,b).length;
   let trip=null,travel=0,clock=0,spin=0,homeCam=null,restore=null,camYaw=0;
   let velocity=0,handle=0,reverseView=0,backing=false,manualMode=false,braking=false;
-  const axle=1.983,rearOffset=.805;
+  let axle=1.983,rearOffset=.805,boostLevel=0,fallSpeed=0,drop=0;
   function sample(d){
     const a=trip.points;
     if(d<=0)return a[0];
@@ -192,6 +194,8 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   function setPark(x,y,yaw){
     if(restore)leave();
     seatCar(x,y,yaw);
+    boostLevel=fallSpeed=drop=0;
+    fleet.wheels(spin,0);
     wheels[0].rotation.y=0;
     steering.rotation.y=0;steering.position.set(0,0,0);
     velocity=handle=0;
@@ -210,6 +214,26 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     tip.quaternion.copy(middleQ).invert().multiply(tipQ);
   }
   function ride(turn,back){
+    // The rim faces the rear of the car. Its local Z rotation is the
+    // opposite sign to the front wheels' steering yaw.
+    fleet.wheels(spin,turn);fleet.current.steering=-turn;
+    if(fleet.current.group){
+      const sport=fleet.id==='m4';
+      // Left-hand driver's seat. Fold the legs into the footwell, not the bonnet.
+      hips.position.set(.417,sport?.475:fleet.id==='raptor'?.946:.837,sport?-.192:.318);
+      hips.quaternion.identity();chest.rotation.set(-.086,turn*.13,0);
+      head.rotation.set(.075,turn-.65*back,0);
+      for(const {side,arm,elbow,hand,thigh,shin,foot} of limbs){
+        const shoulder=arm.position.clone().applyQuaternion(chest.quaternion).add(chest.position).add(hips.position);
+        const theta=fleet.current.steering*3.5;
+        const wrist=new V(.423+side*.16*cos(theta),fleet.current.cab.belt-.062+side*.15*sin(theta),
+          fleet.current.cab.seat+.086+side*.047*sin(theta));
+        reach(arm,elbow,hand,shoulder,chest.quaternion,wrist,new V(side*.206,-1,-.2),new Q());
+        reach(thigh,shin,foot,thigh.position.clone().add(hips.position),hips.quaternion,
+          hips.position.clone().add(new V(side*.131,-.294,.539)),new V(side*.146,.22,1),new Q());
+      }
+      return;
+    }
     const pivot=new V(0,.92,.954);
     steering.rotation.y=turn;
     steering.position.copy(pivot).sub(pivot.clone().applyQuaternion(steering.quaternion));
@@ -293,7 +317,8 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     camera.position.copy(homeCam.p);camera.quaternion.copy(homeCam.q);
     if(beside){
       const p=position(),a=p.yaw;
-      const x=p.x+1.15*cos(a)+.22*sin(a),y=p.y+1.15*sin(a)-.22*cos(a);
+      const side=fleet.current.w+.48;
+      const x=p.x+side*cos(a)+.22*sin(a),y=p.y+side*sin(a)-.22*cos(a);
       // The game can override this side if the pedestrian collision map is busy.
       const landing=new V(x,surface(x,y)+.008,-y);
       camera.position.sub(root.position).add(landing);
@@ -330,7 +355,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
   // tree crown. Avoid expensive raycasts against the whole village mesh.
   const silhouettes=[
     [-8.8,.85,1.13,1.12],[-14.7,.85,1.18,1.2],
-    [-2.58,6.18,5.24,3.36],[8.84,4.79,5.32,2.78],
+    [.93,9.74,8.47,2.69],[-9.16,3.92,1.34,2.78],[8.84,4.79,5.32,2.78],
     ...sites.filter(s=>s.id!=='lookout').map(s=>[s.x,s.y+(s.id==='market'?-1.84:-2.1),5.43,2.12])
   ];
   function addRoofLines(yards){
@@ -363,7 +388,7 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     camYaw+=wrap(target-camYaw)*k;
     // Keep the rear wheels in the lower third, leaving sky above the ridge.
     const basePitch=clamp(.283-.079*pace+pitch+.11*sin(reverseView*PI),.075,1.25);
-    const dist=(5.89+1.04*pace)*zoom;
+    const dist=(5.89+1.04*pace+(fleet.current.group?2.17:0))*zoom;
     const fx=sin(camYaw),fy=-cos(camYaw);
     const reach=dist*cos(basePitch),avoid=clearOrbit(x,y,-fx*reach,-fy*reach);
     const rise=mix(basePitch,max(basePitch,1.195),avoid);
@@ -390,12 +415,15 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     camera.updateMatrixWorld();
   }
   const approach=(value,target,step)=>value+clamp(target-value,-step,step);
-  function drive(dt,{gas=0,steer=0,brake=false,look=0,pitch=0}={},factor=1,canDrive){
-    if(!manualMode)return {speed:velocity,hit:false};
+  function drive(dt,{gas=0,steer=0,brake=false,look=0,pitch=0,onRoad=false}={},factor=1,canDrive,boost=false){
+    if(!manualMode)return {speed:velocity,hit:false,damage:fleet.damage,impact:0};
     dt=clamp(dt,0,1);gas=clamp(gas,-1,1);steer=clamp(steer,-1,1);
     factor=clamp(factor,0,1.5);
     braking=brake||gas*velocity<-.025;
-    let {x,y,yaw}=position(),hit=false;
+    let {x,y,yaw,z}=position(),hit=false,impact=0;
+    const vehicle=fleet.current,truck=!!vehicle.group,sport=vehicle.id==='m4';
+    const condition=1-.0065*fleet.damage;
+    const hurt=n=>{n=min(100-fleet.damage,max(0,Math.round(n)));if(n>0){fleet.hurt(n);impact+=n}};
     if(factor===0)velocity=0;
     clock+=dt;
     // Integrate short arcs, including the offset of the centre from the rear
@@ -404,18 +432,20 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
     for(let i=0;i<steps;i++){
       handle+=(-steer-handle)*(1-Math.exp(-(abs(steer)<.01?10.5:7.8)*h));
       const before=velocity;
+      boostLevel=approach(boostLevel,boost&&gas>.01&&!brake?1:0,(boost?1.45:2.25)*h);
       const fx=sin(yaw),fy=-cos(yaw);
-      const rise=(surface(x+1.178*fx,y+1.178*fy)-surface(x-.805*fx,y-.805*fy))/axle;
+      const rise=(surface(x+(axle-rearOffset)*fx,y+(axle-rearOffset)*fy)-surface(x-rearOffset*fx,y-rearOffset*fy))/axle;
       const incline=clamp(rise/hypot(1,rise),-.47,.47);
-      const paved=x>=-145&&x<=141&&abs(y-road(x))<2.65;
+      const paved=onRoad||(x>=-145&&x<=141&&abs(y-road(x))<2.65);
       const traction=.46+.54*min(factor,1);
       if(brake||gas*velocity<-.025){
         velocity=approach(velocity,0,h*(brake?8.7:5.85)*traction);
       }else if(abs(gas)>.015){
         const direction=Math.sign(gas),uphill=incline*direction;
-        const cruise=(direction>0?(paved?13.4:9.1):4.35)*factor*abs(gas)*clamp(1-1.19*uphill,.41,1.16);
-        const torque=(direction>0?3.64:2.78)*traction;
-        const acceleration=clamp(torque-5.92*uphill,.94,5.16);
+        const limit=(paved?13.4:9.1)*(sport?1.52:truck?1.26:1)*(1+.84*boostLevel);
+        const cruise=(direction>0?limit:4.35)*factor*condition*abs(gas)*clamp(1-1.19*uphill,.41,1.16);
+        const torque=(direction>0?(sport?6.51:truck?5.14:3.64)*(1+1.08*boostLevel):2.78)*traction*condition;
+        const acceleration=clamp(torque-5.92*uphill,.94,14.7);
         const rate=abs(velocity)>cruise?3.65:acceleration*(1-.39*clamp(abs(velocity)/max(.01,cruise)));
         velocity=approach(velocity,cruise*direction,h*rate);
       }else{
@@ -425,14 +455,17 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
       }
       const ds=.5*(before+velocity)*h;
       if(abs(ds)<1e-10)continue;
-      const angle=handle*.69/(1+.044*velocity*velocity);
+      const angle=handle*.69/(1+(truck?.012:.028)*velocity*velocity);
       const curve=Math.tan(angle)/axle;
       const slip=Math.atan(rearOffset*curve);
       const step=ds/hypot(1,rise),turn=step*cos(slip)*curve;
       const bearing=yaw+turn*.5+slip;
       const nx=x+step*sin(bearing),ny=y-step*cos(bearing),na=wrap(yaw+turn);
-      if(canDrive&&!canDrive(nx,ny,na)){
-        velocity=0;hit=true;break;
+      const sx=sin(na),sy=-cos(na),extent=vehicle.half-vehicle.w;
+      let blocked=fleet.blocked(nx,ny,vehicle.w,true);
+      for(const s of [-1,1])blocked||=fleet.blocked(nx+sx*extent*s,ny+sy*extent*s,vehicle.w,true);
+      if(blocked||(canDrive&&!canDrive(nx,ny,na))){
+        hurt((abs(velocity)-6.5)*1.75);velocity=0;hit=true;break;
       }
       x=nx;y=ny;yaw=na;spin+=ds;
     }
@@ -441,11 +474,29 @@ function createTransit(THREE,scene,world,camera,root,height,sites){
       if(velocity>.18||gas>.1&&velocity>-.04)backing=false;
     }
     seatCar(x,y,yaw);
+    // A ridge cannot pull the chassis down instantly. Integrate free fall from
+    // the road contact plane and count hard landings separately from impacts.
+    const floor=car.position.y;
+    fallSpeed-=9.81*dt;
+    const air=z+fallSpeed*dt;
+    if(air>floor+.035&&(drop>0||z-floor>dt*max(3.8,abs(velocity)*.405))){
+      drop=max(drop,air-floor);car.position.y=air;
+      if(vehicle.shadow)vehicle.shadow.visible=false;
+    }else{
+      if(drop>.88)hurt((abs(fallSpeed)-3.55)*4.45+drop*1.75);
+      fallSpeed=drop=0;
+    }
     for(const wheel of wheels)wheel.rotation.set(spin/wheel.position.y,0,0,'YXZ');
     ride(handle*.225/(1+.016*velocity*velocity),smooth(reverseView));
-    manualCamera(dt,look,pitch);
-    return {speed:velocity,hit};
+    if(!vehicle.inCabin)manualCamera(dt,look,pitch);
+    return {speed:velocity,hit,damage:fleet.damage,impact};
   }
   const lamps=()=>({riding:!!restore,braking,reversing:velocity<-.09});
-  return {park,start,update,distance,finish,position,manual,setPark,leave,drive,surface,road,lamps,addRoofLines};
+  const fleet=createFleet(T,scene,car,surface,m=>{
+    const home=stops.get('home');
+    Object.assign(home,{x:m.group?m.x:0,y:road(m.group?m.x:0),px:m.x,py:m.y,yaw:m.yaw});
+    paths.clear();axle=m.ax*2;rearOffset=m.group?m.ax:.805;park('home');
+  },lamps);
+  fleet.select('raptor');
+  return {chase(){manualCamera(0,0,0,true)},park,start,update,distance,finish,position,manual,setPark,leave,drive,surface,road,lamps,addRoofLines,fleet};
 }

@@ -37,7 +37,18 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
     for(let j=1;j<=n;j++){
       const next=corner(a,r,j),last=corner(b,R,j)
       quad(g,c,next,last,d,col)
-      if(end){quad(g,c,a,next,next,end);quad(g,d,last,b,b,end)}
+      if(end){
+        const cut=(vtx,p,q,k,dir)=>{
+          const normal=axis.clone().multiplyScalar(dir)
+          const off=g.p.length/3,paint=tint(end)
+          const a=tau*k/n,b=tau*(k+1)/n
+          vertex(g,vtx,normal,paint,11,0,0)
+          vertex(g,p,normal,paint,11,cos(a),sin(a))
+          vertex(g,q,normal,paint,11,cos(b),sin(b))
+          g.index.push(off,off+(dir<0?2:1),off+(dir<0?1:2))
+        }
+        cut(a,c,next,j,-1);cut(b,d,last,j,1)
+      }
       c=next;d=last
     }
   }
@@ -354,6 +365,35 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
     shade(x,y,r*.88)
   }
   basket(43.49,11.07,.41);basket(44.1,10.38,.32)
+  // Spilled husks and snapped stalks settle mostly around the bases.
+  // Use a separate seed so the plot layout and the interaction map never move.
+  {
+    let n=271828
+    const roll=()=>((n=n*16807%2147483647)/2147483647)
+    for(const [x,y,r,k] of [[46.68,24.91,1.95,0],[50.04,22.09,1.61,1],[43.12,26.19,1.25,1],
+                            [31.22,24.04,1.21,0],[49.86,12.57,1.48,0],[34.26,24.38,.70,0],[47.61,12.82,.66,0]]){
+      const f=site(x,y,0)
+      for(let i=0;i<145;i++){
+        const th=roll()*tau,d=r*(.72+.64*roll())+roll()**4
+        const u=cos(th)*d,v=sin(th)*d,a=th+roll()*2.67
+        const l=(k?.27:.125)*(.19+.84*roll()),w=k?.012:.007
+        const ends=(e,y,z)=>f.foot(u+l*e*cos(a)+y*w*sin(a),v+l*e*sin(a)-y*w*cos(a),z+.043)
+        const tint=k?[0xa17b4c,0x906d48,0xc29f64]:[0xba954e,0xd1b672,0x907448]
+        quad(detail,ends(-1,-1,0),ends(-1,1,.003),ends(1,.41,.01),ends(1,-.65,.006),tint[i%3])
+      }
+    }
+    // Each local wicker basket gets a weave course and a coiled foot.
+    for(const [x,y,r] of [[43.49,11.07,.41],[44.1,10.38,.32]]){
+      const f=site(x,y,0),z=ground(x,y)
+      for(let j=1;j<6;j++)for(let i=0;i<24;i++){
+        const pt=a=>{
+          const radius=(.741+.258*j/6+.012*((j+a)%2))*r
+          return f.pt(radius*cos(tau*a/24),radius*sin(tau*a/24),z+.011+r*.44*j/6)
+        }
+        stem(detail,pt(i),pt(i+1),.005,.005,j%2?0x7a4d2c:0xb8874a,null,3)
+      }
+    }
+  }
   // An inexpensive tiled grain field. The same channels break up straw,
   // sackcloth and snow; mip levels stop the fine flecks sparkling in motion.
   const n=256,pixels=new Uint8Array(n*n*4)
@@ -405,7 +445,10 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
           float runs=smoothstep(1.1,4.5,radial)*(1.-smoothstep(6.4,9.,radial));
           float drag=.5+.5*sin(16.6*ring);
           float scuffs=drag*drag*runs*(.64+.52*lump.y+.18*sin(.8*q.x-.24*q.y));
-          tone*=1.+.34*grit.r+.155*grit.g+.126*lump.r+.117*lump.g;
+          float worn=texture2D(thTexture,xy*.0016).r-.5;
+          float straw=texture2D(thStraw,xy*.68).r-.5;
+          tone*=.935+.31*grit.r+.185*grit.g+.225*lump.r+.157*lump.g+.264*worn+.133*nearby*straw;
+          tone*=1.-.085*smoothstep(.43,.59,grit.g+.5*lump.r);
           tone*=1.-.142*smoothstep(10.,11.94,outline)-tracks*(.15+.053*nearby*rib+.07*wet)-.14*nearby*scuffs;
           tone*=mix(vec3(1.),vec3(.87,.78,.66),thClimate.y);
           float slick=smoothstep(.27,.44,lump.x+.23*lump.z+tracks*.14);
@@ -427,12 +470,18 @@ function createThreshing(THREE,scene,ground,valley,settlements,byres,blossoms){
         }else if(tag>6.5&&tag<7.5){
           float selvage=1.-smoothstep(.008,.016,abs(abs(uv.y-.5)-.458));
           tone*=1.+.105*sin(103.*uv.x+3.57*sin(4.*uv.y))*nearby-.46*selvage+.25*grit.b;
+        }else if(tag>10.5){
+          float y=length(uv*vec2(1.,1.12)+.047*lump.rb);
+          float ring=.5+.5*cos(45.*y+.93*sin(9.*y)+grit.r);
+          float bark=smoothstep(.72,.84,y-.031*grit.r);
+          tone*=vec3(1.,.91,.88)*(.88+.182*ring+.17*grit.g-.54*bark);
         }else if(tag>8.5){
           float rib=sin(uv.x*6.283+.19*sin(uv.y*3.1));
           tone*=1.+nearby*(.205*rib+.17*(texture2D(thStraw,uv*vec2(.074,.31)).r-.5));
         }else if(tag>7.5){
           tone*=vec3(1.,.97,.83)*(1.+.43*grit.r+.14*lump.g);
         }
+        if(tag<.5)tone*=.98+.16*grit.r+.22*lump.r;
         tone*=1.-wet*(.156+.245*up);
         float frost=thWeather.z*(.61+.35*lump.y);
         float snow=clamp(skyFall*(1.39+.73*lump.y+.32*grit.x),0.,1.);

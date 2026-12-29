@@ -44,26 +44,19 @@ function controlled(){
   return {farm,setWeather};
 }
 
-test('播期边界、购买物资、体力和日落限制',()=>{
+
+test('全年全天自由作业，旧存档空库存仍可购物和播种',()=>{
   const {farm:f}=controlled(),g=f.g;
-  for(const [d,potato,corn] of [[74,false,false],[75,true,true],[105,true,true],
-                                [106,true,false],[112,true,false],[113,false,false],[440,true,true]]){
-    g.day=d;
-    assert.equal(allowed(f,'sow-potato'),potato);
-    assert.equal(allowed(f,'sow-corn'),corn);
+  for(const day of [0,74,75,105,112,221,352,440]){
+    g.day=day;g.time=23.8;
+    assert.ok(allowed(f,'sow-potato')&&allowed(f,'sow-corn'));
   }
-  assert.equal(f.stamp(75),'4月20日');
-  assert.equal(f.stamp(105),'5月20日');
-  assert.equal(f.stamp(112),'5月27日');
   g.energy=1;
-  blocked(f,'sow-potato');
-  run(f,'eat');
-  assert.equal(g.energy,26);
-  blocked(f,'eat');
-  g.time=18;
-  blocked(f,'sow-potato');
+  const today=g.day;
+  run(f,'eat');run(f,'eat');
+  assert.equal(g.energy,1);
+  assert.equal(g.day,today+1);
   run(f,'sleep');
-  assert.equal(g.energy,100);
   assert.equal(g.time,7.5);
   g.area='coop';
   const start=copy(g);
@@ -74,7 +67,7 @@ test('播期边界、购买物资、体力和日落限制',()=>{
   assert.equal(g.fert,start.fert+2);
   assert.equal(g.hay,start.hay+14);
   g.coins=0;
-  blocked(f,'seed');
+  run(f,'seed');assert.equal(g.coins,0);
   blocked(f,'sow-corn');
 });
 
@@ -84,25 +77,24 @@ test('真实天气下跨季播种、施肥、除草、成熟、收获、入库�
   const growth={potato:new Set(),corn:new Set()};
   for(const k of f.keys){
     run(f,'sow-'+k);
-    assert.equal(g.seeds[k],0);
+    assert.equal(g.seeds[k],23);
     assert.equal(f.stage(k,g.fields[k]),'萌芽');
     blocked(f,'sow-'+k);
-    blocked(f,'harvest-'+k);
+    assert.ok(allowed(f,'harvest-'+k));
   }
   const base=f.potential('potato',g.fields.potato);
   run(f,'fert-potato');
   assert.equal(f.potential('potato',g.fields.potato),Math.round(base*1.12));
-  blocked(f,'fert-potato');
-  blocked(f,'fert-corn');
-  blocked(f,'weed-potato');
+  run(f,'fert-potato');assert.equal(f.potential('potato',g.fields.potato),Math.round(base*1.12));
+  run(f,'fert-corn');
   const qty={};
   while(g.day<=280 && f.keys.some(k=>g.fields[k])){
     for(const k of f.keys){
       const plot=g.fields[k];
       if(!plot)continue;
       growth[k].add(f.stage(k,plot));
-      if(allowed(f,'weed-'+k)) run(f,'weed-'+k);
-      if(allowed(f,'harvest-'+k)){
+      if(!plot.weed&&allowed(f,'weed-'+k)) run(f,'weed-'+k);
+      if(plot.progress>=1&&allowed(f,'harvest-'+k)){
         assert.equal(f.stage(k,plot),'成熟');
         assert.equal(plot.weed,true);
         assert.equal(plot.damage['草荒'],undefined);
@@ -141,10 +133,10 @@ test('真实天气下跨季播种、施肥、除草、成熟、收获、入库�
   assert.equal(g.coins,cash+amount);
   assert.equal(g.pay,amount);
   assert.equal(f.total(),0);
-  blocked(f,'sell');
+  run(f,'sell');assert.equal(g.pay,amount);
 });
 
-test('人工喂牛每天仅一次，三次得肥，自动代喂不重复扣草',()=>{
+test('人工喂牛可重复，三次得肥，自动代喂不重复扣草',()=>{
   const {farm:f}=controlled(),g=f.g;
   const start=copy(g);
   for(let i=1;i<=3;i++){
@@ -152,15 +144,15 @@ test('人工喂牛每天仅一次，三次得肥，自动代喂不重复扣草',
     g.area='midpen';run(f,'yardfeed');
     assert.equal(g.manure,i%3);
     assert.equal(g.fert,start.fert+Math.floor(i/3));
-    blocked(f,'yardfeed');g.area='home';
+    assert.ok(allowed(f,'yardfeed'));g.area='home';
     run(f,'sleep');
     assert.equal(g.hay,start.hay-i);
   }
   f.advance(12);
-  assert.equal(g.hay,0);
+  assert.equal(g.hay,start.hay-15);
   assert.equal(g.manure,0);
   assert.equal(g.fert,start.fert+1);
-  g.area='midpen';blocked(f,'yardfeed');
+  g.area='midpen';g.hay=0;run(f,'yardfeed');run(f,'yardfeed');assert.equal(g.hay,0);
 });
 
 test('控温对照，萌芽期未出土不受霜损，出苗后受冻减产',()=>{
@@ -179,7 +171,7 @@ test('控温对照，萌芽期未出土不受霜损，出苗后受冻减产',()=
   assert.ok(f.potential('potato',p)<limit);
 });
 
-test('同一农场干旱和补水对照，窖水随雨回补，暴雨锁定田间劳动',()=>{
+test('同一农场干旱和补水对照，窖水随雨回补，暴雨仍可下地',()=>{
   const {farm:f,setWeather}=controlled(),g=f.g;
   for(const k of f.keys)run(f,'sow-'+k);
   f.advance(22);
@@ -197,21 +189,21 @@ test('同一农场干旱和补水对照，窖水随雨回补，暴雨锁定田�
   assert.ok(c.damage['干旱']>before[1]);
   assert.equal(g.tank,tank);
   assert.ok(g.pond>0&&f.road()<rain.travel&&f.road()>=rain.travel*.84);
-  for(const op of ['fert-potato','weed-corn'])blocked(f,op);
-  assert.ok(f.ops('midpen').find(t=>t.id==='yardfeed').cost>7);
+  for(const op of ['fert-potato','weed-corn'])assert.ok(allowed(f,op));
+  assert.ok(f.ops('midpen').find(t=>t.id==='yardfeed').cost===0);
   for(let d=1;d<=3;d++)setWeather(d,rain);
   f.advance(3);
   assert.ok(p.damage['积水']>0&&p.water>86);
-  blocked(f,'drain-potato');
+  assert.ok(allowed(f,'drain-potato'));
   f.advance(1);
   run(f,'drain-potato');
   assert.equal(p.water,64);
   const spare=controlled();
   spare.setWeather(0,rain);
-  blocked(spare.farm,'sow-potato');
+  run(spare.farm,'sow-potato');
 });
 
-test('成熟后秋雨损耗、恶劣天气暂缓收割、过冬清田',()=>{
+test('成熟后秋雨损耗、雨中可收割、过冬留田',()=>{
   const {farm:f,setWeather}=controlled(),g=f.g;
   run(f,'sow-corn');
   for(let i=1;i<=169;i+=5)setWeather(i,{...clear,type:'小雨',mm:9});
@@ -219,17 +211,15 @@ test('成熟后秋雨损耗、恶劣天气暂缓收割、过冬清田',()=>{
   const p=g.fields.corn;
   assert.equal(p.progress,1);
   setWeather(0,rain);
-  blocked(f,'harvest-corn');
+  assert.ok(allowed(f,'harvest-corn'));
   f.advance(1);
   assert.ok(p.damage['秋雨']>0);
   assert.ok(allowed(f,'harvest-corn'));
   f.advance(281-g.day);
-  assert.equal(g.fields.corn,null);
-  assert.equal(g.bag.corn,0);
-  assert.ok(g.log.some(line=>line.includes('冻坏')));
+  assert.ok(g.fields.corn);run(f,'harvest-corn');assert.ok(g.bag.corn>0);
 });
 
-test('严寒缺柴扣体力，积雪降速，清道只解除当天额外减速',()=>{
+test('严寒缺柴时可自动补给，积雪降速，清道只解除当天额外减速',()=>{
   const {farm:f,setWeather}=controlled(),g=f.g;
   f.advance(300-g.day);
   g.wood=1;
@@ -242,12 +232,12 @@ test('严寒缺柴扣体力，积雪降速，清道只解除当天额外减速',
   assert.equal(f.road(),snow.travel);
   blocked(f,'clear');
   run(f,'sleep');
-  assert.equal(g.energy,83);
+  assert.equal(g.energy,100);
   assert.ok(f.road()<snow.travel);
   f.advance(1);
   run(f,'wood');
   assert.equal(g.wood,8);
-  blocked(f,'wood');
+  run(f,'wood');assert.equal(g.wood,16);
 });
 
 test('节气跳转与逐天睡眠的世界状态一致，覆盖两次跨年和中途存档',()=>{
@@ -292,7 +282,7 @@ test('跨季抽样，正常开局与晚播均能在入冬前实际完成收获',
       // The earliest possible maturity is later than day 195. No manual care in this trial.
       f.advance(195-g.day);
       while(g.day<=280 && f.keys.some(k=>g.fields[k])){
-        for(const k of f.keys) if(allowed(f,'harvest-'+k)){
+        for(const k of f.keys) if(f.ready(g.fields[k])&&allowed(f,'harvest-'+k)){
           if(g.fields[k].progress<1)early[k]++;
           run(f,'harvest-'+k);
           assert.ok(g.bag[k]>0);
@@ -310,59 +300,56 @@ test('跨季抽样，正常开局与晚播均能在入冬前实际完成收获',
 test('没有存货和余钱时仍可在合作社帮工攒够种钱',()=>{
   const F=makeFarm(null,27),g=F.g
   g.coins=0;g.stock.potato=0;g.stock.corn=0;g.area='coop'
-  blocked(F,'seed')
-  run(F,'work');assert.equal(g.coins,24);blocked(F,'work')
+  assert.ok(allowed(F,'seed'))
+  run(F,'work');assert.equal(g.coins,24);assert.ok(allowed(F,'work'))
   F.advance(1)
   run(F,'work');assert.equal(g.coins,48)
   run(F,'seed');assert.equal(g.coins,12);assert.equal(g.supplies,2)
 })
 
-test('正房用火、燃料和做饭会消耗对应资源，不能重复领饭',()=>{
+test('正房做饭自动生火，空库存也可重复用餐、煮茶、烤火、休息、撸猫',()=>{
   const f=makeFarm(null,12),g=f.g
-  g.area='room'
-  assert(!allowed(f,'coal'));assert(!allowed(f,'cook'))
-  f.run('light');assert.equal(g.wood,3);assert.equal(g.heat,36)
-  f.run('coal');assert.equal(g.coal,6);assert(g.heat>=92)
-  f.run('cook');assert.equal(g.stock.potato,22);assert.equal(g.veg,2);assert.equal(g.meals,2)
-  f.run('cook');assert.equal(g.veg,2);assert.equal(g.meals,2)
-  f.run('kang');assert.equal(g.coal,5);assert.equal(g.kang,93)
-  f.run('warm');assert(!allowed(f,'warm'))
-  const warm=g.kang,d=g.day;f.run('night')
+  g.area='room';g.wood=0;g.veg=0;g.stock.potato=0;g.meals=0;g.coal=0
+  run(f,'cook');run(f,'cook');assert.ok(g.heat>0);assert.equal(g.meals,2)
+  assert.equal(g.veg,0);assert.equal(g.stock.potato,0);assert.equal(g.wood,0)
+  for(const id of ['eat','eat','eat','tea','tea','fire','sit','pet','light','coal','kang','warm','warm'])run(f,id)
+  assert.equal(g.meals,0);assert.equal(g.coal,0);assert.equal(g.cups,2);assert.equal(g.catPats||0,0)
+  const warm=g.kang,d=g.day;run(f,'nap');assert.equal(g.catPats||0,0)
   assert.equal(g.day,d+1);assert.equal(g.area,'room');assert(g.kang<warm)
   const reload=makeFarm(copy(g));assert.equal(reload.g.kang,g.kang);assert(allowed(reload,'warm'))
 })
-test('羊场和牛圈各自记录喂养，每天只能扣一次草料',()=>{
+test('羊场和牛圈各自记录喂养，草料按次计数',()=>{
   const f=makeFarm(null,8),g=f.g
   f.run('flock','pasture');f.run('flock','pasture')
-  assert.equal(g.sheepFeed,g.day);assert.equal(g.hay,5)
-  f.run('yardfeed','midpen');assert.equal(g.hay,4)
+  assert.equal(g.sheepFeed,g.day);assert.equal(g.hay,97)
+  f.run('yardfeed','midpen');assert.equal(g.hay,96)
   f.run('trough','pasture');assert.equal(g.sheepWater,g.day)
-  f.advance(1);assert.equal(g.hay,4)
+  f.advance(1);assert.equal(g.hay,96)
   assert(!f.ops('pasture').find(a=>a.id==='trough').block)
 })
 
-test('路边三棚分别喂养，重复操作不多扣草料',()=>{
+test('路边三棚分别喂养，重复操作按次使用草料',()=>{
  const f=makeFarm(null,37),g=f.g
  g.time=9;g.energy=100;g.hay=6
  for(const [place,id,drink,foodKey,waterKey] of [['midpen','yardfeed','yardwater','yardFeed','yardWater'],['eastpen','eastfeed','eastwater','eastFeed','eastWater'],['pasture','flock','trough','sheepFeed','sheepWater']]){
    f.run(id,place);f.run(id,place);f.run(drink,place)
    assert.equal(g[foodKey],g.day);assert.equal(g[waterKey],g.day)
  }
- assert.equal(g.hay,3)
+ assert.equal(g.hay,0)
 })
 
-test('谷场捆草只在适宜天气开放，每天一捆，进度可保存',()=>{
+test('谷场捆草全天开放，可重复，进度可保存',()=>{
   const {farm:f,setWeather}=controlled(),g=f.g
   g.area='floor'
   const n=g.hay
   for(const w of [rain,snow,frost,{...clear,wind:5},{...clear,type:'大雾'}]){
     setWeather(0,w)
-    blocked(f,'bale')
+    run(f,'bale')
   }
   setWeather(0,clear)
-  g.snow=1;blocked(f,'bale');g.snow=0
-  run(f,'bale');assert.equal(g.hay,n+1)
-  blocked(f,'bale')
+  g.snow=1;run(f,'bale');g.snow=0
+  run(f,'bale');assert.equal(g.hay,n+7)
+  run(f,'bale')
   assert.equal(makeFarm(copy(g),0).g.baledDay,g.day)
   g.day++;assert.equal(allowed(f,'bale'),true)
 })

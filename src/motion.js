@@ -87,6 +87,29 @@ function setupMotion(THREE, root, options={}) {
   // The shovel is a lazy, player-only attachment. The farm uses a broad,
   // shallow sweep for snow and a steeper bite into a ditch or broken bank.
   let spade=null
+  let grips,homeGrip=false
+  function gripsClosed(on,rightOnly=false){
+    grips??=limbs.map(leg=>{
+      const o=leg.hand.children.find(o=>o.name.startsWith('Clothing_Hand'))
+      if(!o)return null
+      const normal=o.geometry,closed=normal.clone(),p=closed.attributes.position
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i)*leg.side,y=p.getY(i),z=p.getZ(i)
+        if(y>-.077)continue
+        if(z>.048){
+          p.setX(i,leg.side*(x-.015*ramp(-y,.075,.105)))
+          continue
+        }
+        const f=clamp((-y-.077)/.073)
+        const radius=.028+x-(.007+.004*sin(4.3*f)-.024*f*f)
+        p.setXYZ(i,leg.side*(-.021+cos(f*2.74)*radius),-.077-sin(f*2.74)*radius,z)
+      }
+      closed.computeVertexNormals()
+      return {o,normal,closed}
+    })
+    for(const [i,g] of grips.entries())if(g)g.o.geometry=on&&(!rightOnly||i===1)?g.closed:g.normal
+    homeGrip=on&&rightOnly
+  }
   function buildSpade(){
     const group=new THREE.Group(),shaft=new THREE.Group()
     group.name='HeldSpade';group.add(shaft);root.add(group)
@@ -160,27 +183,6 @@ function setupMotion(THREE, root, options={}) {
     const palmX=new V(),palmY=new V(),palmZ=new V(),graspQ=new Q()
     // Preserve the exported fingers, nails and creases. A local copy closes
     // around the circular handle while the normal hand mesh stays intact.
-    const grips=limbs.map(leg=>{
-      const o=leg.hand.children.find(o=>o.name.startsWith('Clothing_Hand'))
-      if(!o)return null
-      const normal=o.geometry,closed=normal.clone(),p=closed.attributes.position
-      for(let i=0;i<p.count;i++){
-        const x=p.getX(i)*leg.side,y=p.getY(i),z=p.getZ(i)
-        if(y>-.077)continue
-        if(z>.048){
-          p.setX(i,leg.side*(x-.015*ramp(-y,.075,.105)))
-          continue
-        }
-        const f=clamp((-y-.077)/.073)
-        const radius=.028+x-(.007+.004*sin(4.3*f)-.024*f*f)
-        p.setXYZ(i,leg.side*(-.021+cos(f*2.74)*radius),-.077-sin(f*2.74)*radius,z)
-      }
-      closed.computeVertexNormals()
-      return {o,normal,closed}
-    })
-    function gripsClosed(on){
-      for(const g of grips)if(g)g.o.geometry=on?g.closed:g.normal
-    }
     // Solve each arm in PlayerRoot coordinates, independent of camera, world
     // yaw or the parent's location. The shaft connects both palms throughout.
     function armIK(leg,d,weight){
@@ -324,7 +326,7 @@ function setupMotion(THREE, root, options={}) {
       const type=context.w?.type||'',hour=context.hour??12
       const cold=/雪|霜/.test(type)||context.w?.high<6||context.cal?.season==='冬'
       const shield=/雨|风|沙尘|雹/.test(type)||type==='晴'&&hour>8&&hour<17
-      const choices=['scan','loosen','stretch']
+      const choices=['scan','loosen','stretch','neck','sleeve','brow','dust','palm']
       if(!context.inside&&cold)choices.push('warm','warm','warm')
       if(!context.inside&&shield)choices.push('shade','shade','shade')
       if(greet){
@@ -360,6 +362,25 @@ function setupMotion(THREE, root, options={}) {
         leg.arm.rotation.z+=leg.side*1.92*k
         leg.arm.rotation.x-=.23*k;leg.elbow.rotation.x-=.44*k
       }
+    }else if(gesture==='neck'){
+      head.rotation.y+=side*.24*k;head.rotation.x-=.22*k
+      chest.rotation.z+=side*.17*k*sin(tau*u)
+      reachWrist(limbs[1],-.191,.561,-.025+.035*sin(15*age),0,-PI*.5,2.4,k)
+    }else if(gesture==='sleeve'){
+      chest.rotation.x+=.143*k;head.rotation.x+=.33*k
+      reachWrist(limbs[0],-.042,.29,.297,0,.66,2.77,k)
+      reachWrist(limbs[1],.04+.048*cos(age*9),.332,.285,0,-1.7,-.26,k)
+    }else if(gesture==='brow'){
+      const hand=side>0?limbs[0]:limbs[1]
+      reachWrist(hand,side*(.08-.095*cos(u*PI)),.666+.028*sin(PI*u),.173,0,side*1.42,-side*1.29,k)
+      head.rotation.x+=.09*k;head.rotation.y-=side*.13*k;chest.rotation.y+=side*.15*k
+    }else if(gesture==='dust'){
+      const sweep=sin(11*age)
+      chest.rotation.x+=.32*k;head.rotation.x+=.28*k
+      for(const l of limbs)reachWrist(l,.14*l.side,-.075+.068*sweep,.184-.049*sweep,.12,0,0,k)
+    }else if(gesture==='palm'){
+      head.rotation.x+=.44*k;head.rotation.y+=side*.17*k
+      reachWrist(side>0?limbs[0]:limbs[1],.09*side,.367+.04*sin(PI*u),.319,-1.91,side*(.47+.36*sin(4*age)),0,k)
     }else if(gesture==='loosen'){
       const swing=sin(2*tau*u)
       chest.rotation.y+=side*.26*swing*k;head.rotation.x+=.22*k
@@ -373,23 +394,337 @@ function setupMotion(THREE, root, options={}) {
     }
     return k
   }
+  // Instantiate only on the first household interaction. Props stay in the
+  // farmer's frame, so they work both in the room and out on the slope.
+  const homeMoves=['wood','cook','tea','fire','eat','sit','pet','nap']
+  let kit
+  function homeProps(){
+    const group=(name,parent=root)=>{
+      const o=new THREE.Group();o.name=name;parent.add(o);return o
+    }
+    const tools=group('家用物件'),chair=group('矮凳',tools),block=group('劈柴墩',tools)
+    const axe=group('斧子',palm),cup=group('茶盏',palm),bowl=group('饭碗',limbs[0].hand)
+    const spoon=group('汤匙',palm),ladle=group('炒勺',palm)
+    const materials=new Map(),wood=0xa76538,grain=0xe2b66f,bark=0x694331,metal=0x829299,white=0xf2efe1,blue=0x315678
+    function piece(base,g,c,x,y,z){
+      if(!materials.has(c))materials.set(c,new THREE.MeshStandardMaterial({color:c,roughness:c===metal?.31:.76}))
+      const o=new THREE.Mesh(g,materials.get(c));o.castShadow=o.receiveShadow=true
+      base.add(o);o.position.set(x,y,z);return o
+    }
+    const box=(o,x,y,z,w,h,d,c)=>piece(o,new THREE.BoxGeometry(w,h,d),c,x,y,z)
+    const cyl=(o,x,y,z,r,h,c,b=r,arc=tau)=>piece(o,new THREE.CylinderGeometry(r,b,h,18,1,false,0,arc),c,x,y,z)
+    for(const s of [-1,1]){
+      for(const d of [-1,1])box(chair,s*.135,.21,d*.12,.051,.41,.046,wood)
+      box(chair,0,.18,s*.12,.28,.035,.045,bark)
+      box(chair,.093*s,.422,0,.184,.052,.365,wood)
+    }
+    chair.position.z=-.043
+    for(const [base,r,h] of [[cup,.061,.079],[bowl,.104,.089]]){
+      cyl(base,0,0,0,r,h,white,r*.61)
+      cyl(base,0,h*.455,0,r+.001,.008,blue)
+      cyl(base,0,h*.51,0,r*.9,.004,base===cup?0x8c4617:0xdda144)
+      cyl(base,0,-h*.49,0,r*.63,.012,blue)
+    }
+    for(let i=0;i<10;i++)box(bowl,.061*cos(2.4*i),.049,.061*sin(2.4*i),.022,.016,.025,[0xf1da9e,0xac5b32,0x748443][i%3]).rotation.y=i*1.1
+    for(const [base,l,r] of [[spoon,.121,.022],[ladle,.42,.076]]){
+      cyl(base,0,0,l*.42,.011,l,base===spoon?metal:wood).rotation.x=PI/2
+      piece(base,new THREE.SphereGeometry(r,12,8),metal,0,0,l).scale.set(1,.45,1.3)
+    }
+    cyl(block,0,.146,0,.194,.292,bark,.216)
+    cyl(block,0,.297,0,.188,.013,grain)
+    for(let i=1;i<5;i++){
+      const ring=piece(block,new THREE.TorusGeometry(i*.041,.002,4,28),wood,0,.304,0)
+      ring.rotation.x=PI/2
+    }
+    const halves=[-1,1].map(s=>{
+      const half=group('劈开的木段',block)
+      for(const [y,h,r,c] of [[.116,.232,.092,bark],[.234,.007,.088,grain]])
+        cyl(half,0,y,0,r,h,c,r,PI).rotation.y=s<0?PI:0
+      box(half,0,.116,0,.003,.232,.173,grain)
+      return half
+    })
+    cyl(axe,0,0,.24,.022,.686,wood).rotation.x=PI/2
+    box(axe,0,0,.541,.067,.116,.094,0x485257)
+    box(axe,0,-.074,.541,.045,.064,.13,metal)
+    box(axe,0,-.105,.541,.016,.011,.136,0xdfe7e1)
+    const props=[chair,block,axe,cup,bowl,spoon,ladle]
+    const inverse=new THREE.Quaternion()
+    function hold(o,x,y,z,tilt=0,yaw=0){
+      o.visible=true;o.position.set(x,y,z)
+      inverse.identity()
+      for(let node=o.parent;node!==root;node=node.parent)inverse.premultiply(node.quaternion)
+      aim.set(tilt,yaw,0,'YXZ')
+      o.quaternion.setFromEuler(aim).premultiply(inverse.invert())
+    }
+    const shoulder=new THREE.Vector3(),wrist=new THREE.Vector3(),pole=new THREE.Vector3()
+    const direction=new THREE.Vector3(),joint=new THREE.Vector3(),local=new THREE.Vector3()
+    const base=new THREE.Quaternion(),want=new THREE.Quaternion(),goal=new THREE.Quaternion()
+    // Two-link arm solution. Aim at the actual cup, cat's fur or ladle grip
+    // instead of moving the forearm through an approximate arc.
+    function reach(leg,x,y,z,pitch,weight){
+      const {arm,elbow,hand,side}=leg
+      base.copy(hips.quaternion).multiply(chest.quaternion)
+      shoulder.copy(arm.position).applyQuaternion(base).add(local.copy(chest.position).applyQuaternion(hips.quaternion)).add(hips.position)
+      want.setFromEuler(aim.set(pitch,0,0))
+      wrist.set(x,y,z).sub(local.set(0,-.075,.015).applyQuaternion(want))
+      direction.subVectors(wrist,shoulder)
+      const a=elbow.position.length(),b=hand.position.length(),distance=clamp(direction.length(),.084,a+b-.0001)
+      const projection=(a*a+distance*distance-b*b)/(2*distance)
+      direction.normalize();pole.set(side*.64,-.82,side>0?-.48:-.69)
+      pole.addScaledVector(direction,-pole.dot(direction)).normalize()
+      joint.copy(shoulder).addScaledVector(direction,projection).addScaledVector(pole,sqrt(max(0,a*a-projection*projection)))
+      function point(node,rest,from,to){
+        local.subVectors(to,from).applyQuaternion(inverse.copy(base).invert()).normalize()
+        node.quaternion.slerp(goal.setFromUnitVectors(direction.copy(rest).normalize(),local),weight)
+        base.multiply(node.quaternion)
+      }
+      point(arm,elbow.position,shoulder,joint)
+      point(elbow,hand.position,joint,wrist)
+      hand.quaternion.slerp(inverse.copy(base).invert().multiply(want),weight)
+    }
+    const eyes=part('人像 · 双眼')
+    const lids=new THREE.Group()
+    head.add(lids);lids.visible=false
+    if(eyes&&!options.villager){
+      for(const side of [-1,1]){
+        const c=.003+side*.034
+        const skin=new THREE.Mesh(new THREE.SphereGeometry(1,16,9),new THREE.MeshStandardMaterial({color:0xb47751,roughness:.82}))
+        skin.position.set(c,.16,.113);skin.scale.set(.021,.014,.0105);lids.add(skin)
+        const path=new THREE.CatmullRomCurve3([new THREE.Vector3(c-.017,.159,.12),new THREE.Vector3(c,.156,.1235),new THREE.Vector3(c+.017,.159,.119)])
+        lids.add(new THREE.Mesh(new THREE.TubeGeometry(path,10,.00135,6,false),new THREE.MeshBasicMaterial({color:0x4e3223})))
+      }
+    }
+    // Buttocks land on the edge first. Fold each knee and lift the heel
+    // before sliding backwards. Reverse the sequence to put feet down.
+    function onQuilt(id,p,time){
+      const nap=id==='nap'
+      const u=nap?(p<=.66?p:(p<.762?.66:mix(.66,.246,(p-.762)/.137))):p
+      const seated=nap?pulse(p,.015,.19,.899,.997):pulse(p,.015,.19,.846,.997)
+      const lift=nap?pulse(u,.27,.372,.446,.585):0
+      const slide=nap?ramp(u,.37,.534):0
+      const lie=nap?ramp(u,.382,.571):0
+      const rest=nap?ramp(u,.491,.58):0
+      const sleepy=nap?ramp(u,.515,.57):0
+      const breath=sin(time*1.69+.32*sin(time*.67)),shift=sin(time*.58)
+      const pat=seated*(1-lie)*(root.userData.rub||0),nudge=root.userData.nudge||0
+      const scale=1/(root.scale.y||1)
+      const rise=.051*sin(PI*seated)
+      hips.position.set(origin.x+.015*lie,mix(origin.y,(.838+.016*slide+rise+.026*lift)*scale,seated),
+                         origin.z-(.81*seated+.884*slide)*scale)
+      const a=-1.555*lie
+      rotate(hips,a,.026*lie,-.041*lie)
+      rotate(chest,.112*seated*(1-lie)+.071*rest+.024*pat+breath*.012*seated,.15*pat+.095*rest,-.032*pat)
+      rotate(head,.26*seated-.137*lie+.086*pat+.014*breath*seated,.023*seated*shift,.68*pat+.65*rest-.086*seated+.068*shift*rest)
+      if(eyes){eyes.visible=sleepy<.6;lids.visible=!eyes.visible}
+      for(const leg of limbs){
+        const s=leg.side,delay=s<0?.017:0
+        const high=nap?pulse(u,.256+delay,.35+delay,.453+delay,.58+delay):0
+        const stretch=nap?ramp(u,.291+delay,.381+delay):0
+        const bend=seated-stretch
+        const knee=rest*(s>0?.34:.17)
+        rotate(leg.thigh,-1.574*seated-.93*high-knee-a,-s*.092*seated,-s*.024*seated)
+        rotate(leg.shin,1.58*bend+high*.97+2.06*knee)
+        rotate(leg.foot,.095*bend+.18*stretch-.33*high)
+        const brace=nap?pulse(u,.252,.345,.456,.556):0
+        const right=s<0
+        rotate(leg.arm,-.33*seated+.84*brace+.27*rest+.012*breath*rest,-s*(.16*seated+.14*brace+.10*rest),s*.08*rest)
+        rotate(leg.elbow,-.98*seated+.78*brace-(right?.59:.33)*rest,0,-s*(.14*seated+.63*rest))
+        rotate(leg.hand,-.17*rest,-s*.21*seated,.06*shift*rest)
+        const planted=nap?pulse(u,.215,.29,.479,.535):0
+        if(planted)reach(leg,.344*s,(.752+.302*(1-ramp(u,.252,.326))+.047*ramp(u,.462,.509))*scale,hips.position.z-.181+.205*lie+.39*(1-ramp(u,.235,.323)),-1.41,planted)
+      }
+      if(pat)reach(limbs[0],.445,1.022+.016*nudge,-.766+.052*nudge,-1.39,pat)
+      chair.visible=false
+      if(homeGrip)gripsClosed(false)
+      homeGrip=false
+    }
+    function pose(id,p,time,inside){
+      for(const o of props)o.visible=false
+      if(id==='nap'||id==='pet')return onQuilt(id,p,time)
+      if(lids.visible){lids.visible=false;if(eyes)eyes.visible=true}
+      if(!id)return
+      const chopping=id==='wood',cooking=id==='cook',tea=id==='tea',eat=id==='eat'
+      const nap=id==='nap',pet=id==='pet'||nap,onBed=pet
+      const sit=!chopping&&!cooking&&(inside||!eat)
+      const weight=pulse(p,0,.19,.846,1),w=weight
+      const sleep=nap?pulse(p,.41,.59,.8,.946):0
+      const pat=pet?w*(1-sleep)*(root.userData.rub||0):0
+      const nudge=root.userData.nudge||0
+      const sip=tea?pulse(p,.38,.54,.68,.78):eat?pulse(p,.24,.36,.4,.51)+pulse(p,.51,.65,.69,.81):0
+      const warm=id==='fire'?w:0,stir=cooking?pulse(p,.15,.32,.78,.93):0
+      const blink=sin(time*3.3)
+      const swing=chopping?pulse(p,.32,.49,.598,.95):0
+      const lift=chopping?pulse(p,.04,.29,.35,.51):0
+      const seated=sit?w:0
+      const scale=1/(root.scale.y||1)
+      const sofa=inside&&id==='sit'&&root.userData.lounge
+      hips.position.set(origin.x,mix(origin.y,(sofa?.571:.583)*scale,seated)-.02*swing,
+        origin.z-(onBed?( .863*seated+.89*sleep)*scale:seated*.04))
+      // A foot dangling from the kang gradually comes to rest on the mat.
+      rotate(hips,-1.53*sleep,.112*sleep,.062*sleep)
+      rotate(chest,.35*swing-.1*lift+cooking*(.21*w+.17*stir)+warm*.29+seated*(.09+.016*blink)-sleep*(.09+.018*blink)+.06*pat,
+        pat*(.16+.03*nudge),-.11*swing+.15*stir*sin(6*PI*p))
+      rotate(head,.25*w-.19*warm+.18*pat-.38*sip-.17*sleep-.3*lift,.025*blink*w,.96*pat+.57*sleep-.07*w)
+      for(const leg of limbs){
+        const s=leg.side,right=s<0
+        const bend=seated-sleep
+        rotate(leg.thigh,-1.47*bend-.13*swing,-s*.094*seated,s*.123*seated)
+        rotate(leg.shin,1.51*bend+.23*swing)
+        rotate(leg.foot,.095*bend-.092*swing)
+        let arm=-.42*seated,elbow=-.88*seated,turn=-s*.18*w,roll=-s*.05*w
+        if(chopping){
+          arm=right?-.46*w-2.06*lift-.51*swing:-.21*w-.7*lift
+          elbow=right?-.44*w-.29*lift:-.32*w
+          turn=-s*.12*w
+        }else if(cooking){
+          arm=right?-1.23*w-.23*stir-.11*stir*cos(p*6*PI):-.47*w
+          elbow=right?-.42*w:-.59*w;turn=right?(.36+.26*sin(p*6*PI))*w:-.14*w
+        }else if(eat||tea){
+          arm=right?-.62*w-.47*sip:-.47*w
+          elbow=right?-1.2*w-1.03*sip:-1.22*w
+          turn=-s*(.31*w+.02*sip)
+        }else if(warm){
+          arm=-(1.42+.071*sin(time*3+s))*warm
+          elbow=-.42*warm;turn=-s*.17*warm
+        }else if(pet){
+          if(!right){arm+=(-.14+.19*nudge)*pat;elbow+=(.65+.05*nudge)*pat;turn=.3*pat;roll=-.02*pat}
+          arm+=(right?.50:.32)*sleep;elbow+=(right?.86:.49)*sleep;roll+=.22*sleep
+        }
+        rotate(leg.arm,arm,roll,turn)
+        rotate(leg.elbow,elbow,0,-s*.11*w)
+        rotate(leg.hand,warm*.12,-s*.25*w,-s*.16*warm)
+      }
+      if(pat)reach(limbs[0],.445,1.022+.016*nudge,-.766+.052*nudge,-1.39,pat)
+      if(tea)reach(limbs[1],-.158+.095*sip,.897+.245*sip,.345-.165*sip,-1.73-.85*sip,w)
+      if(eat)reach(limbs[1],-.045-.041*sip,.967+.192*sip,.404-.192*sip,-1.42-.87*sip,w)
+      if(cooking)reach(limbs[1],-.132+.07*cos(p*6*PI),1.296+.035*sin(6*PI*p),.62+.058*sin(p*6*PI),-.16,stir)
+      chair.visible=sit&&!onBed&&!sofa&&!(eat&&inside&&root.userData.lounge)&&w>.015
+      const grasp=(w>.6&&(tea||cooking||eat))||(w>.025&&chopping)
+      if(homeGrip!==grasp)gripsClosed(grasp,true)
+      if(w>.6){
+        if(tea)hold(cup,.055,-.075,.015,-.48*sip)
+        if(eat){hold(bowl,-.064,-.071,.029);hold(spoon,.014,-.075,.018,.31-.26*sip,1.47+.89*sip)}
+        if(cooking)hold(ladle,.021,-.073,.015,.57-.073*sin(p*PI*6),.24+.13*cos(p*6*PI))
+      }
+      if(!chopping||w<.025)return
+      block.visible=true
+      // Anchor the chopping block at blade contact. The two halves rotate
+      // around their feet, then drop apart after the blade strikes.
+      hold(axe,.026,-.076,.02,.08-1.85*lift+.81*swing)
+      block.position.set(-.25,0,.94)
+      const split=ramp(p,.5,.707)
+      halves.forEach((o,i)=>{
+        const s=i?1:-1
+        o.rotation.z=-s*split*1.37
+        o.position.set(s*.164*split,.305-.21*ramp(p,.66,.81),s*.035*split)
+      })
+    }
+    return {pose}
+  }
   let cycle=.15, velocity=0;
+  function restPose(id,phase,time,context){
+    if(id==='style')return
+    const prone=id==='lie',standing=id==='pee'
+    const breath=sin(time*2.05),k=ease(phase)
+    if(standing||id==='wc'){
+      // Look around before settling. Keep the soles planted while the hips
+      // move with the knees. Lean on both thighs, then brush off the trousers.
+      const age=context.progressTime||0,up=context.rising
+      const bend=standing?0:ramp(phase,.17,.95)
+      const rock=sin(age*4.46)*pulse(age,1.2,1.45,3.92,4.32)
+      const huff=pulse(age,1.64,2.14,2.3,2.78)+.65*pulse(age,2.9,3.25,3.43,3.83)
+      const brush=up?pulse(phase,.02,.19,.4,.61):0
+      const glance=up?0:.81*pulse(age,.03,.24,.38,.58)-.84*pulse(age,.32,.68,.83,1.15)
+      const thigh=standing?(-.115-.13*brush)*k:(-2.053-.07*huff+.041*rock)*bend
+      const shin=standing?.19*k:2.47*bend
+      const drop=.796-.396*cos(thigh-.065)-.4*cos(thigh+shin+.057)
+      hips.position.set(origin.x+(standing?.043:.023)*k*rock,origin.y-drop+.014*bend,
+        origin.z+.396*sin(thigh-.065)+.4*sin(thigh+shin+.057)+.003)
+      rotate(hips,0,.027*k*rock,0)
+      rotate(chest,standing?-.097*k+.15*brush+.054*rock:.523*bend+.105*huff-.07*rock,
+        .052*k*rock,.27*glance+.075*rock*k)
+      rotate(head,-.355*bend+.24*k*(standing?.56+.48*sin(age*4.2):huff)-.12*rock,
+        .056*k*rock,glance-.23*rock*k)
+      for(const l of limbs){
+        const s=l.side
+        rotate(l.thigh,thigh,-s*(.072*k+.083*bend),s*(.29*bend+.08*k))
+        rotate(l.shin,shin)
+        rotate(l.foot,-thigh-shin+.066*bend,s*.035*bend,-s*.04*k)
+        rotate(l.arm,-.42*bend,-s*.12*k,s*.1*k)
+        rotate(l.elbow,-.25*k-.43*bend,0,-s*.14*k)
+        const pat=brush*(.5+.5*sin(phase*25.+s*1.27))
+        if(standing){
+          const high=s<0?1:0
+          reachWrist(l,s*(.153+.047*high+.04*pat),.035+.049*high-.136*pat,
+            .143-.166*high+.014*rock,-.42,s*.92,s*.42,k)
+        }else{
+          reachWrist(l,s*(.215+.031*rock),.174+.073*huff-.125*pat,
+            .281-.181*pat-.057*huff,-1.26,s*.15,-s*.42,k)
+        }
+      }
+      return
+    }
+    if(id==='groundSit'){
+      const rest=ramp(phase,.34,1),fold=pulse(phase,0,.42,.42,.99)
+      const tilt=context.incline*rest
+      hips.position.set(origin.x,mix(origin.y,.126,k),origin.z-.24*k)
+      rotate(hips,tilt-.08*k,-context.bank*rest,.015*k)
+      rotate(chest,.5*fold+.10*rest+.022*breath,0,.06*rest)
+      rotate(head,-.34*fold+.032*breath,.045*rest,.31*sin(time*.87)*rest)
+      for(const l of limbs){
+        const s=l.side,raised=s>0
+        const thigh=-1.686*k-(raised?.45:.035)*rest-.35*fold
+        const shin=2.29*fold+(raised?1.23:.32)*rest
+        rotate(l.thigh,thigh,-s*.09*k,s*(raised?.26:.17)*k)
+        rotate(l.shin,shin)
+        rotate(l.foot,-thigh-shin-1.15*rest,s*.06*k)
+        rotate(l.arm,-.56*fold+(raised?-.97:.28)*rest,-s*(.04+.29*rest),-.09*s*rest)
+        rotate(l.elbow,-.11-.69*fold-(raised?.58:.03)*rest,0,-.23*s*rest)
+        rotate(l.hand,(raised?.2:-.75)*rest,0,s*.12*k)
+      }
+      return
+    }
+    const squat=prone?pulse(phase,0,.34,.42,.82):k
+    const lean=prone?ramp(phase,.32,1):0
+    const settle=squat*(1-lean)
+    const tip=lean*(-1.516+context.incline)
+    const look=sin(time*.66)
+    const thigh=-2.012*settle,shin=2.51*settle
+    const sink=(.796-.398*(cos(thigh-.064)+cos(thigh+shin+.058)))
+    hips.position.set(origin.x,mix(origin.y-sink,.139+.004*breath,lean),origin.z-.19*settle)
+    rotate(hips,tip,-context.bank*lean,.02*settle*look)
+    rotate(chest,.019*breath+.49*settle-.03*lean,-.025*look*settle,-.07*settle)
+    rotate(head,-.33*settle+.10*lean,.041*look*k,.26*look*k)
+    for(const l of limbs){
+      const s=l.side,up=lean*(s>0?1:0)
+      rotate(l.thigh,thigh-.59*up,-s*(.16*settle+.073*lean),s*(.22*settle+.08*lean))
+      rotate(l.shin,shin+1.17*up)
+      rotate(l.foot,-thigh-shin+.12*lean-.62*up,0,.06*s*lean)
+      rotate(l.arm,(-.77*settle+.03*lean),-s*(.041+.16*settle+.29*lean),-s*.11*k)
+      rotate(l.elbow,-.12-.62*settle-(s>0?.04:1.87)*lean,0,-s*(.43*settle+.6*lean))
+      rotate(l.hand,.15*k,s*.14*k)
+
+      if(s<0&&lean>.001)reachWrist(l,.01,.085,.185,0,-.6,.71,lean)
+    }
+  }
   return function pose(time,delta,speed,action,phase,operation,context) {
     const dt=clamp(delta||0,0,.125), t=clamp(phase||0);
-    speed=clamp(speed||0,0,4.8);
+    speed=clamp(speed||0,0,8.1);
     const feed=action==='feed', harvest=action==='harvest';
     const snow=operation==='yard'||operation==='clear'
     const bank=operation==='repair-potato'||operation==='repair-corn'
-    const shovel=!options.villager&&harvest&&(snow||bank||operation==='ditch'||
+    const shovel=!options.villager&&harvest&&(snow||bank||operation==='scrape'||operation==='ditch'||
       operation==='channel-drain'||operation==='channel-cistern'||operation==='channel-potato'||operation==='channel-corn')
     const store=action==='store', sell=action==='sell', rest=action==='rest';
-    const task=feed||harvest||store||sell||rest;
+    const move=!options.villager&&homeMoves.includes(operation)&&!(operation==='eat'&&!context?.inside)?operation:'';
+    const task=feed||harvest||store||sell||rest||move||action==='personal';
     velocity += ((task?0:speed)-velocity)*(1-exp(-dt*(task?18:speed>velocity?11:14)));
     if(velocity<.0002) velocity=0;
-    const walk=ramp(velocity,0,.6), run=ramp(velocity,1.7,3.02);
-    const cadence=mix(.695+.308*velocity,1.047+.143*velocity,run);
+    const walk=ramp(velocity,0,.6), run=ramp(velocity,2.14,4.57);
+    const grade=(context?.grade||0)*walk,uphill=max(0,grade)
+    const cadence=mix(.637+.305*velocity,1.13+.135*velocity,run)*(1+.13*abs(grade)+.017*sin(time*1.2));
     cycle=(cycle+dt*cadence*walk)%1;
-    const stride=velocity/cadence, contact=.5-.25*run;
+    const stride=velocity/cadence, contact=.5-.25*run-.05*ramp(velocity,5,8);
     const beat=2*(cycle%.5), mid=sin(PI*beat);
     const weight=sin(tau*cycle);
     const amplitude=walk*mix(.57,1,ramp(velocity,.35,1.57));
@@ -407,7 +742,8 @@ function setupMotion(THREE, root, options={}) {
     const stretch=rest?pulse(t,.026,.367,.549,.973):0;
     const look=task?pulse(t,0,.115,.83,1):0;
     const breathIn=breath*(task?.24:1)*(1-.57*walk);
-    const bend=(shovel?.203:.457)*pick+.055*down+.042*pass+.057*give+.012*stretch;
+    const snap=operation==='snap';
+    const bend=(snap?.062:shovel?.203:.457)*pick+.055*down+.042*pass+.057*give+.012*stretch;
     const back=(shovel?.083:.126)*pick+.021*down+.026*give+.018*pass;
     let sag=mix(.016+.057*(1-mid),.058+.054*cos(tau*(beat-.198)),run)*amplitude;
     for (const leg of limbs) {
@@ -426,23 +762,25 @@ function setupMotion(THREE, root, options={}) {
       // Radius of the ball of the shoe and heel measured around the ankle.
       const edge=sin(pitch)*(pitch>0?.181:-.067)+.086*(cos(pitch)-1);
       leg.lift=max(0,edge)+(planted?0:
-        (sin(PI*f)*(.066+.165*run)+.112*run*sin(tau*f))*amplitude);
-      leg.swing=cos(tau*(u-.5*contact+.25))*amplitude;
+        (sin(PI*f)*(.079+.159*run+.08*uphill)+.112*run*sin(tau*f))*amplitude);
+      leg.lift+=grade*leg.advance;
+      leg.pitch-=grade*.69;
+      leg.swing=cos(tau*(u-.5*contact+.221))*amplitude;
       const dz=leg.z-leg.advance;
       const fullyExtended=leg.y-sqrt(max(.01,(leg.a+leg.b-.0012-.006*amplitude)**2-dz*dz));
       if(planted) sag=max(sag,fullyExtended-leg.lift);
       else leg.lift=max(leg.lift,fullyExtended-sag);
     }
     sag+=bend;
-    const sway=weight*walk*(.023-.014*run)+.011*idle*sin(time*1.143)-.019*down-.013*reach;
+    const sway=weight*walk*(.032-.021*run)+.011*idle*sin(time*1.143)-.019*down-.013*reach;
     hips.position.set(origin.x+sway,origin.y-sag,origin.z-back);
     const twist=cos(tau*cycle)*amplitude;
-    rotate(hips,0,-.013*walk*weight,.024*twist);
+    rotate(hips,0,-.013*walk*weight,-.054*twist);
     rotate(chest,
-      .009*breathIn+.063*walk+.14*run+.016*mid*walk+
-      (shovel?.437*pick+.225*look:1.155*pick)+.593*down+.092*offer+.136*pass+.324*give-.133*stretch,
+      .009*breathIn+.079*walk+.205*run+.035*mid*walk+.39*uphill+
+      (snap?.34*pick:shovel?.437*pick+.225*look:1.155*pick)+.593*down+.092*offer+.136*pass+.324*give-.133*stretch,
       -.016*weight*walk+.014*idle*sin(time*.97)-.13*reach-.048*down-.06*pass,
-      .114*twist+.034*idle*sin(time*.783)+(shovel?-.27*look-.192*reach+.45*carry:.135*reach)+.146*down+.071*pass);
+      .169*twist+.034*idle*sin(time*.783)+(shovel?-.27*look-.192*reach+.45*carry:.135*reach)+.146*down+.071*pass);
     rotate(head,
       .016*sin(time*1.51)*idle-.006*breathIn-.052*walk-.107*run+
       (shovel?.457*look-.361*pick+.09*carry:harvest?.523*look-.295*pick+.082*carry:0)+
@@ -463,12 +801,12 @@ function setupMotion(THREE, root, options={}) {
       rotate(leg.shin,shin);
       rotate(leg.foot,leg.pitch-thigh-shin);
       // Opposite arm and leg travel. Elbows fold into the sprint.
-      const arms=(.322+.296*run)*leg.swing;
+      const arms=(.396+.327*run+.056*uphill)*leg.swing;
       const jacket=.025+.009*breathIn+.016*idle*sin(time*1.17+side);
       let upper=arms-.017*walk+.189*run-.012*idle*breath;
       let roll=-side*(jacket*(1-look)+.04*walk+.074*run+.964*stretch-.141*pass);
       let turn=-side*(.302*pass+.027*give);
-      let elbow=-.109*walk-1.008*run+.228*arms-.046*idle-.67*stretch;
+      let elbow=-.215*walk-.921*run+.34*arms-.046*idle-.67*stretch;
       let elbowTurn=0, wrist=.066*arms, wristRoll=0, wristYaw=0;
       if(right) {
         upper-=1.16*reach+.20*carry+1.222*down+.632*offer;
@@ -496,11 +834,12 @@ function setupMotion(THREE, root, options={}) {
     }
     const gestureWeight=atEase(dt,action?null:context,speed<.06&&walk<.045)
     if(options.villager)return gestureWeight
+    if(homeGrip&&!move)gripsClosed(false)
     if(shovel){
       if(!spade)spade=buildSpade()
       spade.poseTool(t,snow,bank)
     }else if(spade?.group.visible){spade.group.visible=false;spade.gripsClosed(false)}
-    const amount=harvest?pulse(t,.406,.445,.91,.963)
+    const amount=operation==='sow-potato'?pulse(t,.05,.16,.34,.4):harvest?pulse(t,.406,.445,.91,.963)
                  :store||sell?pulse(t,.136,.237,.522,.59):0;
     potato.visible=amount>.003&&['sow-potato','harvest-potato','store','sell','seed'].includes(operation);
     if (potato.visible) potato.scale.setScalar(amount);
@@ -514,5 +853,11 @@ function setupMotion(THREE, root, options={}) {
       grass.quaternion.setFromEuler(aim).premultiply(wristRotation.invert());
       grass.scale.setScalar(bundle);
     }
+    if(move&&!kit){kit=homeProps();root.traverse(o=>o.layers.enable(3))}
+    if(kit)kit.pose(move,t,time,context?.inside)
+    if(snap){
+      for(const l of limbs)reachWrist(l,l.side*.087,.24+(l.side>0?.08:-.18*t),.46-.13*carry,0,0,0,look)
+    }
+    if(action==='personal')restPose(operation,t,time,context)
   };
 }
