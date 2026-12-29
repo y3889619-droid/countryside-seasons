@@ -102,11 +102,11 @@
     }
     return out
   }
-  function closestRow(crop,source,reach=2.18,allowDone=false){
+  function closestRow(crop,source,reach=2.18,allowDone=false,patchKey=null){
     if(inside()||trip||outing)return null
-    let best=null,low=Infinity
+    let best=null,low=Infinity,hasLoose=false
     for(const n of neighborsAt(g.x,g.y,reach)){
-      if(crop&&n.crop!==crop||source&&n.source!==source)continue
+      if(crop&&n.crop!==crop||source&&n.source!==source||patchKey&&n.key!==patchKey)continue
       if(n.source==='home'&&!g.fields[n.crop]&&pickedMask(n)<0)continue
       const mask=pickedMask(n),done=mask===fullMask(n)
       if(!allowDone&&done)continue
@@ -114,8 +114,10 @@
       const fwd=dy*Math.cos(az)-dx*Math.sin(az)
       // Prioritise the ridge under foot; a loose ear or potato still has to be picked.
       const cross=Math.abs(dx*n.v-dy*n.u)
-      const score=d+.53*cross-.24*fwd+(fwd<-.42?.46:0)+(done?3:mask>=0?-.58:0)
-      if(score<low){best=n;low=score}
+      const score=d+.53*cross-.24*fwd+(fwd<-.42?.46:0)+(done?3:0)
+      // A crop already on the ground stays collectible after the harvest season.
+      const loose=mask>=0&&!done
+      if(loose===hasLoose?score<low:loose){best=n;low=score;hasLoose=loose}
     }
     return best
   }
@@ -173,6 +175,7 @@
   }
   function stopRows(restore=true){
     if(!rowSession)return
+    if(rowDrag)cancelPull()
     const was=rowSession.original
     rowSession=null;rowDrag=null;footAction=null
     pointAtRow(null)
@@ -193,10 +196,9 @@
     if(rowAim&&rowSession.lock===g.x+','+g.y&&readyAt(rowAim))return
     rowSession.lock=null
     const p=patches.get(rowSession.key)
-    const next=closestRow(p.crop,p.source,2.14)
+    const next=closestRow(p.crop,p.source,2.32,false,p.key)
     const selected=next&&readyAt(next)?next:null
-    if(!selected&&!closestRow(p.crop,p.source,4.2,true)){stopRows();return}
-    if(selected&&selected.key!==rowSession.key)rowSession.key=selected.key
+    if(!selected&&!closestRow(p.crop,p.source,4.2,true,p.key)){stopRows();return}
     if(rowAim!==selected)pointAtRow(selected)
     else if(selected&&moveSpeed<.1&&d2(g,selected)>.075)g.yaw=Math.atan2(selected.x-g.x,g.y-selected.y)
   }
@@ -204,6 +206,7 @@
     const patch=patches.get(n.key),state=recordFor(n)
     const count=patch.nodes.length
     const amount=Math.round((n.ord+1)*state.total/count)-Math.round(n.ord*state.total/count)
+    if(amount<=0)return
     const sack=fieldWork.open[n.key]??={weight:0,count:0,crop:n.crop}
     sack.weight+=amount;sack.count++
   }
@@ -216,8 +219,8 @@
     footAction={began:elapsed,type:'store',id:'pick'}
     if(mask===fullMask(n)){
       addHarvest(n)
-      villageRoom.pick()
-      if(Object.keys(state.marks).length===patches.get(n.key).nodes.length&&Object.values(state.marks).every(m=>m===fullMask(n))){
+      if(isSpent(n.key)){
+        rowSession.complete=true
         if(n.source==='home'){
           if(n.crop==='corn')g.hay+=Math.round(14*(g.fields.corn?.progress||0))
           g.fields[n.crop]=null
@@ -252,14 +255,29 @@
     const r=rowDrag
     if(!r||r.id!==e.pointerId)return
     rowGrip.onpointermove(e);cancelPull()
-    const n=r.n
-    if(r.p<.995||paused||d2(n,g)>2.35||!readyAt(n)||pickedMask(n)>=0)return
+    if(r.p>=.995)pullCrop(r.n)
+  }
+  function pullCrop(n){
+    if(!rowSession||n!==rowAim||paused||d2(n,g)>2.35||!readyAt(n)||pickedMask(n)>=0)return
     recordFor(n).marks[n.id]=0
     markOutdoors();rowEffects.focus(null)
     sounds.call(n.crop==='corn'?'husk':'dig')
     rowSession.lock=g.x+','+g.y
     footAction={began:elapsed,type:'harvest',id:n.crop==='potato'?'dig':'snap'}
     save();paintRows()
+  }
+  function rowKey(){
+    if(!rowSession||rowDrag||paused||job||mode!=='play')return
+    const p=patches.get(rowSession.key)
+    if(!readyAt(rowAim)){
+      const next=closestRow(p.crop,p.source,2.32,false,p.key)
+      if(!readyAt(next))return toast(isSpent(p.key)?'这块田已收完':'走近下一段田垄')
+      pointAtRow(next)
+    }
+    const mask=pickedMask(rowAim)
+    if(mask<0)return pullCrop(rowAim)
+    const i=pickers.findIndex((_,i)=>!(mask&(1<<i)))
+    if(i>=0)addToSack(rowAim,i)
   }
   rowGrip.onpointercancel=rowGrip.onlostpointercapture=e=>{if(rowDrag?.id===e.pointerId)cancelPull()}
   function farmerMotion(){
@@ -283,7 +301,8 @@
     setText('#rowAmount',qty?'袋中 '+qty+' 斤':'空袋')
     $('#tieHere').hidden=!qty
     const mask=n?pickedMask(n):-1
-    setText('#rowHint',!n?'往下一段走':mask>=0?'点地上的收成装袋':n.crop==='corn'?'按住穗头向下掰':'按住锹柄向上撬')
+    const restHint=rowSession.complete?(qty?'收完了，扎口放到地头':'收完了，可以收手'):'往下一段走'
+    setText('#rowHint',!n?restHint:mask>=0?'点收成或按 E 装袋':n.crop==='corn'?'向下掰穗或按 E':'向上撬土或按 E')
     rowLayer.hidden=!n
     rowGrip.hidden=mask>=0||!n
     pickers.forEach((el,i)=>{const hide=!n||mask<0||!!(mask&(1<<i))||n.crop==='corn'&&i!==0;if(el.hidden!==hide)el.hidden=hide})

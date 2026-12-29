@@ -16,12 +16,12 @@
     setText('#house',inside()?'出门':home()?'进屋':'回家')
     setText('#coins',g.coins.toLocaleString('zh-CN'))
     paintWeather()
-    $('#inventory').innerHTML=box+'<span>家底</span>'
+    if(!$('#inventory').childElementCount)$('#inventory').innerHTML=box+'<span>家底</span>'
     
     setText('#interact span',job?job.label:autoDest?'停止前往':near?.cropPlot?near.cropPlot.label:near?near.label:'互动')
     setText('#map .caption',mode==='map'?'收起地图':'出行')
     $('.journey').hidden=mode!=='map';$('#driveMap').hidden=$('#ridebar').hidden=mode!=='ride';$('#marks').hidden=mode!=='map'
-    pin.innerHTML=arrow+t.label
+    if(pin.dataset.label!==t.label){pin.dataset.label=t.label;pin.innerHTML=arrow+t.label}
     if(mode!=='play')pin.hidden=true
   }
   function advice(){

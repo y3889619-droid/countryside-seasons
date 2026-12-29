@@ -46,7 +46,7 @@ internal sealed class Setup : GameWindow
             Checked = true, Cursor = Cursors.Hand
         };
         Controls.Add(desktop);
-        details = LabelFor(this, "安装和单人游戏无需联网。联网后可双人游玩。\r\n" +
+        details = LabelFor(this, "单人版可离线游玩，长按互动键可查看其他操作。\r\n" +
                            "在 Windows 设置的「应用」中卸载。浏览器存档会保留。",
                            29, 305, 550, 61, 14, Quiet, false);
         progress = new ProgressBar {

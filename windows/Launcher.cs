@@ -12,9 +12,9 @@ internal sealed class Launcher : GameWindow
     internal Launcher() : base("开始游戏", "选择游玩方式", 384)
     {
         var offline = MakeButton("本机游戏", 31, 143, 144, 54, true);
-        LabelFor(this, "从本机打开，可离线单人游玩。\r\n联网后点「好友同游」可双人联机。", 193, 140, 395, 59, 16, Ink, false);
+        LabelFor(this, "从本机打开，可离线单人游玩。\r\n靠近物件，轻点或按 E 互动。", 193, 140, 395, 59, 16, Ink, false);
         var online = MakeButton("在线网页版", 31, 219, 144, 54, false);
-        LabelFor(this, "打开网站上的版本，支持双人联机。\r\n需要联网，按网页提示进入游戏。",
+        LabelFor(this, "用浏览器打开网页上的游戏。\r\n需要联网，按网页提示进入游戏。",
                  193, 216, 395, 60, 16, Ink, false);
         LabelFor(this, "进度保存在当前浏览器中。本机游戏和在线网页版的存档相互独立。", 28, 303, 553, 50, 14, Quiet, false);
         AcceptButton = offline;

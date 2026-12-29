@@ -35,6 +35,8 @@
   const packages = (async()=>caches.open('countryside-seasons-payload-v1'))().catch(()=>null)
   const fileName = entry => './village.pack?salt=' + encodeURIComponent(entry.salt)
   const cached = (async()=>{
+    const saved = await villageDisk.get('entry').catch(()=>null)
+    if (saved) return saved
     const db = await packages
     const record = await db?.match('./entry.json')
     if (!record) return null
@@ -58,6 +60,10 @@
     }
   }
   async function remember(db,entry,bytes) {
+    try {
+      await villageDisk.write([['payload',bytes],['entry',entry]])
+      return true
+    } catch { /* Use Cache Storage if IndexedDB is unavailable. */ }
     if (!db) return false
     const name=fileName(entry)
     await db.put(name,new Response(bytes))
@@ -71,6 +77,10 @@
   async function loadGame(info,entry,open) {
     const db = await packages
     try {
+      if ((await cached)?.salt===entry.salt) {
+        const data = await villageDisk.get('payload').catch(()=>null)
+        if (data) return await open(info.iv,data)
+      }
       const record = await db?.match(fileName(entry))
       if (record) return await open(info.iv,await record.arrayBuffer())
     } catch { /* An incomplete local package is replaced only after authentication. */ }

@@ -63,7 +63,7 @@ internal static class Verify
     static void CheckGamePage()
     {
         string page = File.ReadAllText(@"verify\GamePage");
-        foreach (string marker in new[] { "SEASONS IN THE COUNTRYSIDE", "data-part>", "PeerJS", "好友同游" })
+        foreach (string marker in new[] { "SEASONS IN THE COUNTRYSIDE", "data-part>", "rankHere", "daywork" })
             Check(page.Contains(marker), "Rebuild the standalone page. Missing " + marker);
         Check(page.TrimEnd().EndsWith("</html>", StringComparison.OrdinalIgnoreCase), "Incomplete page");
     }

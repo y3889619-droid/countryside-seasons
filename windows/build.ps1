@@ -9,7 +9,7 @@ $src = $PSScriptRoot
 $repo = Split-Path $src -Parent
 $page = Join-Path $repo 'Seasons-in-the-Countryside.html'
 $icon = Join-Path $repo 'docs\icon.png'
-$name = 'Seasons-Setup-0.21.1.exe'
+$name = 'Seasons-Setup-0.21.2.exe'
 function Assert-Exit([string]$stage) {
     if ($LASTEXITCODE -ne 0) { throw "$stage failed with code $LASTEXITCODE" }
 }

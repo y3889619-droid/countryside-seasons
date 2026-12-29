@@ -215,7 +215,7 @@ function makeFarm(saved,seed){
       case 'light':use('wood');g.heat=clip(g.heat+46);break
       case 'coal':use('coal');g.heat=clip(g.heat+58);break
       case 'kang':use('coal');g.kang=93;break
-      case 'cook':use('veg');use('potato',2,g.stock);g.hotMeal=g.day;g.meals++;msg='洋芋烩菜出锅了，坐下吃饭吧';break
+      case 'cook':use('veg');use('potato',2,g.stock);g.hotMeal=g.day;g.meals++;g.supper={day:g.day,fresh:g.pickedDay===g.day};msg='烩菜出锅了，回堂屋茶几边趁热吃';break
       case 'warm':g.kang=Math.max(60,g.kang);g.warmDay=g.day;break
       case 'tea':g.cups=(g.cups||0)+1;g.heat=Math.max(44,g.heat);msg='壶里的水开了，喝一口热茶';break
       case 'fire':g.heat=Math.max(58,g.heat);msg='炉火噼啪响，手心烤暖了';break
@@ -256,7 +256,19 @@ function makeFarm(saved,seed){
       case 'sell':{const gain=income();msg='卖出库存 · 收入 '+gain+' 元';g.coins+=gain;g.pay+=gain;g.stock={potato:0,corn:0};g.grain={wheat:0,buckwheat:0};g.jars=0;break}
       case 'buy':g.meals+=3;break
       case 'rest':g.rest=g.day;break
-      case 'eat':use('meals');if(place==='room')msg='一碗热饭吃完了';break
+      case 'eat':
+        use('meals')
+        if(place==='room'){
+          msg='一碗热饭吃完了'
+          if(g.supper?.day===g.day){
+            const fresh=g.supper.fresh
+            g.familyMeals=(g.familyMeals||0)+1
+            if(fresh)g.gardenMeals=(g.gardenMeals||0)+1
+            msg=(fresh?'自家摘的菜格外鲜':'一锅热烩菜端上桌')+' · 围桌吃饭第 '+g.familyMeals+' 回'
+            g.lastSupper=g.day;delete g.supper
+          }
+        }
+        break
     }
     if(t.price)g.supplies=(g.supplies||0)+2
     g.time+=t.time

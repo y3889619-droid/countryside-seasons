@@ -75,6 +75,7 @@
       wall.visible=true;get('SideWall').visible=true
       return
     }
+    if(camStyle===0&&mode==='play'&&home()&&!job&&!rowSession&&(g.y< -5.3||g.y>4.95||g.x< -5.4||g.x>7.4))setCam(1)
     const ar=camera.aspect,extra=ar<.97?Math.min(1.65,Math.sqrt(1/ar)):1
     const zoom=distance*(camStyle===4?Math.max(1,1.54/ar):extra),whole=camStyle===0,s=site()
     if(rowSession&&mode==='play'){
@@ -180,7 +181,7 @@
       $('#fieldBack').hidden=camStyle!==7||mode!=='play'||!!chatting
       const skyView=camStyle===6&&mode==='play'&&!testSky&&!chatting
       if(skyView!==body.hasAttribute('data-skyview'))body.toggleAttribute('data-skyview',skyView)
-      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt);villageFriend.tick(dt)
+      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt)
       const activeMotion=mode==='ride'||!!outing||!!job||moveSpeed>.03||!!rowDrag
       const shadowGap=activeMotion?[.034,.081,.13][renderTier]:[.14,.235,.37][renderTier]
       renderer.shadowMap.needsUpdate=forceFrame||mode!=='map'&&elapsed-shadowTime>=shadowGap&&(!renderTier||frameNo%2===0)

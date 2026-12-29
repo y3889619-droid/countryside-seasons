@@ -17,18 +17,22 @@
     const marks=fieldWork.patches[key]?.marks
     return !!marks&&Object.keys(marks).length===patches.get(key)?.nodes.length&&Object.values(marks).every(v=>v===fullMask(patches.get(key)))
   }
+  function looseCrop(key){
+    const p=patches.get(key),marks=fieldWork.patches[key]?.marks
+    return p&&marks&&p.nodes.find(n=>marks[n.id]!=null&&marks[n.id]!==fullMask(n))
+  }
   const emptyForSowing=(crop,source)=>{
+    const key=source+'-'+crop
+    if(bagFor(key)?.weight||g.handRows?.[key]||looseCrop(key))return false
     if(source==='home')return !g.fields[crop]
     if(source!=='plot')return false
     const q=meadowCropStage(crop,currentPlotStages[crop]||cal)
-    return q.index===0||q.index===7||isSpent(source+'-'+crop)
+    return q.index===0||q.index===7||isSpent(key)
   }
   function pickSeed(n){
     const {crop,source}=n
     const text=['生长快约一成，产量略低','正常成熟，产量均衡','生长期长一成，产量上限提高 16%']
-    const key=source+'-'+crop
-    if(!emptyForSowing(crop,source)||bagFor(key))return toast('先将收成扎口放在地头')
-    if(Object.values(fieldWork.patches[key]?.marks||{}).some(m=>m!==fullMask(n)))return toast('这块地里还有没拾完的收成')
+    if(!emptyForSowing(crop,source))return toast('先把这块地的收成捡完并扎口')
     showDepot('选种播种',cropLex[crop]+'田 · '+termName(),'<div class="seedChoices">'+varieties[crop].map((v,i)=>'<button data-extra="seedpick-'+source+'-'+crop+'-'+i+'"><span>'+v+'</span><small>'+text[i]+'</small></button>').join('')+'</div>')
   }
   function plantAtFeet(source,crop,strain){
@@ -39,6 +43,7 @@
     begin({id:'sow-'+crop,type:'harvest',label:'播种 · '+title,dir:d2(g,n)>.1?Math.atan2(n.x-g.x,g.y-n.y):g.yaw,resolved(){
       const key=source+'-'+crop
       delete fieldWork.patches[key]
+      delete fieldWork.open[key]
       markOutdoors()
       if(source==='home'){
         F.run('sow-'+crop,'home')
@@ -57,19 +62,24 @@
   function cultivationActions(){
     const n=fieldAtFeet()
     if(!n)return []
-    const {crop:k,source}=n,key=source+'-'+k,list=[]
+    const {crop:k,source}=n,key=fieldKey(n),list=[]
     const add=(id,label,run)=>list.push({id:id+'-'+key,label,run})
     const homeField=source==='home',plot=source==='plot'
     const f=homeField?g.fields[k]:plot?g.plots[k]:null
     const q=patchStage(n),short=seedTitle(k,f)
     const open=bagFor(key)
     if(open?.weight)add('seal','扎口 · '+open.weight+' 斤',()=>tieBag(key))
-    const focus=isRowCrop(k)&&closestRow(k,source,2.32)
+    const focus=isRowCrop(k)&&closestRow(k,source,2.32,false,key)
+    const carry=g.handRows?.[key]
     if(focus&&readyAt(focus)){
       const msg=pickedMask(focus)>=0?'捡起装袋':k==='corn'?'掰玉米':'挖土豆'
       add('pull',msg,()=>workHere(k,source,focus))
-    }else if(!isRowCrop(k)&&q.harvest&&plot)add('reap',k==='wheat'?'割麦子':'收荞麦',()=>startHand(k,'plot'))
-    else if(!open&&emptyForSowing(k,source))add('seed','播种 · 选种子',()=>pickSeed(n))
+    }else if(!isRowCrop(k)&&plot&&(carry||q.harvest))add('reap',(carry?'继续':'')+(k==='wheat'?'割麦子':'收荞麦'),()=>startHand(k,'plot'))
+    else if(emptyForSowing(k,source))add('seed','播种 · 选种子',()=>pickSeed(n))
+    else if(!q.harvest&&isRowCrop(k)){
+      const loose=looseCrop(key)
+      if(loose)add('find','找未拾的收成',()=>navigate(loose,cropLex[k]+'田垄'))
+    }
     if(homeField&&f&&!F.ready(f)){
       const care=(cmd,label)=>add(cmd,label,()=>fieldCare(cmd+'-'+k,n))
       if(!f.weed&&g.day-f.day>=6)care('weed','田间除草')
@@ -79,8 +89,9 @@
     }
     const canInspect=homeField?!!f:plot||q.index>0&&q.index<7
     if(canInspect)add('see',short+' · '+(isSpent(key)?'留茬':q.stage),()=>{
-      if(plot){if(isSpent(key))return toast('已经收完，可以重新选种');return plotAction('inspect')}
-      const state=homeField?'墒情 '+Math.round(f.water)+'%　'+(f.fert?'已施肥':'未施肥')+'　预计 '+F.yieldOf(k,f)+' 斤':q.tip
+      if(isSpent(key))return toast(open?.weight?'收完了，先把粮袋扎口':plot?'已经收完，可以重新选种':'这块田已经收完了')
+      if(plot)return plotAction('inspect')
+      const state=homeField?'墒情 '+Math.round(f.water)+'%　'+(f.fert?'已施肥':'未施肥')+'　'+(f.weed?'已除草':g.day-f.day<6?'播种 6 天后可除草':'未除草')+'　预计 '+F.yieldOf(k,f)+' 斤':q.tip
       toast(short+' · '+q.stage+'　'+state,3.2)
     })
     return list

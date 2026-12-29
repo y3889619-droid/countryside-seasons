@@ -167,6 +167,7 @@
       if(k==='m')toggle()
       return
     }
+    if(k==='q'&&mode==='play'&&!rowSession){showNearby();return}
     if(k==='e')nearbyKey()
     if(k==='g'){realSky();return}
 

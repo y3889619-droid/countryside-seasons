@@ -86,7 +86,7 @@
       }
       return keys.slice(0,3).map(k=>{
         const p=best[k],label=phrase(k,p)
-        return {id:'forage-'+k,label,plant:p.id,run:()=>act(k,p,label)}
+        return {id:'forage-'+k,label,plant:p.id,point:p,run:()=>act(k,p,label)}
       })
     }
     function location(p){

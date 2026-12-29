@@ -73,7 +73,6 @@
   function loadOne(b){
     const i=g.haul.waiting.indexOf(b)
     if(i<0||!canLift(b))return false
-    const car=transit.position()
     g.yaw=Math.atan2(b.x-g.x,g.y-b.y)
     footAction={began:elapsed+.42,type:'store',id:'load'}
     loadList().push(g.haul.waiting.splice(i,1)[0])
@@ -84,9 +83,14 @@
     return true
   }
   function nearestBag(p){
-    let b=null,d=Infinity
-    for(const o of g.haul.waiting){const r=d2(o,p);if(r<d){d=r;b=o}}
-    return b
+    // A closer sack just beyond the bumper must not hide one we can lift.
+    let b=null,d=Infinity,loadable=null,reach=footReach
+    for(const o of g.haul.waiting){
+      const r=d2(o,p)
+      if(r<d){d=r;b=o}
+      if(r<=reach&&canLift(o)){loadable=o;reach=r}
+    }
+    return loadable||b
   }
   function goToBag(b,driveThere){
     if(!b)return
@@ -102,14 +106,13 @@
     navigate(b,'地头粮袋')
   }
   function showBagLocation(){
-    if(inside()||outing||job||chatting||testSky||harvest.active)return void(headTag.hidden=true)
+    if(inside()||outing||job||chatting||testSky||harvest.active||rowSession)return void(headTag.hidden=true)
     const pos=self(),b=nearestBag(pos)
     if(!b)return void(headTag.hidden=true)
     const distance=d2(pos,b)
     if(mode!=='map'&&distance>55)return void(headTag.hidden=true)
     const pt=projectOnField({x:b.x,y:b.y,z:ground(b.x,b.y)+1+(b.tier||0)*.55})
     if(pt.back||pt.x<54||pt.x>innerWidth-53||pt.y<66||pt.y>innerHeight-22)return void(headTag.hidden=true)
-    if(rowSession&&rowAim&&Math.abs(pt.x-innerWidth/2)<130&&Math.abs(pt.y-innerHeight/2)<98)return void(headTag.hidden=true)
     const near=distance<=footReach,ready=carCanLoad(b)
     const title=mode==='map'?'地头粮袋':trip&&ready?'停车下车装货':canLift(b)?'装车 '+b.weight+' 斤':near?'粮袋 · 车未到':'粮袋 '+meters(distance)
     if(headTag.textContent!==title)headTag.textContent=title

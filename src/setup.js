@@ -302,6 +302,7 @@
     if(act.id==='sleep'||act.id==='nap'){setCam(0)}
     if(act.id==='view')setCam(3)
     if(act.id.startsWith('sow-'))seasonalRows(true)
+    if(act.id==='garden')toast('摘了 3 份鲜菜 · 到东厨做一锅烩菜吧')
     refresh();save();sync()
   }
   function use(){
