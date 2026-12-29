@@ -2,7 +2,7 @@
 importScripts('./offline.js?v=212')
 // Bump the shell name when changing any file in this list. The village has its own version.
 const prefix = 'countryside-seasons-shell-'
-const name = prefix + '212-4'
+const name = prefix + '212-5'
 const scope = self.registration.scope
 const asset = path => new URL(path, scope).href
 const index = asset('index.html')

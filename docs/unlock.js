@@ -97,36 +97,75 @@
 
   async function download(info, version) {
     const bytes = new Uint8Array(info.size)
-    let done = 0
-    const report=()=>show('正在加载村庄 · '+Math.round(done/info.size*100)+'%')
-    const slow=setTimeout(()=>{if(done<info.size)show('网络较慢，已读取 '+Math.round(done/1048576)+' / '+Math.ceil(info.size/1048576)+' MB')},7500)
+    const count = Math.ceil(info.size / info.chunk)
+    const received = Array(count).fill(0)
+    const mb = n => (n / 1048576).toFixed(1)
+    let lastUpdate = 0
+    function report(retry=false){
+      const now=performance.now()
+      if(!retry && lastUpdate && now-lastUpdate<180)return
+      const done=received.reduce((n,k)=>n+k,0)
+      lastUpdate=now
+      show((retry?'正在重连':'正在加载村庄')+' · '+mb(done)+' / '+mb(info.size)+' MB')
+      go.textContent='已验证 · '+Math.floor(100*done/info.size)+'%'
+    }
     async function part(index) {
-      const url = 'game-' + index + '.bin?v=' + encodeURIComponent(version)
-      const start = index * info.chunk
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          if(attempt)show('正在重试第 '+(index+1)+' 个资源包，已完成 '+Math.round(done/info.size*100)+'%')
-          const resp = await fetch(url, {cache:attempt ? 'reload' : 'default',signal:AbortSignal.timeout(45000)})
-          if (!resp.ok) throw Error('Network')
-          const data = new Uint8Array(await resp.arrayBuffer())
-          if (data.length !== Math.min(info.size-start,info.chunk)) throw Error('Incomplete')
-          bytes.set(data,start)
-          done += data.length
-          report()
-          return
-        } catch (error) {
-          if (attempt === 2) throw error
+      const url='game-'+index+'.bin?v='+encodeURIComponent(version)
+      const start=index*info.chunk
+      const size=Math.min(info.chunk,info.size-start)
+      for(let attempt=0;attempt<3;attempt++){
+        const controller=new AbortController()
+        let timer
+        function arm(){
+          clearTimeout(timer)
+          timer=setTimeout(()=>controller.abort(),45000)
         }
+        try{
+          if(attempt)report(true)
+          const offset=received[index]
+          const headers=offset?{Range:'bytes='+offset+'-'}:{}
+          arm()
+          const res=await fetch(url,{cache:attempt?'reload':'default',headers,signal:controller.signal})
+          if(res.status===200)received[index]=0
+          else if(res.status!==206 || res.headers.get('Content-Range')!=='bytes '+offset+'-'+(size-1)+'/'+size){
+            received[index]=0
+            throw Error('Invalid range')
+          }
+          const append=data=>{
+            if(received[index]+data.byteLength>size)throw Error('Incomplete')
+            bytes.set(data,start+received[index])
+            received[index]+=data.byteLength
+            arm()
+            report()
+          }
+          if(res.body?.getReader){
+            const reader=res.body.getReader()
+            try{
+              for(;;){
+                const {value,done}=await reader.read()
+                if(done)break
+                if(value?.byteLength)append(value)
+              }
+            }finally{reader.releaseLock()}
+          }else append(new Uint8Array(await res.arrayBuffer()))
+          if(received[index]!==size)throw Error('Incomplete')
+          return
+        }catch(error){
+          controller.abort()
+          if(received[index]>=size)received[index]=0
+          if(attempt===2 || navigator.onLine===false)throw error
+        }finally{clearTimeout(timer)}
       }
     }
-    show('正在加载村庄 · 0%')
-    const count = Math.ceil(info.size/info.chunk)
-    for (let i = 0; i < count; i += 3) {
-      const group = Array.from({length:Math.min(3,count-i)}, (_,j) => part(i+j))
-      const result = await Promise.allSettled(group)
-      if (result.some(p => p.status === 'rejected')) { clearTimeout(slow); throw Error('Download') }
+    report()
+    let next=0,failed=false
+    async function work(){
+      while(next<count && !failed){
+        try{await part(next++)}catch{failed=true}
+      }
     }
-    clearTimeout(slow)
+    await Promise.all([work(),work()])
+    if(failed)throw Error('Download')
     return bytes
   }
 
