@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#182720">
   <meta name="referrer" content="no-referrer">
-  <link rel="manifest" href="manifest.webmanifest?v=213">
+  <link rel="manifest" href="manifest.webmanifest?v=213i">
   <link rel="icon" href="icon.png?v=213">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=213">
   <meta name="apple-mobile-web-app-title" content="Seasons">
@@ -13,9 +13,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SEASONS IN THE COUNTRYSIDE</title>
-  <link rel="preload" as="image" href="cover.png?v=21">
+  <link rel="preload" as="image" href="cover.png?v=21" media="(pointer:fine)">
   <style>
     * { box-sizing:border-box }
+    :root { --scene:url("cover.png?v=21") }
+    @media (pointer:coarse) { :root { --scene:url("icon.png?v=213") } }
     body {
       margin:0; color:#fff9e9; background:#182720;
       font:16px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -29,7 +31,7 @@
       background:
         linear-gradient(90deg,rgba(11,25,20,.94),rgba(16,29,22,.79) 28%,rgba(23,34,25,.32) 53%,transparent 80%),
         linear-gradient(0deg,rgba(18,25,15,.36),transparent 45%),
-        url("cover.png?v=21") 54% center/cover no-repeat;
+        var(--scene) 54% center/cover no-repeat;
     }
     header, form { width:min(100%,25rem) }
     header { text-shadow:0 2px 18px #10191270 }
@@ -81,11 +83,11 @@
       main {
         align-items:center; justify-content:space-between; padding-inline:7vw;
         padding-top:max(6svh,env(safe-area-inset-top)); padding-bottom:max(5svh,env(safe-area-inset-bottom));
-        gap:14svh;
+        gap:clamp(12px,7svh,72px);
         background:
           linear-gradient(180deg,rgba(12,26,23,.86),rgba(16,34,29,.42) 24%,transparent 42%),
           linear-gradient(0deg,#101e19 0%,rgba(15,29,24,.83) 29%,transparent 56%),
-          url("cover.png?v=21") 59% center/cover no-repeat;
+          var(--scene) 59% center/cover no-repeat;
       }
       .crest { width:58px; margin-bottom:10px }
       h1 { font-size:min(17vw,5.12rem) }
@@ -102,7 +104,16 @@
       input { padding-block:10px }
       #hint { min-height:1.8rem; padding-top:4px }
     }
-    #installHelp { font-size:12px; margin:6px 0 0; color:#f6e0af; text-align:center }
+    #installHelp { font-size:12px; margin:5px 0 0; color:#f6e0af; text-align:center }
+    .import { display:flex; align-items:center; justify-content:center; margin-top:6px; gap:8px }
+    .import button { display:flex; align-items:center; justify-content:center; gap:9px; min-height:42px; padding:8px 16px; border-radius:12px; border:1px solid #fffc; background:#142921b8; font-weight:600; font-size:14px }
+    .import button[hidden] { display:none }
+    .import #discard { padding-inline:11px; font-weight:400 }
+    @media(max-height:450px) and (orientation:landscape){
+      main {gap:6px}
+      #hint:empty {min-height:0;padding-top:0}
+      .import {margin:4px 0}
+    }
     @media (max-height:360px) and (orientation:landscape) {
       .crest {width:32px}
       h1 {font-size:1.8rem}
@@ -135,6 +146,14 @@
         </button>
       </div>
       <button type="submit" id="go" disabled>准备中…</button>
+      <div class="import">
+        <input id="resourceFile" type="file" hidden>
+        <button type="button" id="importPack">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+          <span>导入离线包</span>
+        </button>
+        <button type="button" id="discard" hidden>取消</button>
+      </div>
       <span id="hint" role="status" aria-live="polite" aria-atomic="true">正在准备游戏入口…</span>
       <noscript>请在 Safari 中启用 JavaScript 后打开游戏。</noscript>
       <p class="save">
@@ -143,7 +162,7 @@
         </svg>
         <span id="storageState">存档保存在本机</span>
       </p>
-      <p id="installHelp" hidden>Safari 分享 → 添加到主屏幕 → 作为网页 App 打开</p>
+      <p id="installHelp" hidden>先用 Safari 添加到主屏幕，再从图标打开并导入。</p>
     </form>
   </main>
   <script type="application/json" id="gameVersion">@@ENTRY@@</script>

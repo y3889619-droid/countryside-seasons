@@ -2,11 +2,13 @@
 importScripts('./offline.js?v=212')
 // Bump the shell name when changing any file in this list. The village has its own version.
 const prefix = 'countryside-seasons-shell-'
-const name = prefix + '213-1'
+const name = prefix + '213-2'
 const scope = self.registration.scope
 const asset = path => new URL(path, scope).href
 const index = asset('index.html')
-const files = [index, ...['cover.png?v=21','icon.png?v=213','icon-180.png?v=213','manifest.webmanifest?v=213'].map(asset)]
+// A large desktop-only background must not block offline installation on phones.
+const files = [index, ...['icon.png?v=213','icon-180.png?v=213','manifest.webmanifest?v=213i'].map(asset)]
+const pages = new Set([scope, index, asset('iphone.html'), asset('play.html'), asset('install.html')])
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -41,7 +43,18 @@ self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return
   const path = request.url.split('?')[0]
-  const url = (path === scope || path === index || path === asset('iphone.html') || path === asset('play.html')) ? index : request.url
+  const url = pages.has(path) ? index : request.url
+  if (url === asset('cover.png?v=21')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(name).catch(()=>null)
+      const hit = await cache?.match(request).catch(()=>null)
+      if (hit) return hit
+      const res = await fetch(request)
+      if (res.ok && cache) await cache.put(request,res.clone()).catch(()=>{})
+      return res
+    })())
+    return
+  }
   if (!files.includes(url)) return
   event.respondWith((async () => {
     try {
