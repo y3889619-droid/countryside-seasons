@@ -159,9 +159,32 @@ function createRoomPets(T,room,cat,free){
     buildPet('黑白猫',1,[[.48,1.37,1.5],[-.84,1.5,3.3],[.35,1.88,.7],[1.13,1.43,2.8]],.43,.97),
     buildPet('戴红项圈的小黄狗',2,[[1.466,-2.317,0],[1.416,-1.21,1.7],[2.34,-1.355,2.1],[1.467,-.88,.6],[1.454,.97,3.4],[1.36,.56,.7]],.82,1)
   ]
+  const tabby={root:cat,index:3}
+  let answerAt=0
+  // The walking pets and the cat on the kang take turns greeting the
+  // listener. Leave hand-initiated purrs and the entire sleep sequence alone.
+  function greet(p,time,state){
+    const o=p.root.position,x=room.position.x+o.x,y=-room.position.z-o.z
+    const d=hypot(x-state.x,y-state.y)
+    if(!Number.isFinite(d)||d>2.95){p.noticeAt=null;return}
+    if(d>2.34||!state.sound||state.mode==='map')return
+    if(state.action==='nap'||state.action==='pet'||p.rub>0){
+      answerAt=max(answerAt,time+1.8)
+      return
+    }
+    if(p.noticeAt==null)p.noticeAt=time+.38+.21*p.index
+    if(time<answerAt||time<p.noticeAt||time<(p.spokeAt??-30)+9)return
+    const night=state.hour<6||state.hour>=21
+    if(night&&d>1.34)return
+    p.spokeAt=time;p.noticeAt=time+21+9*Math.random()
+    answerAt=time+3.3+2*Math.random()
+    state.sound(p.dog?'whine':'meow',x,y,(p.dog?.52:p===tabby?.78:.67)*(night?.56:1))
+  }
   sphere.dispose();cone.dispose()
   function enter(){
+    tabby.noticeAt=null
     for(const p of pets){
+      p.noticeAt=null
       const [x,y,wait]=p.route[0]
       p.root.position.set(x,0,-y);p.root.rotation.y=p.dog?PI:p.index?-.23:1.1
       p.next=1;p.wait=wait;p.phase=0;p.activity=0;p.rub=0
@@ -173,6 +196,7 @@ function createRoomPets(T,room,cat,free){
   }
   function tick(dt,time,state={}){
     const step=min(.1,max(0,dt))
+    greet(tabby,time,state)
     for(const p of pets){
       const {root,body,head,ears,eyes,legs,tail,dog}=p
       const t=time+2.61*p.index,position=root.position
@@ -180,6 +204,7 @@ function createRoomPets(T,room,cat,free){
       const dx=x-position.x,dz=-y-position.z,dist=hypot(dx,dz)
       let motion=0
       p.wait=max(0,p.wait-step);p.rub=max(0,p.rub-step)
+      greet(p,time,state)
       if(!p.wait&&dist>.003){
         const delta=atan2(dx,dz)-root.rotation.y
         const turn=atan2(sin(delta),cos(delta)),limit=step*(dog?3.7:4.4)

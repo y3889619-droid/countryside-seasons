@@ -16,7 +16,7 @@
     if(safeStart)return
     try{
       g.car=transit.position();g.vehicle=transit.fleet.id
-      const data=trip?{...g,x:g.car.x,y:g.car.y,yaw:g.car.yaw,area:land.area(g.car.x,g.car.y),dock:'',inTransit:true}:g
+      const data=trip?{...g,x:g.car.x,y:g.car.y,yaw:g.car.yaw,area:land.area(g.car.x,g.car.y),dock:'',inTransit:true}:jumpSave()
       localStorage.setItem(KEY,JSON.stringify(data))
     }catch{storage=false}
   }
@@ -78,10 +78,10 @@
   const roomDoors=[
     ['study',-3.651,6.54,-3.651,7.55],['guest',.388,6.54,.388,7.55],
     ['grain',6.044,6.67,6.044,7.66],['tools',7.24,6.67,7.24,7.66],
-    ['suite',8.464,3.697,9.24,3.697],['parlor',-1.83,3.79,-1.83,2.84]
+    ['suite',8.464,3.402,9.45,3.402],['parlor',-1.83,3.79,-1.83,2.84]
   ].map(([key,x,y,a,b])=>({...spot('room-'+key,x,y,a,b,1.64,Math.atan2(a-x,y-b)),roomKey:key,label:'进'+roomLabels[key].split(' · ')[0]}))
   farm.actions.push(...roomDoors)
-  const kitchenEntry={...spot('kitchen',8.75,-.86,9.68,-.784,1.67,Math.PI/2),label:'进厨房',roomKey:'kitchen'}
+  const kitchenEntry={...spot('kitchen',8.52,-.9,9.68,-.9,1.67,Math.PI/2),label:'进厨房',roomKey:'kitchen'}
   roomDoors.push(kitchenEntry)
   farm.actions.push(kitchenEntry,{...spot('sluice',0,-6.35,0,-6.69,.54,0),label:'田头分水闸'})
   for(const a of farm.actions)if(['bankpotato','bankcorn','potato','corn','sluice'].includes(a.id)){
@@ -140,7 +140,7 @@
   function ok(x,y){
     if(inside())return indoor.free(x,y)
     if(transit.fleet.blocked(x,y,.22))return false
-    if(!land.free(x,y)||!settlements.free(x,y,.22)||!gardens.free(x,y,.23)||blossoms.free?.(x,y,.23)===false)return false
+    if(!land.free(x,y)||!settlements.free(x,y,.22)||!gardens.free(x,y,.23)||blossoms.free?.(x,y,.23)===false||!hillsides.free(x,y,.23))return false
     const c=transit.position(),dx=x-c.x,dy=y-c.y
     if(dx*dx+dy*dy>4.9)return true
     const co=Math.cos(c.yaw),sn=Math.sin(c.yaw)
@@ -249,7 +249,7 @@
     toast(p.label+(q.open?'已打开，走到槽边按 E 喂养':q.sheepOut?'正在收群，牲畜回来后自动关门':'正在关门'),2.1)
   }
   function choose(q){
-    if(mode!=='play'||job)return
+    if(mode!=='play'||job||jumpBusy())return
     if(q.ridge)return workHere(q.ridge.crop,q.ridge.source,q.ridge)
     if(q.sacks)return q.bag&&canLift(q.bag)?loadOne(q.bag):openHaul()
     if(q.garage)return openGarage()
@@ -263,6 +263,7 @@
     else openPanel(op.length||q.id==='corn'||q.id==='potato'?'ops':'stock')
   }
   function requestOp(id){
+    if(jumpBusy())return
     if(id.startsWith('harvest-'))return startHand(id.slice(8),'home')
     if(id==='sleep'&&home())return homeAction('nap')
     const t=operations.find(t=>t.id===id)
@@ -289,12 +290,12 @@
     const q=findSpot(id);return q?[q.x-9000,q.y-9000,.87,.94,-2,1]:null
   }
   function begin(t,resumeSeat=false){
-    if(!t||job)return
+    if(!t||job||jumpBusy())return
     cancel()
     if(t.penDoor)return handleGate(t.penDoor)
     if(t.npc)return converse(t.npc)
     if(t.destination)return board(t.destination,t.guest)
-    if(t.id==='inside'||t.id==='out'){if(t.id==='inside')selectHomeRoom(t.roomKey||'main');switchRoom(t.id==='inside');if(t.nextRoomOp)requestOp(t.nextRoomOp);return}
+    if(t.id==='inside'||t.id==='out')return startDoor(t)
     job=t;actionT=0
     if(['nap','pet'].includes(t.id))beginCat()
     else if(isSeat(t.id))beginSeat(resumeSeat)

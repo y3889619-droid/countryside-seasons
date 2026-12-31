@@ -39,7 +39,7 @@
     root.rotation.y=g.yaw
     barriers=site().blocks
     environment();setCam(!enter&&key!=='main'?1:0);if(!enter&&key!=='main'){az=doorSpot.dir-Math.PI;pitch=.41;distance=3.4;if(key==='kitchen'){az=-.71;pitch=.23;distance=2.8}}refresh();save();sync()
-    camFollow(1,true)
+    if(!doorBusy())camFollow(1,true)
     toast(enter?roomLabels[key]+(key==='main'?' · 靠近炕沿或沙发休息':key==='kitchen'?' · 到灶台做饭':''):'回到自家农院',2)
   }
   function door(){
@@ -124,7 +124,7 @@
       heat:g.heat,kang:g.kang,cooking:job?.id==='cook',action:job?.id||'',phase:actionT,inside:inside(),
       tvOn:!!g.tvOn,joinSeat:job?.together?job.id:''}
     lamps.tick(dt,elapsed,state)
-    sounds.tick({...state,driving:!!trip,vehicle:transit.fleet.id,speed:trip?.speed||0,gas:keys.has('w')||touchGas.size>0,river:!inside()&&valley.lakeside(p.x,p.y)},elapsed)
+    sounds.tick({...state,panAngle:Math.atan2(-camera.matrixWorld.elements[2],camera.matrixWorld.elements[0]),sealed:cockpit.sealed(),step:jumpBusy()||job||chatting||outing?0:moveSpeed,driving:!!trip,vehicle:transit.fleet.id,speed:trip?.speed||0,gas:!footBrake()&&(keys.has('w')||touchGas.size>0),river:!inside()&&valley.lakeside(p.x,p.y)},elapsed)
     if(inside()){
       if(g.houseFire!==g.day)dailyHearth()
       indoor.tick(dt,elapsed,state);familyFrame(dt,elapsed,state);indoor.cutaway(camera)
@@ -133,10 +133,10 @@
       const focusState=mode==='map'?{...state,x:controls.target.x,y:-controls.target.z,range:controls.getDistance()}:state
       fieldEdges.tick(focusState);hillsides.tick(dt,elapsed,focusState)
       byres.tick(dt,elapsed,focusState);threshing.tick(dt,elapsed,focusState)
-      valley.tick(dt,elapsed,state);gardens.tick(dt,elapsed,state);blossoms.tick(dt,elapsed,focusState);settlements.tick(dt,elapsed,focusState)
+      valley.tick(dt,elapsed,state);gardens.tick(dt,elapsed,state);blossoms.tick(dt,elapsed,focusState,hillsides);settlements.tick(dt,elapsed,focusState)
       fauna.tick(dt,elapsed,focusState)
     }
-    tracks.tick(dt,state,p.yaw,!!outing||inside()||chatting||testSky||paused,g.cleared===g.day,g.yardClear)
+    tracks.tick(dt,state,p.yaw,jumpBusy()||!!outing||inside()||chatting||testSky||paused,g.cleared===g.day,g.yardClear)
     const heightText=inside()?'炉火 '+Math.round(g.heat)+'% · 炕温 '+Math.round(g.kang)+'%':'海拔约 '+Math.round(homeAltitude+p.z)+' m'
     if($('#elevation').textContent!==heightText)setText('#elevation',heightText)
   }

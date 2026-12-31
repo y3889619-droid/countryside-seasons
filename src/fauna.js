@@ -203,6 +203,41 @@ function createFauna(THREE,scene,world,ground,valley){
     if((cooldown.get(name)??-1)>clock||dist(x,y)>70||S.mode==='map')return
     cooldown.set(name,clock+delay)
     S.sound?.(name,x,y,gain)
+    return true
+  }
+  // Keep the timing on each actor. A neighbour may answer once after a pause,
+  // but an entire flock cannot start calling on the same frame. No timers
+  // survive a teleport, a pause, or a change from daylight to a quiet night.
+  const answers=new Map()
+  let nextVoice=0
+  function voice(a,name,x,y,gain,period,ready,range,approach=0){
+    if(S.mode==='map'||!S.sound||late||(S.hour??12)<5.15)return
+    const d=dist(x,y)
+    if(d>approach+1.4)a.greeted=false
+    if(d>range)return
+    if(approach&&d<approach&&!a.greeted){
+      a.greeted=true
+      a.greetUntil=clock+2.5
+    }
+    const greet=clock<a.greetUntil
+    if(!ready&&!greet)return
+    if(a.voiceAt===undefined){
+      a.voiceAt=clock+.19+rnd(3.14*x+y+clock)*(greet?.68:2.1)
+      return
+    }
+    if(clock<a.voiceAt||clock<nextVoice)return
+    const reply=answers.get(name)
+    const echo=reply&&clock<reply.until&&reply.source!==a&&hypot(reply.x-x,reply.y-y)<18
+    if(!echo&&(cooldown.get(name)??-1)>clock)return
+    const jitter=rnd(x*13.7+y*2.8+clock)
+    if(!echo)cooldown.set(name,clock+period*(.35+.19*jitter))
+    if(!echo&&jitter>.43&&name!=='whine'){
+      answers.set(name,{source:a,x,y,until:clock+2.84})
+    }else answers.delete(name)
+    nextVoice=clock+(echo?1.72:1.08)+.64*jitter
+    a.voiceAt=clock+period*(.92+.56*jitter)
+    a.greetUntil=0
+    S.sound(name,x,y,gain*(echo?.69:1)*(.89+.18*jitter))
   }
   function nearby(o,x,y,limit=52,shadow=17){
     const d=dist(x,y)
@@ -405,6 +440,7 @@ function createFauna(THREE,scene,world,ground,valley){
     const free=!rest&&!bark&&!stride
     const curious=bout(a,free,1.64,2.85)*(free?1:0)
     const shake=rough||a.variant?curious:0,tilt=curious-shake
+    if(!rest&&!bark&&clock>barkEnd+2)voice(a,'whine',a.x,a.y,.49,19,tilt>.44,5.6,1.67)
     counts.dog=bark?'吠叫':rest?'休息':stride?'散步':shake?'甩头':tilt?'歪头打量':d<2.6?'警戒':'守院'
     site(o,a.x,a.y,a.yaw,false,.002)
     shade(o,.247,.46,.006)
@@ -513,7 +549,11 @@ function createFauna(THREE,scene,world,ground,valley){
       const preen=h.variant?pause:0,scratch=pause-preen
       const peck=(1-pause)*(1-rest)*(1-w)*soft(sin(t*(h.duck?4.18:5.43)+.44*sin(6*t)),.02,.93)
       if(peck>.73)counts.foraging++
-      if(h.duck&&n===3&&!shelter&&sin(t*1.41)>.86)call('duck',h.x,h.y,.48,11.7)
+      if(!shelter){
+        const engaged=peck>.53||scratch>.48||h.duck&&sin(t*1.41)>.86
+        voice(h,h.duck?'duck':'hen',h.x,h.y,h.duck?.56:.61,h.duck?21:13,engaged,18,2.82)
+        if(h.duck&&scratch>.69&&d<6.5)call('wing',h.x,h.y,.38,5.8)
+      }
       o.position.set(h.x,floorY+(h.duck?size*(.19-.074*rest):.001),-h.y)
       o.rotation.set(0,h.yaw,h.duck?.052*w*sin(h.step):0,'YXZ')
       shade(o,h.duck?.19:.163,h.duck?.31:.251,floorY)
@@ -607,7 +647,10 @@ function createFauna(THREE,scene,world,ground,valley){
       a.drink=lerp(a.drink,thirst&&a.x>7.38&&cos(a.yaw)<-.85?1:0,1-exp(-dt*2))
       const floorZ=site(o,a.x,a.y,a.yaw,true,.001)
       shade(o,.57*k,1.17*k,floorZ)
-      if(i===0&&meal&&!S.yardFed&&sin(clock*.38)>.7)call('moo',a.x,a.y,.86,15.4)
+      const hungry=meal&&!S.yardFed
+      if(a.drink<.2)voice(a,'moo',a.x,a.y,hungry?.95:.64,hungry?19:39,
+        hungry&&(i===0&&sin(clock*.38)>.7||graze<.19)||!hungry&&graze<.1&&sin(.63*t)>.88,38,3.1)
+      if(d<6&&graze>.75&&a.drink<.14&&!late)call('graze',a.x,a.y,.45,3.8)
       if(a.drink>.9&&S.yardWater)call('splash',a.x,a.y,.39,13)
       if(clock<a.next)continue
       a.next=clock+(d>32?.44:d>16?.146:.055)
@@ -684,7 +727,12 @@ function createFauna(THREE,scene,world,ground,valley){
       if(doze>.55)counts.sleeping++
       if(a.drink)counts.drinking++
       if(nibble>.5)counts.feeding++
-      if(meal&&front&&nibble<.3&&sin(t*.87)>.67)call('moo',a.x,a.y,.93,13.9)
+      if(doze<.14&&!a.drink){
+        const hungry=meal&&!S.feed
+        voice(a,'moo',a.x,a.y,hungry?.98:.57,hungry?18:44,
+          front&&nibble<.3&&sin(t*.87)>(hungry?.51:.93),34,3.5)
+        if(d<6.5&&nibble>.71&&!late)call('graze',a.x,a.y,.53,3.8)
+      }
       if(clock<a.next)continue
       a.next=clock+(far?.39:d>14?.138:.066)
       const walk=a.move
@@ -941,7 +989,12 @@ function createFauna(THREE,scene,world,ground,valley){
       }
       if(rest){counts.sleeping++;neck=.51+.039*sin(t*.95)}
       if(!drink&&neck>1)counts.feeding++
-      if(meal&&(n===2||n===6)&&sin(1.8*t)>.62)call('baa',a.x,a.y,fold.fed?.45:.89,9.35)
+      if(!rest&&!drink&&!fight){
+        const hungry=meal&&!fold.fed
+        voice(a,'baa',a.x,a.y,hungry?.94:fold.fed?.52:.69,hungry?13:28,
+          neck<.64&&sin(1.8*t)>(hungry?.51:.92),29,2.92)
+        if(r<5.6&&(neck>1||eating))call('graze',a.x,a.y,.37,3.5)
+      }
       a.walk=lerp(a.walk,clamp(stride/max(dt,.001)*1.65),1-exp(-11*dt));a.beat+=stride*11.3
       a.sit=lerp(a.sit,rest,1-exp(-2.9*dt))
       a.graze=lerp(a.graze,neck,1-exp(-dt*(fight?13:5)))
@@ -1124,7 +1177,10 @@ function createFauna(THREE,scene,world,ground,valley){
       if(a.flush!=null){
         const prev=a.flush
         a.flush+=dt
-        if(prev<.74&&a.flush>=.74)call('bird',a.x,a.y,.85,3)
+        if(prev<.74&&a.flush>=.74){
+          call('pheasant',a.x,a.y,.92,3.2)
+          call('wing',a.x,a.y,.84,1.26)
+        }
         const t=clamp((a.flush-.74)/2.72)
         wing=pulse(t,0,.084,.92,1)
         run=1-wing
@@ -1160,6 +1216,7 @@ function createFauna(THREE,scene,world,ground,valley){
       if(!isFinite(d))continue
       if(!a.jump&&(d<4.5||clock>a.next)&&(!late||d<3.5)){
         a.jump=true;a.t=0
+        if(d<4.5&&clock>=(a.stampAt??0)&&call('hare',a.x,a.y,.87,.63))a.stampAt=clock+2.84
         a.yaw=d<4.5?atan2(a.x-S.x,S.y-a.y):a.yaw+1.98*sin(clock+a.n)
         if(hypot(a.x-a.X,a.y-a.Y)>3.7)a.yaw=atan2(a.X-a.x,a.y-a.Y)
         a.len=d<4.5?1.12:.59+.27*rnd(clock)
@@ -1296,7 +1353,7 @@ function createFauna(THREE,scene,world,ground,valley){
         rig(4+j,0,-.04,-.04,0,0,0,0,.063*w*max(0,sin(k)),.091*w*cos(k))
       }
       rig(0)
-      if(!n&&!shelter&&sin(1.916*t)>.94)call('goose',a.x,a.y,.46,13.6)
+      if(!shelter)voice(a,'goose',a.x,a.y,.62,23,peck>.63||sin(1.916*t)>.94,28,3.25)
     }
   }
   const river=region?null:valley.center
@@ -1333,8 +1390,11 @@ function createFauna(THREE,scene,world,ground,valley){
   }
   let swimTime=0
   function swimming(){
-    swimTime+=dt*(rough?.53:1)
-    for(const {x,y,r,k,kind,birds} of schools){
+    // Keep wing tips and ripples in the current as the ice shelf advances.
+    const cold=valley.iceCover?.()||0
+    swimTime+=dt*(rough?.53:1)*(1-.27*cold)
+    for(const {x,y,r:reach,k,kind,birds} of schools){
+      const r=reach*(1-.18*cold)
       const enabled=(season!=='冬'||kind||k===0)&&(!region||Number.isFinite(valley.water(x,y)))
       if(enabled)counts[kind?'geese':'ducks']+=birds.length
       if(!enabled||S.mode==='map'||region&&dist(x,y)>64+r){
@@ -1342,8 +1402,8 @@ function createFauna(THREE,scene,world,ground,valley){
         continue
       }
       for(const a of birds){
-        const j=a.n,rate=region?(kind?.76:.93)/r:(kind?.135:.169)
-        const t=swimTime*rate+x*.53-(region?clamp(3.2/r,.25,.92):kind?.58:.49)*j
+        const j=a.n,rate=region?(kind?.76:.93)/reach:(kind?.135:.169)
+        const t=swimTime*rate+x*.53-(region?clamp(3.2/reach,.25,.92):kind?.58:.49)*j
         const width=region?r*.69:1.61
         const cx=x+r*sin(t),cy=(region?y:river(cx))+width*cos(t)
         const surface=valley.water(cx,cy)
@@ -1363,6 +1423,8 @@ function createFauna(THREE,scene,world,ground,valley){
         if(d<33){
           const dip=pulse(((clock+3.3*j+x*2+100)%15+15)%15,3,4.2,4.5,5.24)
           const fluff=bout(a,!rough&&!late&&dip<.1,1.65,8)*(1-dip)
+          if(fluff>.74&&d<11)call('wing',cx,cy,.51,5.2)
+          if(dip>.91&&d<9&&!late)call('splash',cx,cy,.31,4.75)
           a.rig(1,0,.102,.116,(kind?1.55:1.47)*dip+.075*sin(clock*2.47+j)-.19*fluff,.26*sin(t*4+j))
           for(let i=0;i<2;i++){
             const side=i?-1:1,spread=side*fluff*(.54+.29*sin(14*clock+j))
@@ -1370,7 +1432,7 @@ function createFauna(THREE,scene,world,ground,valley){
           }
           a.rig(0)
         }
-        if(j===0&&!late&&sin(t*3)>.91)call(kind?'goose':'duck',cx,cy,.72,8.9)
+        if(!rough)voice(a,kind?'goose':'duck',cx,cy,.72,19,sin(t*3)>.76,38,5.45)
       }
     }
   }
@@ -1421,7 +1483,9 @@ function createFauna(THREE,scene,world,ground,valley){
         const lift=.24+beat*.85*(1-.74*glide)
         f.rig(1,0,.102,.104,kind===1||migrating?1.22:.75)
         f.rig(2,.065,.087,0,0,0,lift);f.rig(3,-.065,.087,0,0,0,-lift);f.rig(0)
-        if(i===0&&sin(t*2)>.85)call(song?'bird':kind===0?'duck':'goose',cx,cy,.36,11)
+        const voiceName=migrating?'honk':song?'bird':kind===0?'duck':'goose'
+        voice(f,voiceName,cx,cy,migrating?.88:song?.49:.39,migrating?16:song?14:26,
+          migrating?i%3===0:sin(t*2+.71*i)>.85,migrating?62:31)
       }
     }
     function ceilPair(i){return floor((i+1)*.5)}
@@ -1430,7 +1494,7 @@ function createFauna(THREE,scene,world,ground,valley){
     S=state
     dt=clamp(delta||0,0,.24)
     clock+=dt
-    rough=/大雨|雷雨|冰雹|大雪|沙尘|大风/.test(S.w?.type||'')
+    rough=/大雨|雷雨|雷暴|冰雹|大雪|沙尘|大风/.test(S.w?.type||'')
     const hour=S.hour??11
     meal=hour>=7&&hour<9.8||hour>=11.5&&hour<13.2||hour>=17&&hour<19.6
     late=hour>=(S.cal?.season==='冬'?17.9:19.3)

@@ -1,4 +1,14 @@
 // Willowbank. East/north coordinates in metres, Y-up in Three.
+// Freeze-up and thaw follow the solar terms. One cold night can ice the
+// margins but does not seal up a deep pool in summer.
+function basinIce(term,weather={},snow=0){
+  const clamp=n=>Math.min(1,Math.max(0,n))
+  const ramp=x=>{const u=clamp(x);return u*u*(3-2*u)}
+  const cover=term>=12?ramp((term-17.7)/3.22):1-ramp((term-.18)/3.03)
+  const mean=.62*(weather.low??-2)+.38*(weather.high??7)
+  const frost=clamp((.5-mean)/12+.16*clamp(snow/42))
+  return clamp(cover*(.89-.32*clamp(mean/15))+.13*frost)
+}
 function createValley(THREE,scene,world){
   const T=THREE,{floor,round,abs,min,max,sqrt,hypot,PI,cos,sin}=Math;
   const clamp=(x,a=0,b=1)=>min(b,max(a,x));
@@ -585,13 +595,13 @@ function createValley(THREE,scene,world){
   `;
 
   const liquid=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.26});
-  liquid.customProgramCacheKey=()=> 'meadow_Gully_Water_6';
+  liquid.customProgramCacheKey=()=> 'meadow_Gully_Water_8';
   liquid.onBeforeCompile=s=>{
     Object.assign(s.uniforms,values);
-    s.vertexShader='varying vec3 vFlow;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying vec4 vFlow; attribute float basinDepth,openLead;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      vFlow=vec3(uv,position.y);`);
-    s.fragmentShader=uniforms+'varying vec3 vFlow;\n'+noise+s.fragmentShader.replace(
+      vFlow=vec4(uv,basinDepth,openLead);`);
+    s.fragmentShader=uniforms+'varying vec4 vFlow;\n'+noise+s.fragmentShader.replace(
       '#include <color_fragment>',`
       #include <color_fragment>
       float t=streamFX.x*(.79+.43*streamFX.y);
@@ -613,29 +623,95 @@ function createValley(THREE,scene,world){
       riverbed+=vec3(.29,.336,.354)*(reflection*.62+foam);
       riverbed=mix(riverbed,mix(vec3(.005,.083,.043),vec3(.083,.068,.032),min(1.,streamFX.y*.28))*
               (.75+.48*fieldNoise(p*.026)),farMix*.96);
-      float ice=farmWeather.w*smoothstep(.21,.49,rim+.38*ripple);
-      diffuseColor.rgb=mix(riverbed,vec3(.53,.634,.657),ice);
+      // Shallow coves retain a shelf of ice as the darker channel opens.
+      // Cracks are stationary in world space, independent of wave speed.
+      float ice=0.;
+      if(farmWeather.w>.005){
+        float margin=1.-smoothstep(.14,2.96,vFlow.z+.125*streamFX.y);
+        float cell=fieldNoise(p*.32);
+        float fleck=fieldNoise(p*3.71);
+        float shelf=.21+.87*farmWeather.w+.24*margin+.32*(cell-.5)+.088*(fleck-.5);
+        // A rough stationary lip between the moving current and the ice.
+        float lead=vFlow.w+3.4*(cell-.5)+1.14*(fleck-.5);
+        shelf=min(shelf,.798-.082*lead);
+        ice=smoothstep(.77,.824,shelf);
+        float line=abs(.49-fieldNoise(p*1.83+.6*cell));
+        float crack=(1.-smoothstep(.008,.029,line))*(1.-farMix);
+        vec3 glaze=mix(vec3(.207,.361,.415),vec3(.697,.792,.779),
+          clamp(.46*cell+.27*fleck+.46*farmWeather.y+.17*margin+.16*crack,0.,1.));
+        glaze*=1.-.41*crack;
+        riverbed=mix(riverbed,glaze,ice);
+        riverbed+=vec3(.139,.202,.195)*(1.-smoothstep(.007,.051,abs(shelf-.798)));
+      }
+      diffuseColor.rgb=riverbed;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.53+.25*farmWeather.y,ice);
     `).replace('#include <opaque_fragment>',`
       float fres=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.4);
       vec3 skyColor=vec3(.34,.49,.59)*streamFX.w*(.69+.28*swirl+.16*chop);
-      outgoingLight=mix(outgoingLight,skyColor,.092+.59*fres);
+      outgoingLight=mix(outgoingLight,skyColor,(.092+.59*fres)*(1.-.82*ice));
       #include <opaque_fragment>`);
   };
 
   // The mesh occupies the measured basin. The terrain itself cuts the irregular water edge.
-  const wPos=[],wUv=[],wIdx=[],flows=[]
+  const wPos=[],wUv=[],wIdx=[],wDepth=[],flows=[],poolVertices=new Map()
+  function waterVertex(i,j){
+    const k=i+j*n,existing=poolVertices.get(k)
+    if(existing!==undefined)return existing
+    const index=wDepth.length
+    poolVertices.set(k,index)
+    wPos.push(axis[i],high,-axis[j]);wUv.push(axis[i]*.63,axis[j]*.164)
+    wDepth.push(high-z(k))
+    return index
+  }
   for(let j=locate(-530);j<locate(195);j++)for(let i=locate(-600);i<locate(402);i++){
     const x=axis[i],y=axis[j],k=i+j*n
     if(min(z(k),z(k+n),z(k+1),z(k+n+1))>high+.46)continue
     if(!nearPool((x+axis[i+1])/2,(y+axis[j+1])/2))continue
     poolCells.add(k)
-    const start=wPos.length/3
-    for(const [u,v] of [[i,j],[i+1,j],[i+1,j+1],[i,j+1]]){
-      wPos.push(axis[u],high,-axis[v]);wUv.push(axis[u]*.63,axis[v]*.164)
-    }
-    wIdx.push(start,start+1,start+2,start,start+2,start+3)
+    const a=waterVertex(i,j),b=waterVertex(i+1,j),c=waterVertex(i+1,j+1),d=waterVertex(i,j+1)
+    wIdx.push(a,b,c,a,c,d)
   }
   const sheet=new T.BufferGeometry();attr(sheet,'position',wPos,3);attr(sheet,'uv',wUv,2);sheet.setIndex(wIdx);
+  attr(sheet,'basinDepth',wDepth,1)
+  // Shared nodes keep both banks of each lead continuous. Precompute the
+  // current once, including the exact pools used by the swimming flocks.
+  const lead=new T.BufferAttribute(new Float32Array(wDepth.length).fill(-6),1)
+  sheet.setAttribute('openLead',lead)
+  function openPool(x,y,r){
+    const right=locate(x+r+6),top=locate(y+r+6),left=locate(x-r-6)
+    let changed=false
+    for(let j=locate(y-r-6);j<=top;j++)for(let i=left;i<=right;i++){
+      const index=poolVertices.get(i+n*j)
+      if(index===undefined)continue
+      const depth=r-sqrt((axis[i]-x)**2+(axis[j]-y)**2)
+      if(depth>lead.array[index]+.001){lead.array[index]=depth;changed=true}
+    }
+    return changed
+  }
+  function channel(path){
+    for(let j=1;j<path.length;j++){
+      const [x,y]=path[j-1],[u,v]=path[j],steps=Math.ceil(hypot(u-x,v-y)/3.5)
+      for(let i=0;i<steps;i++)openPool(mix(x,u,i/steps),mix(y,v,i/steps),7.7+1.65*sin(j*3+i*.34))
+    }
+  }
+  channel([[-554,-85],[-478,-97],[-415,-142],[-367,-153],[-302,-137],[-254,-177],[-212,-209],[-160,-240],[-101,-233],[-49,-263],[12,-310],[104,-357],[186,-399],[278,-471],[373,-498]])
+  channel([[-415,-142],[-414,-81],[-388,-25],[-351,9],[-307,73],[-302,115],[-285,155]])
+  for(const pool of region.schools||[])openPool(pool.x,pool.y,pool.r+3.75)
+  const winterLead=lead.array.slice()
+  let wakeX=Infinity,wakeY=Infinity,broken=false
+  function raftLead(mode,x,y){
+    // Disturbed water remains open behind the raft, even after docking.
+    // Reuse the same vertex buffer and clear the trail at spring thaw.
+    if(weather.value.w<.15){
+      if(broken){lead.array.set(winterLead);lead.needsUpdate=true;broken=false}
+      wakeX=wakeY=Infinity
+    }else if(mode==='raft'&&(x-wakeX)**2+(y-wakeY)**2>1){
+      wakeX=x;wakeY=y
+      if(openPool(x,y,9.2)){lead.needsUpdate=true;broken=true}
+    }
+  }
   flows.push(show('GullyWater',sheet,liquid));
   // Weather the bridge, pebbles, dead reeds and living banks independently
   // of the DEM. Vertex alpha is a botanical mask, not transparency.
@@ -960,10 +1036,10 @@ function createValley(THREE,scene,world){
     focusX=state.x||0;focusY=state.y||0;lodTier=state.tier||0;updateRoadside(state)
     const {w={},cal={},pond=0,snow=0,hour=12}=state;
     const rain=/雪/.test(w.type||'')?0:clamp(sqrt((w.mm||0)/20));
-    const chill=clamp((2-(w.high??15))/9);
-    weather.value.set(rain,clamp(sqrt(snow/55)),w.frost?1:0,chill);
     const k=cal.term??({春:0,夏:6,秋:12,冬:18}[cal.season]||0);
     const t=(k%6+(cal.offset||0)/(cal.length||15))/6;
+    weather.value.set(rain,clamp(sqrt(snow/55)),w.frost?1:0,basinIce(k-k%6+t*6,w,snow));
+    raftLead(state.mode,focusX,focusY)
     for(const update of stands)update(state,k-k%6+t*6);
     if(k<6)season.value.set(1-t*.8,t*.8,0,0);
     else if(k<12)season.value.set(.15*(1-t),.85+.15*t,0,0);
@@ -977,5 +1053,5 @@ function createValley(THREE,scene,world){
   function lakeside(x,y){
     return x> -625&&x<437&&y> -560&&y<228&&river.some(([u,v])=>(x-u)**2+(y-v)**2<955)
   }
-  return {region,gatePaths,ground,walkable,drivable,water,paths,spots,tick,river:[...river,river[0]],lane,lakeside}
+  return {region,gatePaths,ground,walkable,drivable,water,paths,spots,tick,river:[...river,river[0]],lane,lakeside,iceCover:()=>weather.value.w}
 }

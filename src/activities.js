@@ -93,7 +93,15 @@
   seatStand.onclick=leaveSeat
   seatExtra.onclick=seatAction
   const catBar=$('#catBar'),catSpot=$('#catSpot')
-  let catEnd='',catLast=-20,purrAt=-20,strokeCount=0
+  let catEnd='',catLast=-20,strokeCount=0
+  const petSoundAt=new WeakMap(),petAudioPosition=new THREE.Vector3()
+  function petSound(target,dog=false,gain=1.7){
+    const last=petSoundAt.get(target)??-20
+    if(elapsed-last<(dog?2.6:1.13))return
+    petSoundAt.set(target,elapsed)
+    target.getWorldPosition(petAudioPosition)
+    sounds.call(dog?'whine':'purr',petAudioPosition.x,-petAudioPosition.z,dog?.78:gain)
+  }
   const catPlaying=()=>job?.id==='pet'||job?.id==='nap'
   function beginCat(){
     catEnd='';catLast=-20;strokeCount=0;release()
@@ -118,7 +126,8 @@
     })
     if(best<0)return false
     indoor.pets.pat(best)
-    if(best!==2){sounds.call('purr',g.x,g.y,1.7);g.catPats=(g.catPats||0)+1;save()}
+    petSound(indoor.pets.targets[best],best===2)
+    if(best!==2){g.catPats=(g.catPats||0)+1;save()}
     toast(best===2?'小黄狗摇了摇尾巴':best===1?'黑白猫蹭了蹭你':'银灰猫眯起眼睛打呼噜',1.5)
     return true
   }
@@ -134,7 +143,7 @@
   function patCat(){
     if(!indoor.catTarget||!catPlaying()||catEnd||elapsed-catLast<.17)return
     catLast=elapsed;strokeCount++;g.catPats=(g.catPats||0)+1
-    if(elapsed-purrAt>1.13){sounds.call('purr',g.x,g.y,2);purrAt=elapsed}
+    petSound(indoor.catTarget,false,2)
     catBar.firstElementChild.textContent='呼噜…　摸了 '+strokeCount+' 次'
     save()
   }

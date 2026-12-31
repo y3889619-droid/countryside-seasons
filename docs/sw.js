@@ -2,13 +2,13 @@
 importScripts('./offline.js?v=212')
 // Bump the shell name when changing any file in this list. The village has its own version.
 const prefix = 'countryside-seasons-shell-'
-const name = prefix + '213-2'
+const name = prefix + '220-1'
 const scope = self.registration.scope
 const asset = path => new URL(path, scope).href
 const index = asset('index.html')
 // A large desktop-only background must not block offline installation on phones.
-const files = [index, ...['icon.png?v=213','icon-180.png?v=213','manifest.webmanifest?v=213i'].map(asset)]
-const pages = new Set([scope, index, asset('iphone.html'), asset('play.html'), asset('install.html')])
+const files = [index, ...['icon.png?v=213','icon-180.png?v=213','manifest.webmanifest?v=220'].map(asset)]
+const pages = new Set([scope, index, asset('iphone.html'), asset('play.html'), asset('install.html'), asset('v22.html')])
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

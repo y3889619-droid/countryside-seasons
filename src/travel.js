@@ -3,7 +3,7 @@
   const touchGas=new Map(),touchTurn=new Map()
   function release(){keys.clear();releaseTouch()}
   function releaseTouch(){
-    heldFast=false;gasSince=0;if(rowDrag)cancelPull();stick.onpointerup()
+    clearHands();heldFast=false;gasSince=0;if(rowDrag)cancelPull();stick.onpointerup()
     touchGas.clear();touchTurn.clear()
     document.querySelectorAll('#pedals button').forEach(b=>b.classList.remove('held'))
   }
@@ -53,9 +53,9 @@
     if(guest)boardGuest(guest)
     g.dock='';loadBed()
     if(navGoal?.name==='车辆'||!manual)navGoal=null
-    if(manual){transit.manual(c.x,c.y,c.yaw);toast('自己开车 · 随时按 V 停车下车')}
+    if(manual){transit.manual(c.x,c.y,c.yaw);toast(phoneGraphics?'左手转向 · 长按油门提速 · 滑到刹车减速':'自己开车 · 随时按 V 停车下车')}
     else transit.start(from,id)
-    changeDrive();save();forceFrame=true
+    changeDrive();if(eyeChosen&&!cabinActive())toggleCabin();save();forceFrame=true
   }
   function takeOver(){
     if(!trip||trip.manual)return
@@ -82,7 +82,7 @@
   function unboard(){
     const p=transit.position(),a=offSeat()
     if(!a){trip.exit=false;toast('旁边没有落脚处，往前挪一点');return}
-    transit.leave();onFoot(a,p.yaw);toast('已停好车辆 · 按 V 可再上车',2.2)
+    transit.leave();onFoot(a,p.yaw);toast(phoneGraphics?'车辆已停稳':'已停好车辆 · 按 V 可再上车',2.2)
   }
   function askExit(){
     if(!trip)return
@@ -107,7 +107,7 @@
       if(insidePassengerSeat()&&gas){returnToWheel()}
       if(!trip.exit&&gas>0){if(!gasSince)gasSince=elapsed}else gasSince=0
       if(gas&&!trip.exit)stopped=false
-      const brake=keys.has(' ')||trip.exit||stopped
+      const brake=footBrake()||trip.exit||stopped
       const hub=transit.position(),ribbon=valley.lane(hub.x,hub.y)
       const bed=ribbon?.edge<=0?ribbon.road.surface:null
       const condition=bed==='concrete'?'水泥路':bed==='asphalt'?'柏油路':bed==='earth'?'土路':''
@@ -145,13 +145,3 @@
   $('#exitCar').onclick=askExit;$('#carBtn').onclick=openGarage
   $('#rescue').onclick=returnHome;$('#findCar').onclick=()=>navigate(transit.position(),'车辆')
   $('#destination').onclick=()=>navGoal=null
-  for(const b of document.querySelectorAll('#pedals button')){
-    b.onpointerdown=e=>{
-      e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('held')
-      if(b.dataset.gas)touchGas.set(e.pointerId,+b.dataset.gas)
-      else touchTurn.set(e.pointerId,+b.dataset.steer)
-    }
-    b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
-      touchGas.delete(e.pointerId);touchTurn.delete(e.pointerId);b.classList.remove('held')
-    }
-  }

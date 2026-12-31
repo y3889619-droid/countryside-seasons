@@ -199,12 +199,15 @@
     craft.chopper.visible=air;craft.boat.visible=!air
     wall.visible=true;get('SideWall').visible=true
     az=air?.54:1.08;pitch=air?.29:.278;distance=air?15.36:6.21
+    if(eyeChosen){outing.chase={az,pitch,distance};az=0;pitch=air?.2:.115}
     $('#skyRide').hidden=false;$('#ascend').hidden=$('#descend').hidden=!air
     $('#leaveRide').textContent=air?'降落':'靠岸'
     $('#raftPause').hidden=air;$('#raftPause').disabled=false;$('#raftPause').textContent='篷下小酌'
     if(!air){outing.settle=0;outing.sipTime=0;outing.resting=false}
     forceFrame=true;sync();travelOuting(.015)
-    toast(air?'摇杆驾驶　空格升高 · X 降低 · V 降落':'摇杆划筏 · E 篷下小酌 · V 靠岸',3)
+    const touch=matchMedia('(pointer:coarse)').matches
+    toast(air?(touch?'左手操纵方向 · 右手长按升高或降低':'WASD 驾驶 · 空格升高 · X 降低 · V 降落'):
+      (touch?'推摇杆划筏 · 松手后可在篷下小酌':'WASD 划筏 · E 篷下小酌 · V 靠岸'),3)
   }
   function togglePicnic(){
     const s=outing
@@ -214,7 +217,7 @@
     if(s.resting){
       body.dataset.picnic='1';s.sipTime=0
       s.rowView={az,pitch,distance}
-      az=1.89;pitch=.141;distance=3.42
+      az=eyeChosen?0:1.89;pitch=eyeChosen?.38:.141;distance=3.42
     }else if(s.rowView)({az,pitch,distance}=s.rowView)
     $('#raftPause').disabled=true
     setText('#raftPause',s.resting?'收桨入座…':'正在起身…')
@@ -227,6 +230,7 @@
       $('#leaveRide').textContent='落地';toast('正在降落，再按一次立即落地');return
     }
     const s=outing,pt=s.kind==='raft'?bankOrWater(s,true):ok(s.x,s.y)?s:standNear(s)||bankOrWater(s,true)
+    if(flightDeck)flightDeck.group.visible=false
     outing=null;liftKey=0;craft.chopper.visible=craft.boat.visible=false
     delete body.dataset.picnic
     if(s.kind==='raft'){
@@ -284,6 +288,7 @@
     camera.position.set(cx,Math.max(ground(cx,cy)+1.24,s.z+eye+range*Math.sin(tilt)),-cy)
     camera.lookAt(s.x+dx*(air?2.5:.47-1.46*blend),s.z+eye,-s.y-dy*(air?2.5:.47-1.46*blend))
     camera.fov=air?62:59;camera.near=.16;camera.updateProjectionMatrix()
+    eyesDuringTrip(s,air)
     setText('#skyRide span',moored?'篷下听水':(air?'离地 '+Math.round(s.z-floor)+' m　':'')+Math.round(Math.abs(s.speed)*3.6)+' km/h')
   }
 

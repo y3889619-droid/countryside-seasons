@@ -9,6 +9,7 @@
     const car=get('Trike')
     let cabin=null,seatIndex=0,cabinLight=false,windowOpen=false,sunshade=false,lastLabel='',moving=false
     let previousFov=59,previousNear=.056
+    let roadTilt=0,roadGoal=0,roadAt=-1,viewAt=-1
     const temp=new T.Vector3(),forward=new T.Quaternion(),angles=new T.Euler()
     const black=0x111820, graphite=0x272b31, satin=0xbac2c7
     const canvas=document.createElement('canvas')
@@ -300,12 +301,13 @@
       }
       wheelBuilder.done()
       // Mirror housing, overhead console, retractable sun visor.
-      const mz=front-(b?.558:.319),my=H-(b?.109:.173)
-      // On short landscape displays reserve the top right for the weather and map buttons.
-      const mx=!b&&innerWidth>innerHeight&&(navigator.maxTouchPoints>0||innerHeight<=520)?clamp(.55-(innerWidth*.5-222)/(innerHeight*(f?1.48:1.25)),0,.354):0
+      // Mount the mirror against the header, outside the line of sight to
+      // bends and junctions. Leave room for the radar on compact screens.
+      const mz=front-(b?.647:e?.491:.356),my=H-(b?.047:.058)
+      const mx=(navigator.maxTouchPoints>0||innerHeight<=520)?.174:.143
       box(plastic,black,mx,my,mz,.246,.086,.028,.038,.126)
       rear.lens(frame,mx,my,mz-.019,.112,.035)
-      line(plastic,black,.009,[[0,H-.025,roofFront-.013],[mx,H-.052,mz+.026],[mx,my+.018,mz+.023]])
+      line(plastic,black,.009,[[mx,H-.018,roofFront+.023],[mx,H-.019,mz+.019],[mx,my+.036,mz+.008]])
       for(const s of sides)rear.lens(frame,s*(f?1.078:1.025),B+.146,front-(b?.324:.18)-.115,.096,.054,s)
       box(plastic,graphite,0,H-.051,roofFront-.185,.233,.046,.288)
       const dome=new T.Mesh(new T.BoxGeometry(.123,.006,.071),lampShade)
@@ -387,6 +389,7 @@
     function sitAt(index){
       if(!cabin||index&&(!trip.manual||abs(trip.speed)>.02||index===1&&passenger))return
       seatIndex=index
+      roadTilt=roadGoal=0;roadAt=viewAt=-1
       root.visible=!index;driverHead.visible=false
       rideLook=0;ridePitch=index?.136:0
       fold(false);forceFrame=true
@@ -434,12 +437,31 @@
       if(a==='shade'){sunshade=!sunshade;rideLook=0;ridePitch=-.055}
       fold();forceFrame=true
     }
+    // Pitch with the road ahead, keeping the seat fixed relative to the car.
+    // Read both near and far road heights to ease over crests without jerking
+    // the camera for each bump or swinging toward a hillside on a bend.
+    function anticipate(){
+      const dt=viewAt<0?0:clamp(elapsed-viewAt,0,.18)
+      viewAt=elapsed
+      if(elapsed>=roadAt){
+        roadAt=elapsed+.089
+        const yaw=car.rotation.y,d=10+min(18,abs(trip.speed)*.69)
+        const x=car.position.x,y=-car.position.z,dx=sin(yaw),dy=-cos(yaw)
+        const h=transit.surface(x,y)
+        const close=transit.surface(x+dx*d*.45,y+dy*d*.45)
+        const far=transit.surface(x+dx*d,y+dy*d)
+        const slope=Math.atan2(.63*(close-h)/.45+.37*(far-h),d)
+        roadGoal=clamp((slope+car.rotation.x)*.72,-.101,.098)
+      }
+      roadTilt+=(roadGoal-roadTilt)*(1-Math.exp(-6*dt))
+      return roadTilt*max(0,cos(rideLook))**2
+    }
     function tick(){
       if(!cabin)return
       const status=!trip.manual||trip.exit||abs(trip.speed)>.02
       if(status!==moving){moving=status;if(!tray.hidden)options()}
       if(moving&&seatIndex)sitAt(0)
-      const {m,f,b,e}=cabin
+      const {m,b,e}=cabin
       const spec=m.cab
       if(spec){
         rear.update(m,!lastLabel)
@@ -448,22 +470,26 @@
         cabin.wheel.rotation.z=(m.steering||0)*3.5
         draw()
       }
-      const z=spec?(b?-.208:e?.213:.325):.473
-      temp.set(spec?(seatIndex===1?-.418:seatIndex===2?0:.423):0,
-        spec?spec.belt+(b?.252:.314)-(seatIndex===2?.058:0):1.541,
+      const driver=seatIndex===0
+      const z=b?-.208:e?.213:.325
+      if(!spec)temp.set(0,1.659,.473)
+      else if(driver)temp.set(.423,spec.belt+(b?.291:e?.442:.437),z+.028)
+      else temp.set(seatIndex===1?-.418:0,spec.belt+(b?.252:.314)-(seatIndex===2?.058:0),
         z-(seatIndex===2?(b?.643:.786):0))
       temp.applyQuaternion(car.quaternion).add(car.position)
       camera.position.copy(temp)
-      const tilt=clamp(ridePitch,-.24,.5)*(spec?1.23:1)+(spec?seatIndex===2?.128:b?.253:.312:.136)
+      const tilt=clamp(ridePitch,-.24,.5)*(spec?1.23:1)+(driver?
+        (b?.154:spec?.195:.125)-anticipate():seatIndex===2?.128:b?.253:.312)
       angles.set(-tilt,PI+rideLook,0,'YXZ')
       forward.setFromEuler(angles);camera.quaternion.copy(car.quaternion).multiply(forward)
-      const angle=camera.aspect<1?83:camera.aspect>1.96?69:74
+      const angle=camera.aspect<1?83:driver?(camera.aspect>1.96?65:69):camera.aspect>1.96?69:74
       if(camera.near!==.031||camera.fov!==angle){camera.fov=angle;camera.near=.031;camera.updateProjectionMatrix()}
       camera.updateMatrixWorld()
     }
-    return {tick,leave,toggle,passenger:()=>seatIndex!==0,driver:()=>sitAt(0)}
+    return {tick,leave,toggle,active:()=>!!cabin,sealed:()=>!!cabin&&!!cabin.m.group&&!windowOpen,passenger:()=>seatIndex!==0,driver:()=>sitAt(0)}
   })()
   function renderCabin(){cockpit.tick()}
+  function cabinActive(){return cockpit.active()}
   function toggleCabin(){cockpit.toggle()}
   function leaveCabin(foot){cockpit.leave(foot)}
   function insidePassengerSeat(){return cockpit.passenger()}

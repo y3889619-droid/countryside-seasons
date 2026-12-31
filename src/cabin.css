@@ -17,6 +17,10 @@ body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar .row:last-ch
 body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar button{min-height:44px;min-width:65px;flex:none;pointer-events:auto;border-radius:12px}
 body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar #brake{color:white;background:#652013cf;border:1px solid #ffffff59}
 body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar #exitCar{background:#152f31de;color:white;border:1px solid #ffffff59}
+/* The speedometer is on the wheel axis. Leave the centre clear while driving. */
+@media(orientation:landscape){
+ body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar{left:min(63%,calc(100% - var(--sx,22px) - var(--disk,58px)*2 - 62px))}
+}
 @media(orientation:landscape) and (pointer:coarse){
  body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar{bottom:calc(var(--sb,22px) + 7px)}
  body[data-cabin][data-mode=ride][data-manual="1"] #overlay #ridebar .row:last-child{gap:clamp(26px,18vw,340px)}

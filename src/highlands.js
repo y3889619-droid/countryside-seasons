@@ -252,6 +252,7 @@ function createHighlands(THREE,scene,ground,valley,settlements){
         diffuseColor.rgb*=1.43*spray.r/max(.32,spray.a);
       }
     `)
+    if(typeof openCanopyView==='function')openCanopyView(s,'sprayMask>.5')
   }
   const hillForks=[]
   function specimen(family,detail){
@@ -459,10 +460,16 @@ function createHighlands(THREE,scene,ground,valley,settlements){
   let lastX=Infinity,lastY=Infinity,prev=-1
   // Retain only roots actually drawn near the player. The hillside generator
   // can evict and recreate its tiles without losing the cleared positions.
-  const nearby=[],removed=new Set()
+  const nearby=[],trunks=[],removed=new Set()
+  function free(x,y,r=.22){
+    for(const p of trunks)if(!p.removed&&(x-p.x)**2+(y-p.y)**2<(p.radius+r)**2)return false
+    return true
+  }
   const plantCode=(x,y)=>Math.round(x*100)*1048576+Math.round(y*100)
   function setPlant(point,cut){
     const id=plantCode(point.x,point.y)
+    point.removed=cut
+    for(const p of nearby)if(plantCode(p.x,p.y)===id)p.removed=cut
     if(cut)removed.add(id);else removed.delete(id)
     lastX=Infinity
   }
@@ -482,7 +489,7 @@ function createHighlands(THREE,scene,ground,valley,settlements){
     shadow.opacity=.30-.15*ice
     const tier=map?0:(s.tier||0),zoom=map?floor(r/168):-1-tier
     if(hypot(x-lastX,y-lastY)<(map?12:5+tier)&&zoom===prev)return
-    lastX=x;lastY=y;prev=zoom;nearby.length=0
+    lastX=x;lastY=y;prev=zoom;nearby.length=0;trunks.length=0
     for(const m of meshes)m.count=0
     const far=(small?955:1260)*(1-.105*tier)
     const herbLimit=(small?146:206)**2,shrubLimit=(small?369:534)**2,maxDistance=far*far
@@ -516,16 +523,23 @@ function createHighlands(THREE,scene,ground,valley,settlements){
         if(full(m))continue
         if(removed.size&&removed.has(plantCode(p.x,p.y)))continue
         if(q<37&&!map&&(k<3||k>4)){
+          p.removed=false
           if(!p.id){
             p.id='h'+k+':'+plantCode(p.x,p.y)
             p.hill=true;p.herb=k>4;p.fruit=k===0
             p.kind=k===0?0:k===2?6:5;p.radius=.028*p.h
+            if(!p.herb){
+              const u=cos(p.a)*p.w,v=sin(p.a)*p.w
+              p.bole=[p.x+.016*u,p.z-.024+.17*p.h,p.y+.016*v,
+                p.x-.016*u+.012*v,p.z-.024+.323*p.h,p.y-.016*v-.012*u]
+            }
             if(p.fruit){
               const u=cos(p.a)*p.w,v=sin(p.a)*p.w
               p.anchors=hillForks.map(pair=>pair.flatMap(o=>[p.x+o.x*u+o.z*v,p.z-.024+o.y*p.h,-p.y-o.x*v+o.z*u]))
             }
           }
           nearby.push(p)
+          if(!p.herb)trunks.push(p)
         }
         matrix.makeRotationY(p.a).scale(size.set(p.w,p.h,p.w)).setPosition(p.x,p.z-.024,-p.y)
         m.setMatrixAt(m.count,matrix);m.setColorAt(m.count++,tint.setRGB(k+.1,p.c,1))
@@ -546,6 +560,6 @@ function createHighlands(THREE,scene,ground,valley,settlements){
       for(const id of cells.keys())if(!keep.has(id))cells.delete(id)
     }
   }
-  return {tick,gatherable,setPlant}
+  return {tick,gatherable,setPlant,free,trunks}
 }
 

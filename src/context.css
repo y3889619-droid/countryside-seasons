@@ -15,7 +15,7 @@ body:not([data-mode=play]) #todayNote,body:is([data-talking],[data-preview],[dat
 #overlay #herePad{position:absolute;z-index:4;bottom:var(--sb);right:var(--sx);display:flex;align-items:flex-end;flex-direction:column-reverse;gap:8px;pointer-events:none}
 #overlay #herePad #hereMain{background:linear-gradient(142deg,#fff4c8,#f6c678);color:#362806;min-height:56px;font-size:17px;border-radius:28px;min-width:106px}
 #herePad button:active,#work:active{transform:scale(.97)}
-#overlay #boost{right:auto!important;left:calc(var(--sx) + 142px)!important;bottom:var(--sb)!important}
+
 #overlay #panel:not(.skySheet){width:min(620px,94vw);border:1px solid #fff9}
 #panel nav{flex:0 0 auto}
 #panel .ph{flex:0 0 auto}
@@ -46,7 +46,7 @@ body:not([data-mode=play]) #todayNote,body:is([data-talking],[data-preview],[dat
  #overlay #herePad{gap:6px}
  #overlay #herePad button{min-height:40px;font-size:14px}
  #overlay #herePad #hereMain{min-height:47px;min-width:96px;font-size:15px}
- #overlay #boost{left:calc(var(--sx) + 126px)!important}
+
  #overlay #panel:not(.skySheet){max-height:94dvh;width:min(680px,94vw)}
  #overlay #panel:not(.skySheet) .ph{padding:9px 18px}
  #panel .ph h2{font-size:18px}
@@ -58,7 +58,7 @@ body:not([data-mode=play]) #todayNote,body:is([data-talking],[data-preview],[dat
 }
 @media(max-width:550px){
  .hubTiles{grid-template-columns:repeat(3,1fr)}
- #overlay #boost{left:calc(var(--sx) + 113px)!important}
+
  #overlay #work{min-height:38px;font-size:13px;padding:0 10px}
  body[data-mode=play] #overlay .tools{right:calc(var(--sx) + 81px)}
  #overlay #todayNote{max-width:55vw}

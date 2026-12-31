@@ -202,7 +202,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     bloom*=smoothstep(start-.8,start+.52,phase)*(1.-smoothstep(start+1.05,start+1.93,phase));
     float bud=kind>5.5&&kind<6.5?3.25:kind>3.5&&kind<5.5?3.92:start+1.04;
     float leaf=smoothstep(bud-.64,bud+1.14,phase)*(1.-smoothstep(16.15,18.41,phase));
-    float size=grass?orchardShift.w:max(leaf,bloom);
+    float size=grass?orchardShift.w*1.18:max(leaf*1.13,bloom*1.08);
     size*=1.-orchardState.y*(grass?.41:.12);
     float fall=smoothstep(12.88,16.14,phase+.27*sin(rootStem.x));
     plant=vec4(treeType,bloom,fall,phase);
@@ -281,6 +281,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       if(!grass)normal*=faceDirection;`)
+    if(typeof openCanopyView==='function')openCanopyView(s)
   }
   depth.onBeforeCompile=s=>paint(s,depthMap)
   const contact=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
@@ -331,6 +332,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     }
   }
   function setPlant(p,removed){
+    p.removed=removed
     if(p.verge){
       if(removed)vergeHidden.add(p.id);else vergeHidden.delete(p.id)
       vergeRefresh=true;return
@@ -522,6 +524,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     const theta=rand()*6.283
     const lower=step(start,theta,column?.007:.036,.176+rand()*.032)
     const joint=step(lower,theta+1.6,column?.009:.055,fruit?.109:willow?.119:.149)
+    record.bole=[lower.x,lower.y,-lower.z,joint.x,joint.y,-joint.z]
     barkTone=column?0x8c836c:willow?0x776c53:elm?0x746455:kind===APPLE?0x6e5647:0x705b4b
     branch(foot,lower,thick*1.29,thick,close?10:7)
     branch(lower,joint,thick,thick*.82,close?9:6)
@@ -919,7 +922,8 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
         'float growth=orchardShift.w;',
         'if(habit>2.5)growth*=smoothstep(3.4,5.35,season)*(1.-smoothstep(13.,16.,season));',
         'if(habit>1.5){',
-        ' transformed.y*=mix(.48,1.,growth)*(1.-.28*orchardClimate.z);',
+        ' transformed.y*=mix(.31,1.26,growth)*(1.-.28*orchardClimate.z);',
+        ' transformed.xz*=mix(.83,1.31,growth);',
         ' transformed.xz+=drift*vec2(instanceMatrix[0].x,instanceMatrix[2].x);',
         '}',
         'if(habit>2.5&&growth<.1)transformed.y=-.3;'
@@ -933,7 +937,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
         'vColor.rgb=mix(vColor.rgb,vec3(.85,.89,.93),orchardClimate.z*(.55+.26*abs(normal.y)));'
       ].join('\n'))
     }
-    mat.customProgramCacheKey=()=>'verge-grasses-v1'
+    mat.customProgramCacheKey=()=>'verge-grasses-v2'
     const TAU=2*PI
     function brush(style,name,cap,range){
       const p=[],c=[],idx=[],type=[],stone=style===0,shrub=style===1,bloom=style>=3
@@ -1058,6 +1062,17 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
         scatter(a,b,j===0?1:j===1?0:j===2?wild(a,b):2,.72+rand()*1.07)
       }
     }
+    // Fill uncultivated banks underneath the local trees, leaving trunk
+    // clearance, paths, courtyards and planted rows undisturbed. Append only
+    // after the original placements so old forage IDs stay put.
+    for(const p of plantings){
+      if(hypot(p.x,p.y)>274)continue
+      for(let j=0;j<7;j++){
+        const a=rand()*TAU,r=.68+1.41*rand(),x=p.x+cos(a)*r,y=p.y+sin(a)*r
+        if((valley.lane(x,y)?.edge??3)<.57||valley.water(x,y)!=null||abs(p.z-ground(x,y))>.58)continue
+        scatter(x,y,j%3?2:wild(x,y),.73+.38*rand())
+      }
+    }
     const matrix=new T.Matrix4(),size=new V()
     let lastX=Infinity,lastY=Infinity,oldTier=-1,wasHidden=false
     return function tickVerge(x,y,hide,tier){
@@ -1085,6 +1100,7 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     }
   }
   const verge=region?createVerges():null
+  const seasonal=orchardFlight(T,group,ground,valley,gatherable)
   let cullX=Infinity,cullY=Infinity,cullKey=''
   // Long roadside runs can straddle the viewer and a distant slope. Select
   // detail per tree within those batches, repacking only on a band crossing
@@ -1114,11 +1130,12 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     mixed.needsUpdate=true;g.setIndex(mixed);g.setDrawRange(0,count)
   }
 
-  function tick(dt,time,s={}){
+  function tick(dt,time,s={},hillsides){
     const {cal={},w={},snow=0,x=0,y=0}=s
     const tier=s.tier||0
     if(verge)verge(x,y,s.mode==="map"||s.mode==="inside"||s.mode==="indoor",tier)
     const stage=(cal.term??({春:4,夏:8,秋:15,冬:21}[cal.season]||0))+(cal.offset||0)/(cal.length||15)
+    seasonal(time,s,stage,hillsides,plantVersion)
     const leaf=smooth(2.51,4.72,stage)*(1-smooth(16,18.74,stage))
     const grass=smooth(2.18,5,stage)*(1-smooth(16.4,19.2,stage))
     const dry=1-smooth(12,39,(s.moisture??46)+(w.mm||0))
@@ -1148,4 +1165,181 @@ function createOrchards(THREE,scene,ground,valley,transit,settlements){
     }
   }
   return {tick,free,gatherable,setPlant,attachFruit,findPlant:(x,y,id)=>forageGrid.get(key(floor(x/8),floor(y/8)))?.find(p=>p.id===id)}
+}
+
+// Windfall and pollinators use the same tree and herb roots as gathering.
+// The two wings of each insect turn around the thorax. All insects share a
+// single draw, with one additional batch for drifting leaves or petals.
+function orchardFlight(T,parent,ground,valley,gatherable){
+  const {sin,cos,min,max,abs,PI,floor}=Math,tau=2*PI
+  const seed=n=>{const v=sin(n*63.3481+3.727)*32525.976;return v-floor(v)}
+  const ramp=t=>{const u=max(0,min(t,1));return u*u*(3-2*u)}
+  const matrix=new T.Object3D(),tint=new T.Color()
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  // A butterfly passing the first-person camera must not fill the screen.
+  mat.onBeforeCompile=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed*=smoothstep(.22,.89,length(instanceMatrix[3].xyz-cameraPosition));
+    `)
+  }
+  mat.customProgramCacheKey=()=>'orchard-flights-v1'
+  function surface(wing){
+    const pos=[],col=[],idx=[]
+    function dot(x,y,z,tone){
+      const n=pos.length/3
+      pos.push(x,y,z);col.push(tone,tone,tone)
+      return n
+    }
+    if(wing){
+      // A scalloped dark border, radiating veins and a narrow body.
+      const rim=[[.006,-.026],[.046,-.055],[.081,-.05],[.073,-.008],[.057,.005],
+        [.069,.021],[.061,.041],[.03,.047],[.006,.019]]
+      const c=dot(.024,.005,-.006,.81)
+      for(let i=0;i<rim.length;i++){
+        const [x,z]=rim[i],[dx,dz]=rim[(i+1)%rim.length]
+        const j=dot(x*.81,.006+z*.12,z*.8,.31)
+        for(const f of [.065,.93]){
+          const u=x+(dx-x)*f,v=z+(dz-z)*f
+          dot(u*.81,.006+v*.12,v*.8,1.14+.21*sin(i*3))
+        }
+        dot(dx*.81,.006+dz*.12,dz*.8,.31)
+        dot(x*.83,.006+z*.12,z*.82,.051);dot(dx*.83,.006+dz*.12,dz*.82,.051)
+        dot(x,.006+z*.16,z,.018);dot(dx,.006+dz*.16,dz,.018)
+        idx.push(c,j,j+1,c,j+1,j+2,c,j+2,j+3,j,j+4,j+3,j+3,j+4,j+5,j+4,j+6,j+5,j+6,j+7,j+5)
+      }
+      const b=dot(.001,0,-.039,.033)
+      dot(.006,.006,-.008,.044);dot(.001,0,.038,.021);dot(.001,-.005,0,.031)
+      dot(.017,0,-.054,.016);dot(.004,0,-.031,.031)
+      idx.push(b,b+1,b+2,b,b+2,b+3,b,b+4,b+5)
+    }else{
+      // Fold along the midrib so even the grounded leaf catches light.
+      dot(0,.007,-.078,.64);dot(0,.014,.004,1.13);dot(0,.006,.081,1.05)
+      for(const sign of [-1,1]){
+        const a=dot(sign*.021,0,-.028,.58)
+        dot(sign*.037,.001,.019,.83);dot(sign*.018,.009,.053,.92)
+        idx.push(0,a,1,a,a+1,1,1,a+1,a+2,1,a+2,2)
+      }
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+    g.setIndex(idx);g.computeVertexNormals();return g
+  }
+  function stream(name,geometry,cap){
+    const mesh=new T.InstancedMesh(geometry,mat,cap)
+    mesh.name=name;mesh.userData.weather=false;mesh.frustumCulled=false
+    mesh.count=0;mesh.visible=false;mesh.setColorAt(0,tint)
+    for(const a of [mesh.instanceMatrix,mesh.instanceColor])a.setUsage(T.DynamicDrawUsage)
+    parent.add(mesh);return mesh
+  }
+  const leaf=surface(false),wings=stream('Meadow butterflies',surface(true),32)
+  const falling=stream('Canopy windfall',leaf,58),litter=stream('Fallen leaves',leaf,496)
+  litter.receiveShadow=true
+  function draw(mesh,x,h,z,pitch,yaw,roll,size,color){
+    if(mesh.count>=mesh.instanceMatrix.count)return
+    matrix.position.set(x,h,z)
+    matrix.rotation.set(pitch,yaw,roll,'YXZ')
+    matrix.scale.setScalar(size);matrix.updateMatrix()
+    mesh.setMatrixAt(mesh.count,matrix.matrix)
+    mesh.setColorAt(mesh.count++,tint.setHex(color))
+  }
+  function upload(mesh){
+    mesh.visible=mesh.count>0
+    if(mesh.visible)for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
+      a.clearUpdateRanges();a.addUpdateRange(0,mesh.count*a.itemSize);a.needsUpdate=true
+    }
+  }
+  // Stable origins, with small flower beds on the edges of the courtyard and
+  // along the garden path where the nearest wildflower may be far away.
+  const nectar=[[7.3,-5.25,.51],[-2.1,-.86,.92],[-2.2,-21.5,.99],[2.6,-21.5,.52],
+    [2.1,-23.48,1.09],[-4.5,-25.47,.55],[8.5,-23.48,.5]].map(([x,y,h])=>({x,y,h,z:ground(x,y),herb:true}))
+  const insects=[],drift=[]
+  const autumn=[0xca6924,0xffba3e,0xe6891e,0xbc4e22,0xc59b32,0xe7b454]
+  const spring=[0xffe7d9,0xffadbd,0xffe5e6,0xfac2b5,0xffd6e0,0xfff1e4]
+  const colors=[0xffad22,0xffefba,0xf5d553,0xe98b24,0x85c6ef]
+  let last='',cx=Infinity,cy=Infinity,prev=-1
+  return (time,state,phase,hills,version)=>{
+    const {x=0,y=0,w={},snow=0,hour=12,tier=0,mode}=state
+    const petals=phase>=3.6&&phase<6.72,fall=phase>=12.8&&phase<18.8
+    const calm=(w.wind||0)<6&&(w.mm||0)<.3&&!/雨|雷|雪|沙尘|雹|大风/.test(w.type||'')
+    const flight=phase>=4.5&&phase<14.17&&hour>6.9&&hour<18.93&&calm&&(w.high??22)>12&&snow<.4
+    const hidden=mode==='map'||state.inside||snow>=4||!(flight||petals||fall)
+    if(hidden){
+      wings.visible=falling.visible=litter.visible=false
+      last='';return
+    }
+    const sign=[floor(phase*4),tier,flight,petals,fall,version,Math.round(snow)].join('/')
+    if(sign!==last||(x-cx)**2+(y-cy)**2>3.7**2||drift.some(d=>d.p.removed)){
+      cx=x;cy=y;last=sign;prev=-1
+      insects.length=drift.length=litter.count=0
+      const trees=[],blooms=[],reach=24-3*tier
+      function nearby(p,d){
+        if(p.removed||!Number.isFinite(p.z))return
+        if(p.herb){if(flight&&d<=154)blooms.push({p,d})}
+        else if(p.h>1&&((petals&&p.fruit)||fall))trees.push({p,d})
+      }
+      gatherable(x,y,reach,nearby)
+      hills?.gatherable(x,y,reach,nearby)
+      for(const p of nectar)nearby(p,(p.x-x)**2+(p.y-y)**2)
+      const byNear=(a,b)=>a.d-b.d
+      if(flight)for(const {p} of blooms.sort(byNear).slice(0,8-tier*2)){
+        const a=p.x*.93-p.y*2.61
+        for(let i=0;i<(phase<6?1:2);i++){
+          const q=seed(a+i)
+          insects.push({p,q,span:.63+1.17*q,size:.71+.42*seed(a*7+i),
+            color:colors[floor(seed(a*2+i)*colors.length)]})
+        }
+      }
+      const palette=fall?autumn:spring
+      const amount=fall?.24+.76*ramp((phase-12.8)/3.5):.66
+      const scatter=fall?amount*(1-ramp((phase-17.3)/1.21)):.81
+      for(const {p} of trees.sort(byNear).slice(0,8-2*tier)){
+        const start=p.kind===7?4.85:p.kind===1?4.26:3.82
+        if(petals&&(phase<start||phase>start+1.91))continue
+        const q=p.x*3.1+p.y*1.9
+        const spread=p.h*(p.kind===4?.22:.39)
+        for(let i=0;i<floor((62-7*tier)*amount);i++){
+          const a=seed(q+i)*tau,r=spread*(.18+1.3*seed(q-i*2.74))
+          const u=p.x+r*cos(a),v=p.y+r*sin(a),z=ground(u,v)
+          if(!Number.isFinite(z)||abs(z-p.z)>1.44||valley.water(u,v)!=null)continue
+          const lane=valley.lane(u,v)
+          const surface=z+(!lane||lane.edge>.08?.009:lane.road.surface==='asphalt'?.05:.039)
+          const size=(petals?.34:.97)*(.72+.49*seed(q+i*7.27))
+          const color=palette[floor(seed(q+i*5.57)*palette.length)]
+          const dx=ground(u+.08,v)-z,dz=ground(u,v-.08)-z
+          draw(litter,u,surface,-v,-Math.atan2(sin(a)*dx+cos(a)*dz,.08),a,
+            Math.atan2(cos(a)*dx-sin(a)*dz,.08),size,color)
+          if(i<Math.ceil(7*scatter)&&scatter>.025){
+            drift.push({p,a,u,v,surface,size,color,q:seed(q+i),top:p.z+p.h*(.55+.33*seed(q-i))})
+          }
+        }
+      }
+      upload(litter)
+    }
+    if(time-prev<.026&&time>=prev)return
+    prev=time;wings.count=falling.count=0
+    const wind=min(1,(w.wind||0)/7),dir=w.bearing??.68
+    for(const {p,a,u,v,surface,size,color,q,top} of drift){
+      const t=(q+time*(.126+.11*q+.046*wind))%1
+      const arc=sin(t*PI),wave=sin(t*18+a),sway=arc*(.36+.46*q)
+      const dx=sway*wave+.93*arc*wind*cos(dir),dz=sway*cos(11*t+a)+.93*arc*wind*sin(dir)
+      const h=top+(surface-top)*t+.141*arc*wave
+      draw(falling,u+.58*(1-t)*(p.x-u)+dx,h,-v+.58*(1-t)*(v-p.y)+dz,
+        arc*(a+11*t),a+t*7,arc*wave*1.42,size*ramp(12*t)*ramp(11*(1-t)),color)
+    }
+    for(const {p,q,span,size,color} of insects){
+      if(p.removed)continue
+      const a=tau*q+time*(.73+.33*q),t=(q+time*(.081+.039*q))%1
+      const fly=ramp(t*8)*(1-ramp((t-.76)*7))
+      const u=p.x+span*fly*cos(a),v=p.y+span*fly*sin(a*1.81)
+      const lift=.54+.32*sin(2.3*a)+.082*sin(8.1*a)
+      const h=p.z+min(1.07,p.hill?p.h*.77:p.verge?p.w*.49:p.h??.38)+.08+fly*lift
+      const flap=.5+.5*sin(time*(29+q*13)+q*19)
+      const open=.87+.28*flap+fly*(.93*flap-.99)
+      const yaw=Math.atan2(-sin(a),-1.81*cos(a*1.81)),bank=.33*fly*sin(a*2)
+      for(const roll of [open,PI-open])draw(wings,u,h,-v,.16*fly*sin(2.3*a),yaw,roll+bank,size,color)
+    }
+    upload(wings);upload(falling)
+  }
 }

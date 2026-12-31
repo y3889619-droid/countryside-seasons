@@ -288,7 +288,10 @@ function createCrops(THREE,world,bench={y:0,z:0}){
           const {r,ax,ay,az}=g
           const size=ear?smooth(.581,.836,progress):silk?smooth(.478,.602,progress):
             blade?smooth(first-.022+g.level*.032,first+.064+g.level*.037,progress):1
-          const sx=r.size*(r.grass?.7:1),sy=r.height
+          // Wider mature leaf sprays close each row without duplicating the
+          // harvestable ears, growing the tubers or changing the root masks.
+          const spread=blade?1+.16*development:a.kind==='vine'&&!r.grass?1+.21*development:1
+          const sx=r.size*(r.grass?.7:spread),sy=r.height
           const dz=r.ground*(1-r.scale)+r.y*r.scale
           const ripen=ear?smooth(.746,.967,progress):silk?smooth(.54,.72,progress):0
           const dry=clamp(r.dry+(blade?(.49-g.level/7)*.33:0))
@@ -463,9 +466,21 @@ function villagePlant(T,kind,breeze){
         const X=x+.075*cos(a),Z=z+.109*sin(a)
         rod(x,-.046,z,X,h,Z,fine?.0067:.013,stem,k)
         if(fine){
-          blade(x,.14,z,a,.27,.57,.29,.021,leaf,k)
-          blade(X,h*.57,Z,a+3.18,.24,.51,.32,.019,pale,k)
-        }else blade(x,.08,z,a,.29,.83,.29,.06,leaf,k,1)
+          blade(x,.14,z,a,.29,.57,.29,.028,leaf,k)
+          blade(X,h*.57,Z,a+3.18,.26,.51,.32,.026,pale,k)
+        }else blade(x,.08,z,a,.29,.83,.29,.073,leaf,k,2)
+        // A shorter lateral tiller bears its own ear. A folded blade silhouette
+        // survives the change to the mid-distance mesh.
+        const off=i%2?1:-1,xx=x+.102*off,zz=z+.059*cos(i)
+        const H=h*(.87+.09*sin(7.6*i)),U=xx+.051*sin(a),W=zz-.089*cos(a)
+        if(fine){
+          rod(xx,-.028,zz,U,H,W,.006,leaf,k*.84)
+          blade(xx,.073,zz,a+1.02,.254,.75,.285,.031,pale,k,2)
+          heads.push(()=>grain(U,H,W,-.038,.164,.023,.024,husk,3,k*.91))
+        }else{
+          rod(xx,-.028,zz,U,H,W,.027,leaf,k*.84,.47)
+          heads.push(()=>rod(U,H,W,U-.038,H+.164,W+.023,.034,husk,k,.6))
+        }
         heads.push(()=>{
           if(!fine){grain(X,h,Z,.048,.18,0,.037,ear,3,k);return}
           for(let j=0;j<6;j++){
@@ -485,7 +500,7 @@ function villagePlant(T,kind,breeze){
       rod(0,-.06,0,0,1.93,0,.034,stem,1,.39)
       for(let i=0;i<(fine?11:7);i++){
         const t=i/(fine?11:7),a=PI*.52+PI*i+.68*(rand()-.5)
-        blade(0,.19+1.5*t,0,a,.71-.37*t,.96-.16*t,1.18-.63*t,.066-.024*t,i%3?leaf:pale,.75+t*.38,fine?7:3)
+        blade(0,.19+1.5*t,0,a,.74-.37*t,.96-.16*t,1.18-.63*t,.075-.024*t,i%3?leaf:pale,.75+t*.38,fine?7:3)
       }
       heads.push(()=>{
         rod(0,1.84,0,0,2.25,0,.007,bud,1,.2)
@@ -520,8 +535,8 @@ function villagePlant(T,kind,breeze){
         for(let j=0;j<(fine?5:3);j++){
           const t=(j+1)/(fine?6:4),lx=X+(x-X)*t,ly=h*t,lz=Z+(z-Z)*t
           const rad=a+2.59*j,k=.56+.53*t,c=(j+i)%4?leaf:pale
-          if(!fine){blade(lx,ly,lz,rad,.258,.18,.14,.139,c,k,2);continue}
-          if(buck)broad(lx,ly,lz,rad,.158,.074,c,k)
+          if(!fine){blade(lx,ly,lz,rad,.298,.18,.14,.155,c,k,2);continue}
+          if(buck)broad(lx,ly,lz,rad,.189,.089,c,k)
           else{
             const dx=.139*cos(rad),dz=.139*sin(rad)
             rod(lx,ly,lz,lx+dx,ly+.059,lz+dz,.006,stem)

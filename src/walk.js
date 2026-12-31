@@ -3,7 +3,11 @@
   function locomote(dt){
     let speed=0
     boostTime+=(Number(boosted())-boostTime)*(1-Math.exp(-7*dt))
-    if(job){
+    if(doorBusy()){
+      speed=advanceDoor(dt)
+    }else if(jumpBusy()){
+      speed=advanceJump(dt)
+    }else if(job){
       if(job.type==='personal')animatePose(dt)
       else if(job.id==='pet'||job.id==='nap')advanceCat(dt)
       else if(job.seat)advanceSeat(dt)
@@ -11,7 +15,6 @@
       if(job&&job.type!=='personal'&&actionT>=1)finish()
     }else{
       let dx=key('d','arrowright')-key('a','arrowleft')+stickX, dz=key('s','arrowdown')-key('w','arrowup')+stickZ
-      if(heldFast&&!route.length&&Math.hypot(dx,dz)<.08)dz=-1
       const mag=Math.hypot(dx,dz)
       if(mag>.08){
         cancel()
@@ -35,7 +38,7 @@
       }
     }
     if(mode!=='play')return
-    chooseWalkingRow()
+    if(!jumpBusy()&&!job){approachDoor(dt);if(!job)chooseWalkingRow()}
     const k=1-Math.exp(-17*dt)
     root.rotation.y+=Math.atan2(Math.sin(g.yaw-root.rotation.y),Math.cos(g.yaw-root.rotation.y))*k
     detectArea()
@@ -45,16 +48,22 @@
     const seatShift=bench||root.userData.lounge&&['eat','sit'].includes(job?.id)?THREE.MathUtils.smoothstep(actionT,.012,.189)*(1-THREE.MathUtils.smoothstep(actionT,.843,.997)):0
     const seatedZ=-g.y+seatShift*(bench?-.835*Math.cos(job.dir):job?.id==='sit'?.72:.634)
     const restLift=catPlaying()&&indoor.bed?(indoor.bed.h-.685)*THREE.MathUtils.smoothstep(actionT,0,.18)*(1-THREE.MathUtils.smoothstep(actionT,.90,1)):0
-    root.position.set(g.x,h+restLift,seatedZ);contact.position.set(g.x,h+.005,seatedZ)
+    root.position.set(g.x,h+restLift+jumpRise(),seatedZ);contact.position.set(g.x,h+.005,seatedZ)
+    if(doorBusy()){
+      root.position.copy(job.feet)
+      contact.position.copy(job.feet);contact.position.y+=.006
+    }
+    canopyView.set(g.x,root.position.y+1,-g.y,jumpMove?.kind==='tree'?jumpEase(jumpMove.p,.03,.33):0)
     moveSpeed+=(speed-moveSpeed)*k
-    const hand=!job&&farmerMotion()
+    const hand=!job&&!jumpBusy()&&farmerMotion()
     const grade=moveSpeed>.1&&!inside()?clamp((ground(g.x+.4*Math.sin(g.yaw),g.y-.4*Math.cos(g.yaw))-h+.008)*2.5,-.32,.42):0
     const onKang=inside()&&job?.id==='warm'
     pose(elapsed,dt,moveSpeed,bench?'sit':onKang?'pet':hand?.type||job?.type||'',hand?.p??actionT,bench?'bench':onKang?'pet':hand?.id||job?.id||'',
-      {grade,progressTime:job?.clock||0,rising:!!job?.rising,incline:job?.incline,bank:job?.bank,w:testSky?.w||w,cal:testSky||cal,hour:testSky?.hour??g.time,inside:inside(),near:!!near?.npc,busy:chatting||job||route.length||rowSession})
+      {grade,progressTime:job?.clock||0,rising:!!job?.rising,incline:job?.incline,bank:job?.bank,w:testSky?.w||w,cal:testSky||cal,hour:testSky?.hour??g.time,inside:inside(),near:!!near?.npc,jump:jumpMove,door:doorBusy()?job:null,busy:chatting||job||route.length||rowSession||testSky||autoDest||drag||stickId!=null||keys.size||camStyle>=5||jumpBusy()})
     {
       sleepShoes(job,actionT,inside(),indoor)
       contact.visible=!(inside()&&['pet','nap','warm'].includes(job?.id))
+      contact.material.opacity=1/(1+2.6*jumpRise())
       const flat=job?.id==='lie'?actionT:0
       contact.rotation.order='YXZ'
       contact.rotation.set(-Math.PI/2+(job?.incline||0)*flat,root.rotation.y,-(job?.bank||0)*flat,'YXZ')
@@ -65,6 +74,8 @@
     if(face.morphTargetInfluences){
       face.morphTargetInfluences[0]=job?.id==='lie'&&actionT>.91||job?.id==='nap'&&actionT>.545&&actionT<.724?1:Math.max(0,1-Math.abs(blink-2.8)/.101)
       face.morphTargetInfluences[1]=clamp(.19+Math.cos(elapsed*1.1)*.13+(job?.type==='feed'?.47:0)+(elapsed<toastUntil?.25:0),0,.89)
+      if(root.userData.idleEyes)face.morphTargetInfluences[0]=Math.max(face.morphTargetInfluences[0],root.userData.idleEyes)
+      if(root.userData.idleSmile)face.morphTargetInfluences[1]=Math.max(face.morphTargetInfluences[1],root.userData.idleSmile)
     }
     if(elapsed>=nearbyAt||!lastTask){nearbyAt=elapsed+.135;findNearby()}
     sync()

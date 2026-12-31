@@ -32,11 +32,11 @@
   function setCam(v){
     if(v===0&&g.area==="wild")v=1
     camStyle=v
-    distance=[home()?16.9:11.8,home()?5.45:5.1,1.55,9,18.8][v]
+    distance=[home()?16.9:11.8,home()?3.02:3.16,1.55,9,18.8][v]
     az=v===0?facing()+(home()?-.225:.135):v===2?g.yaw+.166:v===3?-1.05:v===4?.22:facing()
     if(inside()){distance=v===0?(indoor.key==='main'?9.22:5.96):v===2?1.61:3.68;az=v===2?g.yaw+.22:.045;pitch=v===0?.538:v===2?.094:.43;return}
     if(v===5){distance=locationId==='peak'?86:locationId==='gully'?72:54;az=g.yaw+Math.PI;pitch=locationId==='peak'?.43:locationId==='gully'?.27:.38;return}
-    pitch=v===0?(home()?.244:.11):v===2?.021:v===3?.25:v===4?.66:.034
+    pitch=v===0?(home()?.244:.11):v===2?.021:v===3?.25:v===4?.66:.157
   }
   function lookUpSky(h,term,preview=false){
     const daySun=meadowSunDirection(h,term),moon=valleyLunar(g.day,h,term,testSky?.moonPhase)
@@ -58,6 +58,11 @@
   }
   $('#skyBack').onclick=realSky
   function camFollow(dt,instant=false){
+    if(doorCamera(dt,instant)){
+      eyeArea=inside()?'room'+g.roomKey:'land';eyeJob='';eyeHeight=camera.position.y
+      return
+    }
+    if(firstPersonOn()&&mode==='play'){walkEyes(dt,instant);return}
     if(camStyle===7){
       if(job){setCam(1);az=g.yaw-Math.PI;pitch=.25;distance=3.7;return camFollow(dt,true)}
       const eye=observeCrop()?.crop==='corn'?1.76:1.2
@@ -102,8 +107,19 @@
     }
     else if(camStyle===4)aimAt.set(1,homeBeds.z+.76,10.1-homeBeds.y)
     else if(whole)aimAt.set(home()?1.95:s.x,home()?1.59:s.z+1.94,home()?.04:-s.y)
-    else aimAt.set(g.x,ground(g.x,g.y)+(camStyle===2?1.458:camStyle===3?1.53:1.52),-g.y)
-    const f=instant?1:1-Math.exp(-8*dt)
+    else aimAt.set(g.x,ground(g.x,g.y)+jumpViewLift()+(camStyle===2?1.458:camStyle===3?1.53:1.52),-g.y)
+    // Aim past the right shoulder so a standing player never covers a gate or
+    // the next row. Keep the old centre for close work, photo mode and interiors.
+    const shoulder=camStyle===1&&!inside()&&!job&&!rowSession&&!chatting&&!testSky&&mode==='play'&&jumpMove?.kind!=='tree'
+    if(shoulder){
+      const side=.47*clamp((zoom-1.38)/1.3,0,1)*clamp(2-Math.abs(pitch)*2,0,1)
+      const x=Math.cos(az)*side,y=Math.sin(az)*side
+      if(!home()||!farm.blocks.some(([l,r,b,t])=>g.x+x>l-.14&&g.x+x<r+.14&&g.y+y>b-.14&&g.y+y<t+.14)){
+        aimAt.x+=x;aimAt.z-=y
+      }
+      aimAt.y-=.156
+    }
+    const f=instant?1:1-Math.exp(-(shoulder?15:8)*dt)
     at.lerp(aimAt,f)
     // Lift the ordinary follow view above the tops at close range. Keep the crop
     // visible even when the camera crosses the southern edge of the home bed.
@@ -118,7 +134,7 @@
     let closeView=false
     // Keep the farmer visible in the passage, under the carport and in the small north yard.
     if(home()&&job?.type!=='personal'&&!whole&&camStyle!==4&&g.x>=-18&&g.y>-5.61&&g.y<11.65){
-      const hits=(x,y)=>farm.blocks.some(([l,r,b,t])=>x>l-.08&&x<r+.08&&y>b-.08&&y<t+.08)
+      const hits=(x,y)=>farm.blocks.some(([l,r,b,t],i)=>(i>=9||!jumpBusy())&&x>l-.08&&x<r+.08&&y>b-.08&&y<t+.08)
       const roof=(x,y)=>x> -9.64&&x< -4.1&&y>-4.31&&y<1.1||x>5.92&&x<8.05&&y>-.44&&y<2.95
       for(let i=1;i<=48;i++){
         const t=i/48,x=at.x+(dest.x-at.x)*t,y=-(at.z+(dest.z-at.z)*t)
@@ -133,9 +149,9 @@
     dest.y=Math.max(dest.y,ground(dest.x,-dest.z)+.47)
     camera.position.lerp(dest,closeView?1:f);camera.lookAt(at)
     camera.near=closeView?.53:.065
-    camera.fov+=((closeView?76:job?.id==='style'?(job.close?47:55):inside()&&whole?50:camStyle===5?54:whole?56:camStyle===2?27:camStyle===3?60:inside()?48:61)-camera.fov)*f;camera.updateProjectionMatrix()
-    wall.visible=!home()||whole||camStyle===4||!((g.y>-5.5&&camera.position.z>5.74)||(g.y<-6.1&&camera.position.z<6.1))
-    get('SideWall').visible=!home()||whole||camera.position.x>=-10.1&&camera.position.x<=15.3
+    camera.fov+=((closeView?76:job?.id==='style'?(job.close?47:55):inside()&&whole?50:camStyle===5?54:whole?56:camStyle===2?27:camStyle===3?60:inside()?48:shoulder?62+3*boostTime:61)-camera.fov)*f;camera.updateProjectionMatrix()
+    wall.visible=jumpBusy()||!home()||whole||camStyle===4||!((g.y>-5.5&&camera.position.z>5.74)||(g.y<-6.1&&camera.position.z<6.1))
+    get('SideWall').visible=jumpBusy()||!home()||whole||camera.position.x>=-10.1&&camera.position.x<=15.3
     updateCrops(g.fields,g.day,false)
     if(mode!=='play')return
     const t=nextTask()
@@ -181,14 +197,19 @@
       $('#fieldBack').hidden=camStyle!==7||mode!=='play'||!!chatting
       const skyView=camStyle===6&&mode==='play'&&!testSky&&!chatting
       if(skyView!==body.hasAttribute('data-skyview'))body.toggleAttribute('data-skyview',skyView)
-      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt)
-      const activeMotion=mode==='ride'||!!outing||!!job||moveSpeed>.03||!!rowDrag
+      clockHUD(dt);neighborFrame(dt);compass();atmosphere(dt);updateExtras(dt);forageTick(dt);contextFrame(dt);eyeHUD()
+      const activeMotion=jumpBusy()||!!root.userData.idleGesture||mode==='ride'||!!outing||!!job||moveSpeed>.03||!!rowDrag
       const shadowGap=activeMotion?[.034,.081,.13][renderTier]:[.14,.235,.37][renderTier]
       renderer.shadowMap.needsUpdate=forceFrame||mode!=='map'&&elapsed-shadowTime>=shadowGap&&(!renderTier||frameNo%2===0)
       if(renderer.shadowMap.needsUpdate)shadowTime=elapsed
       const firstPerson=(camStyle===7||camStyle===6&&distance<2.05)&&mode==='play'&&!chatting,shown=root.visible
       if(firstPerson)root.visible=false
-      renderValley();root.visible=shown;forceFrame=false
+      const fp=firstPersonOn(),headVisible=eyeHead.visible
+      if(fp){
+        if(!job&&mode==='play'||doorBusy()||job?.id==='nap'||job?.id==='lie')root.visible=false
+        else eyeHead.visible=false
+      }
+      renderValley();root.visible=shown;eyeHead.visible=headVisible;forceFrame=false
     }
     requestAnimationFrame(frame)
   }
@@ -198,7 +219,9 @@
   clockHUD(.016);save();locomote(.016);camFollow(.016,true);neighborFrame(.016);atmosphere(.016)
   await loadingStep(98,'正在绘制第一帧，首次启动可能需要几十秒')
   renderer.shadowMap.needsUpdate=true
-  renderer.render(scene,camera)
+  const initialShown=root.visible
+  if(firstPersonOn())root.visible=false
+  renderer.render(scene,camera);root.visible=initialShown;eyeHUD()
   if(!renderer.getContext().isContextLost()){meter.value=100;notice.hidden=true}
   if(safeStart)toast('兼容模式 · 本次不读写存档',5)
   requestAnimationFrame(frame)

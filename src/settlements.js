@@ -267,9 +267,9 @@ function createSettlements(THREE,scene,world,ground,region={}){
     }
     return true
   }
-  function block(p,x,y,w,d){
+  function block(p,x,y,w,d,wall=null){
     const [a,b]=local(p,x,y),half=hypot(w,d)*.5+2
-    obstacles.put({x:a,y:b,u:p.u,v:p.v,hw:w/2,hd:d/2},a-half,b-half,a+half,b+half)
+    obstacles.put({x:a,y:b,u:p.u,v:p.v,hw:w/2,hd:d/2,wall},a-half,b-half,a+half,b+half)
   }
 
   // One material for opaque walls, trim, plants and roofs. The per-vertex
@@ -875,8 +875,10 @@ function createSettlements(THREE,scene,world,ground,region={}){
       if(len<.086)return
       const x=bx-ax,y=by-ay,along=abs(x)>abs(y)
       const put=(cx,cy,z,L,W,H,col,type=0)=>box(cx,cy,z,along?L:W,along?W:L,H,col,type)
-      p.walls.push({ax,ay,bx,by,width,material})
-      block(p,(ax+bx)/2,(ay+by)/2,abs(x)+(along?0:width),abs(y)+(along?width:0))
+      // Preserve the actual height of every bay, including broken ends on slopes.
+      const span={ax,ay,bx,by,width,material,tops:[],forward:along?x>0:y>0,along}
+      p.walls.push(span)
+      block(p,(ax+bx)/2,(ay+by)/2,abs(x)+(along?0:width),abs(y)+(along?width:0),span)
       if(wood){
         const n=ceil(len/1.98)
         let prev
@@ -884,6 +886,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
           const u=ax+x*j/n,v=ay+y*j/n,z=level(p,u,v)
           box(u,v,z-.185,.104,.106,height+.143+range(-.027,.093),p.fence,18)
           if(prev){
+            span.tops.push(max(z,prev.z)+height+.05)
             for(const h of [.31,.763]){
               const z0=h*height
               rod(prev.u,prev.v,prev.z+z0,u,v,z+z0,.048,0x806143,5)
@@ -905,6 +908,7 @@ function createSettlements(THREE,scene,world,ground,region={}){
         }
         const toe=low-.217,wear=broken&&j+2>=n?(j+1===n?.49:.78):1
         const cap=high+height*wear+(soil?range(-.083,.04):rock?range(-.026,.024):0)
+        span.tops.push(cap+(soil?.025:rock?0:.067))
         if(soil){
           // The lower courses of a weathered earth wall are broader.
           const lo=width*.5,hi=width*.361,r=run*.5+.004
@@ -1557,5 +1561,5 @@ function createSettlements(THREE,scene,world,ground,region={}){
     }
     if(best)landings[id]=best
   }
-  return {tick,free,landings,yards,omitted}
+  return {tick,free,landings,yards,omitted,nearbyObstacles:obstacles.get}
 }

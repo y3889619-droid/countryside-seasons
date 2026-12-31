@@ -108,10 +108,10 @@
     return ''
   }
   surface.onpointerdown=e=>{
-    if(chatting||e.button!==0||paused)return
+    if(chatting||e.button!==0||paused||doorBusy())return
     if(mode!=='map'&&!trip&&e.pointerType==='touch'){
       fingers.set(e.pointerId,e);surface.setPointerCapture(e.pointerId)
-      if(fingers.size>1){const [a,b]=fingers.values();pinch={span:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),distance};drag=null;return}
+      if(fingers.size>1){const [a,b]=fingers.values();pinch={span:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),distance,field:eyeZoom};drag=null;return}
     }
     if(drag)return
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:trip?rideLook:az,p:trip?ridePitch:pitch}
@@ -119,16 +119,16 @@
   }
   surface.onpointermove=e=>{
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e)
-    if(pinch&&fingers.size>1){const [a,b]=fingers.values();distance=clamp(pinch.distance*pinch.span/Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),.88,camStyle===5?124:36);return}
+    if(pinch&&fingers.size>1){const [a,b]=fingers.values();if(firstPersonOn()){eyeZoom=clamp(pinch.field*pinch.span/Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),.63,1.12);return}distance=clamp(pinch.distance*pinch.span/Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),.88,camStyle===5?124:36);return}
     if(!drag||drag.id!==e.pointerId)return
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true
     if(mode==='map')return
     if(trip){
-      rideLook=drag.t-(e.clientX-drag.x)*.006
-      ridePitch=clamp(drag.p+(e.clientY-drag.y)*.004,-.24,.5);return
+      rideLook=drag.t-(e.clientX-drag.x)*.006*handPrefs.look/100
+      ridePitch=clamp(drag.p+(e.clientY-drag.y)*.004*handPrefs.look/100,-.24,.5);return
     }
-    az=drag.t-(e.clientX-drag.x)*.007
-    pitch=clamp(drag.p+(e.clientY-drag.y)*.006,inside()?-.035:camStyle===6?-1.55:-.98,1.37)
+    az=drag.t-(e.clientX-drag.x)*.007*handPrefs.look/100
+    pitch=clamp(drag.p+(e.clientY-drag.y)*.006*handPrefs.look/100,firstPersonOn()?-1.41:inside()?-.035:camStyle===6?-1.55:-.98,1.37)
   }
   function endFinger(e){fingers.delete(e.pointerId);if(fingers.size<2)pinch=null}
   surface.onpointercancel=surface.onlostpointercapture=e=>{endFinger(e);if(drag?.id===e.pointerId)drag=null}
@@ -138,7 +138,7 @@
     if(p?.moved||outing)return
     if(p&&body.classList.contains('clearFrame')&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=6){clearFrame(false);return}
     if(!p||chatting||testSky&&mode!=='map'||mode==='ride'||Math.hypot(e.clientX-p.x,e.clientY-p.y)>6)return
-    if(job)return
+    if(job||jumpBusy())return
     if(rowSession&&aimUnderPointer(e))return
     if(inside()&&petHouseHit(e))return
     if(inside()&&indoor.catTarget&&catHit(e))return requestOp('pet')
@@ -156,7 +156,7 @@
     else if(d2(q,g)>160)navigate(q,'目标地点')
     else follow(q,false)
   }
-  surface.addEventListener('wheel',e=>{if(mode==='play'){e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),camStyle===6?1.7:.88,camStyle===5?124:camStyle===6?98:36)}},{passive:false})
+  surface.addEventListener('wheel',e=>{if(firstPersonOn()){e.preventDefault();eyeZoom=clamp(eyeZoom*Math.exp(e.deltaY*.00087),.63,1.12)}else if(mode==='play'){e.preventDefault();distance=clamp(distance*Math.exp(e.deltaY*.001),camStyle===6?1.7:.88,camStyle===5?124:camStyle===6?98:36)}},{passive:false})
   const stick=$('#stick')
   let stickId
   function stickmove(e){
@@ -166,14 +166,15 @@
     stickX=x/n/(a.width*.32);stickZ=z/n/(a.width*.32)
     stick.firstElementChild.style.transform='translate('+stickX*a.width*.3+'px,'+stickZ*a.width*.3+'px)'
   }
-  stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);stickmove(e)}
+  stick.onpointerdown=e=>{if(stickId!=null||e.button!==0||paused)return;e.preventDefault();stick.classList.add('held');stickId=e.pointerId;stick.setPointerCapture(stickId);stickmove(e)}
   stick.onpointermove=stickmove
-  stick.onpointerup=stick.onlostpointercapture=stick.onpointercancel=()=>{stickId=null;stickX=stickZ=0;stick.firstElementChild.style.transform='none'}
+  stick.onpointerup=stick.onlostpointercapture=stick.onpointercancel=e=>{if(e&&e.pointerId!==stickId)return;stick.classList.remove('held');stickId=null;stickX=stickZ=0;stick.firstElementChild.style.transform='none'}
   addEventListener('keydown',e=>{
-    if(job?.type==='personal'&&e.key.toLowerCase()==='t'&&!skyMenu.open)return
+    if((job?.type==='personal'||doorBusy())&&e.key.toLowerCase()==='t'&&!skyMenu.open)return
     if(e.key.toLowerCase()==='t'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(!paused||skyMenu.open)){toggleSkyMenu();return}
     if(paused||e.metaKey||e.ctrlKey||e.altKey)return
     let k=e.key.toLowerCase()
+    if(doorBusy()){if(['a','s','w','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k))keys.add(k);return}
     if(k==='p'&&!chatting){if(!e.repeat)clearFrame(!body.classList.contains('clearFrame'));return}
     if(body.classList.contains('clearFrame')&&['escape','e','j','t','f','h','m','v','g'].includes(k)){
       clearFrame(false)
@@ -184,6 +185,7 @@
     if(testSky&&mode!=='map'){if(k==='escape')endPreview();return}
     if(e.repeat)return;keys.add(k)
 
+    if(k==='c'&&mode!=='map')return switchEyes()
     if(outing){
       if(outing.kind==='raft'&&(k==='e'||k==='escape'&&outing.resting))togglePicnic()
       else if(k==='v'||k==='escape')endOuting()
@@ -196,6 +198,8 @@
     }
     if(catPlaying()){if(k==='e'){if(catEnd==='sleeping')wakeCat(false);else if(job.id==='pet')patCat()}if(k==='escape')endCat(false);return}
     if(job?.type==='personal')return poseKey(k)
+    if(k===' '&&jumpAllowed())return jumpAction()
+    if(jumpBusy()){if(k==='escape'&&jumpLabel()==='下树')jumpAction();return}
     if(['i','z','l','x'].includes(k)&&!job&&mode==='play')return takePose(({i:'style',z:'squat',l:'lie',x:'groundSit'})[k])
     if(rowSession&&k==='escape'){stopRows();return}
     if(k==='b')return openGarage()
@@ -204,7 +208,7 @@
     if(mode==='ride'){
       if(['a','d','arrowleft','arrowright'].includes(k)&&!manualMode())takeOver()
       if(k===' '&&!manualMode())$('#brake').click()
-      if(k==='c')toggleCabin()
+
       if(k==='e')askExit()
       if(k==='m')toggle()
       return
@@ -215,7 +219,7 @@
 
     if(k==='f')openPanel('ops')
     if(k==='m')toggle()
-    if(k==='c')$('#camera').click()
+
     if(k==='escape'){if(mode==='play'&&camStyle===7)return $('#fieldBack').click();if(mode==='map'&&!mapClimate.hidden)showMapSky(false);else if(mode==='map')toggle();else{cancel();setCam(0);sync()}}
   })
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))

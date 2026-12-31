@@ -1,6 +1,7 @@
 // Locally generated voices, combustion pulses and ambient sound. No audio requests.
 function createSounds(){
-  let ac,master,buffer,muted=false,loops={},view={x:0,y:0},lastBird=0,lastGust=0,wasDriving=false
+  const audioScene=createSoundscape()
+  let ac,output,master,buffer,muted=false,loops={},view={x:0,y:0},lastBird=0,lastGust=0,wasDriving=false
   const button=document.querySelector('#audio')
   try{muted=localStorage.getItem('meadow.muted')==='yes'}catch{}
   function display(){
@@ -10,11 +11,12 @@ function createSounds(){
   }
   function start(){
     if(muted)return
-    if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
+    if(ac){if(ac.state==='suspended'||ac.state==='interrupted')ac.resume().catch(()=>{});return}
     if(!window.AudioContext)return
     ac=new AudioContext()
-    master=ac.createGain();master.gain.value=.68
-    const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;master.connect(comp);comp.connect(ac.destination)
+    master=ac.createGain();output=ac.createGain();output.gain.value=.68;master.connect(output)
+    const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;output.connect(comp);comp.connect(ac.destination)
+    audioScene.start(ac,output,master)
     const rate=ac.sampleRate
     buffer=ac.createBuffer(1,rate*2,rate)
     const noise=buffer.getChannelData(0)
@@ -55,16 +57,19 @@ function createSounds(){
   for(const event of ['pointerdown','keydown'])addEventListener(event,start,{passive:true})
   button.onclick=()=>{
     muted=!muted;display();start()
-    if(master)master.gain.setTargetAtTime(muted?0:.68,ac.currentTime,.035)
+    if(output)output.gain.setTargetAtTime(muted?0:.68,ac.currentTime,.035)
     try{localStorage.setItem('meadow.muted',muted?'yes':'no')}catch{}
   }
   document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend().catch(()=>{}):start()})
   function call(name,x=view.x,y=view.y,gain=1){
+    audioScene.feedback(name)
     if(!ac||muted||document.hidden)return
     const d=Math.hypot(x-view.x,y-view.y)
     if(d>92)return
-    const now=ac.currentTime,vol=gain/(.98+(d/13)**1.62),pz=ac.createStereoPanner()
-    pz.pan.value=Math.max(-.89,Math.min(.89,(x-view.x)/Math.max(8,d)));pz.connect(master)
+    const now=ac.currentTime,vol=gain*(view.sealed&&d>1?.29:1)/(.98+(d/13)**1.62),pz=ac.createStereoPanner()
+    const bearing=view.panAngle||0
+    pz.pan.value=Math.max(-.89,Math.min(.89,((x-view.x)*Math.cos(bearing)+(y-view.y)*Math.sin(bearing))/Math.max(5,d)));pz.connect(master)
+    if(audioScene.animal(name,pz,vol))return
     const mod=.94+.13*Math.random()
     function emit(at,len,amp,tones,hz,quality,type='sawtooth',attack=.12){
       const o=tones?ac.createOscillator():ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain()
@@ -79,7 +84,39 @@ function createSounds(){
       v.gain.setValueAtTime(Math.max(.00001,vol*amp*.77),a+len*.65);v.gain.exponentialRampToValueAtTime(.00001,a+len)
       o.start(a);o.stop(a+len+.03)
     }
-    if(name==='moo'||name==='baa'){
+    if(name==='door'){
+      emit(0,.115,.26,null,686,1.25,'triangle',.018)
+      emit(.06,.14,.19,null,175,1.03,'triangle',.035)
+      emit(.093,.39,.067,[208,294,407,366,277],546,1.43,'triangle',.28)
+      emit(.184,.33,.077,null,346,1.2,'sine',.18)
+      emit(.556,.167,.21,null,148,.99,'sine',.05)
+    }else if(['jump','vault','climb','land','foot'].includes(name)){
+      const impact=name==='land',wood=name==='climb'||name==='vault'
+      emit(0,.104,impact?.39:wood?.23:.115,null,wood?520:148,.83,'sine',.022)
+      emit(.014,impact?.19:.103,impact?.169:.085,null,wood?1430:780,1.17,'sine',.065)
+      if(impact||wood)emit(.052,.115,.086,null,2440,1.31,'sine',.11)
+    }else if(name==='meow'||name==='whine'){
+      const cat=name==='meow',p=cat?[470,645,705,653,488,310]:[310,510,555,492,289]
+      emit(0,cat?.82:.46,.23,p,650,1.2,'triangle',.26)
+      emit(0,cat?.82:.46,.084,p,1480,3,'sawtooth',.22)
+    }else if(name==='hen'||name==='pheasant'){
+      const quick=name==='hen'
+      for(const k of quick?[0,.148,.344,.527]:[0,.246]){
+        emit(k,quick?.142:.21,.28,quick?[466,620,473,363]:[714,1260,1080,740],quick?880:1830,2.6,'sawtooth',.08)
+        emit(k,.094,.16,null,1203,1.2)
+      }
+    }else if(name==='hare'||name==='wing'||name==='graze'){
+      const wing=name==='wing',stamp=name==='hare'
+      if(stamp)emit(0,.122,.38,null,143,1,'sine',.035)
+      for(let i=0;i<(wing?5:3);i++){
+        const offset=i*(wing?.126:stamp?.081:.31)
+        emit(offset,wing?.124:stamp?.089:.18,.17,null,wing?396+i*82:1480+Math.random()*640,1.19,'sine',.24)
+        emit(offset+.021,.078,.097,null,3170+Math.random()*1240,1.07,'sine',.1)
+      }
+    }else if(name==='insect'){
+      const hz=3160+Math.random()*1050
+      for(let j=0;j<3;j++)for(let i=0;i<4;i++)emit(j*.34+.033*i,.029,.028,[hz*.98,hz*1.04,hz],hz,3.4,'sine',.28)
+    }else if(name==='moo'||name==='baa'){
       const cow=name==='moo',l=cow?2.16:1.19
       const pitch=cow?[76,93,122,128,125,126,122,116,112,88,70]:[218,267,289,253,291,262,281,260,251,227,204,166]
       for(const [freq,q,v] of cow?[[128,1.1,.38],[383,5,.57],[802,5,.32],[1251,7,.24]]:[[475,2,.32],[793,5,.58],[1512,4,.35]]){
@@ -104,8 +141,8 @@ function createSounds(){
     }else if(name==='bird'){
       const f0=1950+Math.random()*1820
       for(let i=0;i<3;i++)emit(i*.173,.137,.124,[f0*.9,f0*1.2,f0*.81+210*i],f0,1.3,'sine',.18)
-    }else if(name==='goose'||name==='duck'){
-      const high=name==='goose'
+    }else if(name==='goose'||name==='duck'||name==='honk'){
+      const high=name!=='duck'
       for(const t of [0,high?.49:.28])emit(t,high?.42:.24,.31,high?[396,590,606,374]:[304,337,275,222],high?1070:736,2.7,'square')
     }else if(name==='thunder'){emit(0,2.6,.85,null,74,.7);emit(.16,2.2,.34,null,141,1.1)}
     else if(name==='fire')emit(0,.092,.15,null,1350,1.4,'sawtooth',.05)
@@ -146,7 +183,7 @@ function createSounds(){
     else if(name==='splash')emit(0,.44,.18,null,835,.8)
     else{emit(0,.17,.35,null,112,1.1);emit(.055,.11,.13,null,610,1.85)}
   }
-  let previous='',progress=0
+  let previous='',progress=0,nextInsect=0,nextStep=0
   const cues={
     wood:[[.488,'split']],cook:[[.14,'fire'],[.25,'simmer'],[.78,'clink']],
     tea:[[.1,'fire'],[.17,'simmer'],[.42,'clink']],fire:[[.13,'fire'],[.53,'fire']],
@@ -168,27 +205,37 @@ function createSounds(){
     wasDriving=s.driving
     set(loops.engine.s.playbackRate,rev,.064);set(loops.engine.f.frequency,580+speed*49)
     volume('engine',s.driving?.30+Math.min(.16,speed*.013)+(s.gas?.06:0):0)
-    const damp=s.inside?.095:1
+    const damp=s.inside?.095:s.sealed?.18:1
     const w=s.w,type=w.type,ice=type==='冰雹',dust=type==='沙尘'?Math.min(1,w.dust??.52):0
     const whiteout=type==='大雾'&&w.glaze===true,wind=Math.min(11,Math.max(0,w.wind||0))
     const gust=.52+.24*Math.sin(.86*t+.53*Math.cos(t*.32))+.17*Math.cos(1.72*t)+.06*Math.sin(4.71*t)
     const gale=type==='大风'?1:dust>.7?1:dust*.76
     const rain=Math.min(.18,(w.shower===undefined?.045:.055*w.shower)+.049*Math.sqrt(Math.max(0,w.mm||0)))
-    volume('rain',damp*(ice?rain*.25:/雨|雷暴/.test(type)?rain:0))
-    volume('wind',(s.inside?gale?.22:.095:1)*(.016+wind**2*.005)*(.34+.74*gust)*(whiteout?.25:1))
+    const drops=/雨|雷暴/.test(type)?rain:0,night=s.hour<5.25||s.hour>19.6,storm=ice||whiteout||gale>.32||drops>.13
+    audioScene.tick(s,storm,drops,night)
+    volume('rain',damp*(ice?rain*.25:drops*.59))
+    if(t>nextInsect&&!s.inside&&!storm&&s.cal.season==='夏'&&night&&wind<5&&drops===0){
+      nextInsect=t+1.92+Math.random()*3.8;call('insect',s.x+Math.random()*18-9,s.y+3,.71)
+    }
+    if(s.step>.43&&t>nextStep&&!s.driving&&s.mode==='play'){
+      nextStep=t+Math.max(.215,.57/(1+.25*s.step))
+      const mud=!s.inside&&(s.pond>.35||s.moisture>84)&&drops>0
+      call(mud?'splash':'foot',s.x,s.y,s.inside?.44:s.step>3?.95:.64)
+    }
+    volume('wind',(s.inside?gale?.22:.095:s.sealed?.24:1)*(.016+wind**2*.005+Math.min(.24,speed*.006))*(.34+.74*gust)*(whiteout?.25:1))
     // The roof resonates indoors. Outside the impacts sound sharper and less prominent.
     volume('hail',ice?(s.inside?.66:.38)*(.72+.41*gust):0)
     set(loops.hail.f.frequency,s.inside?2670:7160)
     set(loops.hail.s.playbackRate,(s.inside?.86:1.09)+.18*gust)
     set(loops.gale.f.frequency,(s.inside?245:380)+gust*(dust?574:372))
-    volume('gale',gale*(.035+.36*gust**2)*(s.inside?.53:1))
+    volume('gale',(s.sealed?.23:1)*gale*(.035+.36*gust**2)*(s.inside?.53:1))
     volume('grit',dust*(dust>.7?.29:.14)*(.16+.84*gust)*(s.inside?.23:1))
-    volume('brook',s.river?.104:0);volume('hearth',s.inside?s.heat*.0016:0)
-    if(t>lastBird&&!s.inside&&!gale&&!ice&&!whiteout&&s.hour<19&&s.cal.season!=='冬'&&s.w.wind<6){
+    volume('brook',s.river?(s.cal.season==='冬'?.027:s.cal.season==='春'?.18:.118):0);volume('hearth',s.inside?s.heat*.0016:0)
+    if(t>lastBird&&!s.inside&&!gale&&!ice&&!whiteout&&!storm&&!night&&s.hour<19&&s.cal.season!=='冬'&&s.w.wind<6){
       lastBird=t+(s.cal.season==='夏'?2.3:5)+Math.random()*6
       call('bird',s.x+Math.random()*26-13,s.y+3,.53)
     }
     if(t>lastGust&&s.inside&&s.heat>5){lastGust=t+.44+Math.random()*1.9;call('fire')}
   }
-  return {tick,call}
+  return {tick,call,options:audioScene.options,adjust:audioScene.adjust,pulse:audioScene.pulse,canVibrate:audioScene.canVibrate,get muted(){return muted}}
 }

@@ -13,7 +13,7 @@ function buildLogin() {
   if (/<\/script/i.test(code)) throw Error('Inline script contains a closing tag')
   new Function(code)
   const html = template.replace('@@ENTRY@@',()=>header).replace('@@LOGIN@@',()=>code)
-  for (const file of ['index.html','iphone.html','play.html','install.html']) fs.writeFileSync(path.join(docs,file),html)
+  for (const file of ['index.html','iphone.html','play.html','install.html','v22.html']) fs.writeFileSync(path.join(docs,file),html)
 }
 module.exports = buildLogin
 if (require.main===module) buildLogin()

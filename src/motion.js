@@ -343,7 +343,9 @@ function setupMotion(THREE, root, options={}) {
   const random=Math.random
   let delay=(options.villager?.84:2.45)+random()*2.35,gesture='',previous='',age=0,duration=0
   let greetingReady=true,side=1,release=0
+  const idleMotion=options.villager||typeof createIdleMotion!=='function'?null:createIdleMotion(THREE,root,{hips,chest,head,origin,limbs,reachWrist})
   function atEase(dt,context,still){
+    if(idleMotion)return idleMotion(dt,context,still)
     if(!context){
       if(gesture||delay<1)delay=1+random()*1.8
       gesture='';release=0
@@ -748,6 +750,68 @@ function setupMotion(THREE, root, options={}) {
       if(s<0&&lean>.001)reachWrist(l,.01,.085,.185,0,-.6,.71,lean)
     }
   }
+  const jumpQ=new THREE.Quaternion(),support=new THREE.Vector3(),torsoInv=new THREE.Quaternion()
+  function jumpPose(m,time){
+    const tree=m.kind==='tree',vault=m.kind==='vault',t=m.p
+    const phase=m.t,air=tree||vault?0:sin(PI*t)
+    const weight=tree?ramp(t,0,.155):vault?pulse(t,0,.127,.904,1):
+      ramp(phase,0,.068)*(m.landed?1-ramp(m.recover,0,.124):1)
+    const compress=tree?0:vault?pulse(t,0,.079,.087,.21)+pulse(t,.77,.866,.898,1):
+      pulse(phase,0,.068,.074,.17)+(m.landed?pulse(m.recover,0,.042,.047,.13):0)
+    const fold=vault?pulse(t,.146,.398,.608,.825):0
+    const brace=vault?pulse(t,.122,.254,.49,.653):0
+    const gripping=tree?ramp(t,.105,.24):0
+    const pull=tree?sin(m.beat)*(1-m.hold)+m.hold*(.17+.045*sin(time*1.71)):0
+    const advance=tree?sin(m.beat+.71)*(1-m.hold)+m.hold*.32:0
+    const sink=.114*compress+.528*fold+.036*gripping
+    const back=.097*compress+.055*fold+.022*gripping
+    hips.position.set(mix(hips.position.x,origin.x+.037*pull-.031*fold,weight),
+      mix(hips.position.y,origin.y-sink,weight),mix(hips.position.z,origin.z-back,weight))
+    function curve(joint,pitch,roll=0,yaw=0){
+      joint.quaternion.slerp(jumpQ.setFromEuler(aim.set(pitch,yaw,-roll,'YZX')),weight)
+    }
+    curve(hips,0,.023*pull-.082*fold,.082*air+.163*fold)
+    curve(chest,.32*compress+.21*air+1.08*fold+.183*brace*(1-fold)+.166*gripping,
+      .054*pull+.064*fold,-.17*air-.234*fold-.168*pull)
+    curve(head,-.17*compress-.124*air-.724*fold-.276*gripping+.16*(m.hold||0),.04*pull,-.08*fold)
+    if(tree||vault)torsoInv.copy(chest.quaternion).invert()
+    for(const l of limbs){
+      const s=l.side
+      // Bend under the centre of mass, drive the lead knee up and allow the
+      // trailing shin and opposite shoulder to follow through on take-off.
+      let thigh=-.693*compress-air*(s>0?1.21+.27*m.run:.17+.26*m.run)
+      let knee=1.074*compress+air*(s>0?.89:1.14+.41*m.run)
+      let sole=-thigh-knee+.16*air
+      if(tree){
+        thigh=(-1.06+.48*advance*s)*gripping
+        knee=(1.31-.578*advance*s)*gripping
+        sole=-.7*gripping
+      }else if(vault){
+        const tuck=pulse(t,s>0?.118:.194,.392,.598,s>0?.762:.82)
+        thigh-=2.23*tuck
+        knee+=2.48*tuck
+        sole=-thigh-knee+.21*tuck
+      }
+      curve(l.thigh,thigh,-s*(.12*air+.24*fold+.19*gripping+.05*compress),s*.095*fold)
+      curve(l.shin,knee)
+      curve(l.foot,sole)
+      curve(l.arm,.54*compress+.18*air+.79*air*s-.59*brace-1.29*gripping,
+        -s*(.043+.31*air+.19*fold+.24*gripping),-.16*s*gripping)
+      curve(l.elbow,-.35*compress-(.82-.22*s)*air-.58*gripping-.59*brace)
+      curve(l.hand,-.47*brace,-.1*s*air)
+      // Convert the wall cap or trunk grip from the farmer's local frame to
+      // chest space before solving both arm links. No detached hand props.
+      if(gripping||brace){
+        if(tree){
+          const radius=m.tree.radius
+          support.set(s*(.038+.76*radius),1.41+.254*pull*s,m.gap-.62*radius-.054)
+        }else support.set(s*.233,m.cap+.082,m.toWall+.044)
+        support.sub(hips.position).applyQuaternion(jumpQ.copy(hips.quaternion).invert())
+          .sub(chest.position).applyQuaternion(torsoInv)
+        reachWrist(l,support.x,support.y,support.z,tree?-.89:-1.47,tree?-.75*s:0,-.25*s,weight*(gripping||brace))
+      }
+    }
+  }
   return function pose(time,delta,speed,action,phase,operation,context) {
     const dt=clamp(delta||0,0,.125), t=clamp(phase||0);
     speed=clamp(speed||0,0,8.1);
@@ -902,5 +966,11 @@ function setupMotion(THREE, root, options={}) {
       for(const l of limbs)reachWrist(l,l.side*.087,.24+(l.side>0?.08:-.18*t),.46-.13*carry,0,0,0,look)
     }
     if(action==='personal')restPose(operation,t,time,context)
+    if(context?.jump)jumpPose(context.jump,time)
+    if(context?.door?.handle){
+      const a=context.door.handle,b=ramp(context.door.clock,.29,.68)
+      chest.rotation.x+=.143*a;head.rotation.x+=.09*a
+      reachWrist(limbs[1],-.105-.283*b,.108+.09*b,.533-.242*b,-1.36,.37,.144,a)
+    }
   };
 }

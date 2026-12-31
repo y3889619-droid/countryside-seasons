@@ -1,4 +1,6 @@
-<button id="boost" title="长按或 Shift">奔跑</button>
+<button id="viewMode" type="button" aria-keyshortcuts="C" title="切换第一与第三人称 C" hidden><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg><span>第一人称</span></button><i id="eyeMarker" hidden></i>
+<button id="boost" type="button" class="disc" title="按住奔跑，可滑到跳跃键" aria-keyshortcuts="Shift" hidden><svg viewBox="0 0 32 32"><circle cx="21" cy="5" r="3"/><path d="M6 13l5-5 6 2-5 8 6 3 1 8M17 10l4 6 6-3M12 18l-4 6H2M4 6h3M1 17h5"/></svg><span>奔跑</span><kbd>Shift</kbd></button>
+<button id="leap" type="button" class="disc" aria-keyshortcuts="Space" title="跳跃，靠近矮墙和树可攀越" hidden><svg viewBox="0 0 32 32"><circle cx="16" cy="6" r="3"/><path d="M5 5l5 7 6-1 7-3 3-6M16 11l-2 8 7-3 4 6M14 19l-3 6-7 1M2 30h13"/></svg><span>跳跃</span><kbd>空格</kbd></button>
 <dialog id="depot"><div class="loftTop"><div><small id="loftSub"></small><h2 id="loftTitle"></h2></div><button aria-label="关闭" id="closeLoft">×</button></div><div id="loftPage"></div></dialog>
 <div id="skyRide" class="playDock" hidden><span></span><button id="ascend">升高</button><button id="descend">降低</button><button id="raftPause" type="button" hidden>篷下小酌</button><button id="leaveRide">降落</button></div>
 <div id="catBar" class="playDock" hidden><span></span><button id="petNow">摸摸头</button><button id="doze">睡觉</button><button id="standNow">起身</button><button id="wakeNow" hidden>起床</button><button id="nextMorning" hidden>睡到明早</button></div><button id="catSpot" aria-label="抚摸小猫" hidden></button>
@@ -36,22 +38,27 @@
 <div id="routes" hidden></div><div id="walking"><label><input type="checkbox" id="navOnly">只标路</label><span id="walkMode">快速步行</span><div id="regions"></div></div><div class="row mapTools"><small>点村名到达 · 拖动旋转 · 右键平移 · 滚轮缩放</small><button id="centerMe">定位</button><button id="findCar">找车</button><button id="rescue">人车回家</button></div></div>
 <div id="ridebar" class="click" hidden><div class="row"><strong id="to"></strong><span id="speed"></span></div><i><b></b></i><div class="row"><small id="keysCar">W 前进　S 倒车　A D 转向</small><button id="manual">接管</button><button id="brake">刹车</button><button id="skip">抵达</button><button id="exitCar">下车 V</button></div></div>
 <button class="frame" id="driveMap" hidden>地图 M</button>
-<div id="pedals"><button data-steer="-1">左转</button><button data-steer="1">右转</button><button data-gas="-1">倒车</button><button data-gas="1">前进</button></div>
+<div id="pedals">
+<button id="wheelPad" aria-label="左右拖动方向盘" title="拖动转向 · A / D"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" stroke-width="7"/><circle cx="50" cy="50" r="13"/><path d="M8 45Q50 31 92 45M8 49L36 59 46 91M92 49L64 59 54 91"/><path d="M44 8h12" stroke-width="7" stroke="#ffd380"/></svg><kbd>A　D</kbd></button>
+<button class="disc" data-gas="-1" aria-label="倒车"><svg viewBox="0 0 32 32"><path d="M6 7l10 10L26 7M6 16l10 10 10-10"/></svg><span>倒车</span><kbd>S</kbd></button>
+<button class="disc" data-stop="1" aria-label="按住刹车"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M5 6Q-3 16 5 26M27 6Q35 16 27 26M16 10v7m0 5v-1"/></svg><span>刹车</span><kbd>空格</kbd></button>
+<button class="disc" data-gas="1" aria-label="前进，长按提速"><svg viewBox="0 0 32 32"><path d="M6 16L16 6l10 10M6 25l10-10 10 10"/></svg><span>油门</span><kbd>W</kbd></button>
+</div>
 <dialog id="panel" aria-labelledby="ptitle">
 <div class="ph"><div><span id="place"></span><h2 id="ptitle"></h2></div><button id="close" aria-label="关闭">×</button></div>
 <nav><button data-tab="ops">农事</button><button data-tab="calendar">节气天气</button><button data-tab="stock">家底</button><button data-tab="help">玩法</button></nav>
 <div id="page"></div>
 </dialog>
 <template id="guide">
-<h3>走走看看</h3>
-<p>靠近能互动的地方，右下角只显示当前动作。轻点或按 E 执行，长按或按 Q 看同一位置的其他做法。点场景里的距离提示可走过去，走到后再动手。横屏时左手拖动转盘走路，右手划动画面转向，双指缩放。电脑用 WASD 移动，Shift 快跑，拖动转镜头，滚轮缩放。在菜单里点清屏或按 P 隐藏按钮，轻点画面恢复。</p>
+<h3>走走看看</h3><p>按 C 或点左侧眼睛在第一与第三人称之间切换，可拖动环顾、捏合调整视野。开车时点车内或车外。走向门口可开门进出，或用 H 和附近操作。人物站定时会自然活动。</p>
+<p>靠近能互动的地方，右下角只显示当前动作。轻点或按 E 执行，长按或按 Q 看同一位置的其他做法。点场景里的距离提示可走过去，走到后再动手。横屏时左手推摇杆，右手按住奔跑，滑到跳跃键能跑跳。移动中双击奔跑可持续跑，松开摇杆即停。划动画面转向，双指缩放。电脑用 WASD 移动，按住 Shift 快跑，空格跳跃，拖动转镜头，滚轮缩放。靠近可翻的矮墙或可攀爬的树时，跳跃键会变成翻墙或上树。再按一次下树。在菜单里点清屏或按 P 隐藏按钮，轻点画面恢复。</p>
 <p>按 I 打开衣橱，左右键换装，空格切换面部和全身。按 Z 蹲下、L 躺下，移动或按 E 起身。X 坐在地上。手机点右上角「菜单」里的「人物与动作」，可以换装、休息、如厕或调整画面质量。</p>
 <p>点天气图标或按 T 随地换天气，重复点同种天气会换一片天空。选「随节气变化」恢复自然变化。打开「预报与节气」可以调时间快慢，或直接选节气快进。</p>
 <h3>从地头到地窖</h3>
 <p>走到成熟的玉米、洋芋垄旁，按 E 或点右下角就能原地收获。也可以按 J 选田，到田边选种播种，或等庄稼成熟再收。按住穗头下掰、锹柄上撬。点地上的玉米穗或逐颗捡起土豆。走动换垄，翻过的土、断秆和没捡的果实会保留。小麦和荞麦仍用近景挥镰收割。</p>
 <p>捡齐一处就能扎口，也可再收几处一起装。点「扎口」后袋子留在田头，雷达上有金色标记。「收手」或 Esc 可随时休息。按 F 打开「装运与地窖」，可上车导航到地头。自己开到袋子旁边，按 V 下车走近，按 E 或点袋子装车。运回家再逐袋入窖。</p>
 <h3>开车、飞行和泛舟</h3>
-<p>从菜单选「车库与出游」或按 B 打开车库，按 V 就近上下车。按住前进或 Shift 提速，空格刹车。按 C 切换驾驶位视角，点「座舱」操作内饰，停稳后能换座。坠坡和高速碰撞会损伤车身，回家下车，在车库里打开工具箱，依次点亮三个部件。</p>
+<p>从菜单选「车库与出游」或按 B 打开车库，按 V 就近上下车。左手拖动方向盘，右手按油门、刹车或倒车。电脑用 A/D 转向，W/S 前进倒车，空格刹车。长按油门或 Shift 提速。按 C 切换驾驶位视角，点「座舱」操作内饰，停稳后能换座。坠坡和高速碰撞会损伤车身，回家下车，在车库里打开工具箱，依次点亮三个部件。</p>
 <p>直升机和木筏在车库里。用摇杆或 WASD 驾驶，左右拖动画面环顾。木筏上按 E 可收桨小酌，再按 E 继续划船。直升机按空格升高，X 降低。按 V 降落或靠岸。</p>
 <p>点沙发看电视，点茶几吃饭，点茶壶煮茶，点炉身烤火。家人会过来围坐。想离开时点起身或按 E。点枕头上炕睡觉，醒来时间由你决定。</p>
 <h3>家里的夜晚</h3>

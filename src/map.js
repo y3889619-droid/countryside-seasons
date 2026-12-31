@@ -126,7 +126,7 @@
   }
   $('#centerMe').onclick=()=>centerMap(true)
   $('#driveMap').onclick=$('#map').onclick=toggle
-  $('#camera').onclick=()=>{if(mode==='map')toggle();else if(g.area==='wild'&&mode==='play'){if(camStyle===5){setCam(1);az=g.yaw+Math.PI}else setCam(5)}
+  $('#camera').onclick=()=>{if(eyeChosen)storeEyes(false);if(mode==='map')toggle();else if(g.area==='wild'&&mode==='play'){if(camStyle===5){setCam(1);az=g.yaw+Math.PI}else setCam(5)}
     else if(mode==='play')setCam(camStyle===0&&home()?4:camStyle===0||camStyle===4?2:camStyle===2?1:0)}
   const radar=$('#radar'),rc=radar.getContext('2d')
   let lastRadar=-10

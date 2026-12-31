@@ -3,7 +3,7 @@
   $('#overlay').append(handMenu)
 
   let hereAt=-1,hereStamp='',hereList=[],menuList=[],hereDay='',todayHint=''
-  const activeWorld=()=>mode==='play'&&!job&&!chatting&&!testSky&&!outing&&!trip&&!harvest.active
+  const activeWorld=()=>mode==='play'&&!job&&!chatting&&!testSky&&!outing&&!trip&&!harvest.active&&!jumpBusy()
   const byDistance=(a,b)=>d2(a,g)-d2(b,g)
   function nearbyChoices(){
     if(!activeWorld()||rowSession)return []
@@ -261,7 +261,7 @@
   }
   function hubPage(){
     menuList=nearbyChoices()
-    const nav=[['person','人物与动作'],['style','换装'],['garage','车库与出游'],['haul','装运与地窖'],['express','一键传送'],['map','地图'],['home',inside()?'出门':home()?'进屋':'导航回家'],['holiday','节日历'],['camera','切换镜头'],['sky','抬头看天'],['audio','声音'],['hideHUD','清屏'],['expand','全屏'],['eat','吃干粮']]
+    const nav=[['person','人物与动作'],['style','换装'],['garage','车库与出游'],['haul','装运与地窖'],['express','一键传送'],['map','地图'],['home',inside()?'出门':home()?'进屋':'导航回家'],['holiday','节日历'],['camera','切换镜头'],['sky','抬头看天'],['audio','声音与操作'],['hideHUD','清屏'],['expand','全屏'],['eat','吃干粮']]
     const days=festivalDates()
     const next=days[0]
     const today=festivalHint()
@@ -276,6 +276,7 @@
     return html
   }
   function hubAction(id){
+    if(id==='audio')return controlSettings()
     if(id==='plot'){page.innerHTML=plotCard();return}
     if(id==='holiday'){openPanel('calendar');$('#feastCalendar')?.scrollIntoView({block:'start'});return}
     closePanel()

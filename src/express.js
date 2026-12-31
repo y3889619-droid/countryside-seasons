@@ -141,7 +141,7 @@
     addEventListener('keydown',e=>{
       if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
       const k=e.key.toLowerCase()
-      if(k==='j'&&(menu.open||!paused&&!chatting&&(!testSky||mode==='map'))){
+      if(k==='j'&&!jumpBusy()&&(menu.open||!paused&&!chatting&&(!testSky||mode==='map'))){
         e.preventDefault();e.stopImmediatePropagation()
         if(!e.repeat)open()
       }else if(menu.open&&k==='escape'){

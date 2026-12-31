@@ -36,7 +36,7 @@
   }
   function cancel(){route=[];autoDest=null;if(!chatting)focus=null}
   function follow(t,doAction=true){
-    if(job||mode!=='play')return
+    if(job||mode!=='play'||jumpBusy())return
     if(!ok(t.x,t.y)){toast('这里有障碍，试试点旁边的空地');return}
     route=pathTo(t);if(!route.length){toast('这里不好走，试试从旁边绕过去');return}
     autoDest=doAction?t:null

@@ -274,7 +274,8 @@ function createVillageCrops(T,scene,ground,valley,settlements){
   const rowNumbers=new Map(),sections=new Map(),picked=new Set(),resting=new Set()
   let target=null,lastState=null
   const small=typeof navigator!=='undefined'&&(navigator.maxTouchPoints>0||navigator.hardwareConcurrency<=4)
-  const near=small?5.85:10.7,mid=small?16.5:27.5
+  const near=small?5.05:9.65,mid=small?15.2:25.5
+  const spread=[1.06,1.09,1.16,1.15]
   const breeze={value:new T.Vector2(0,0)},focus={value:new T.Vector3()}
   const models=kinds.concat(kinds).map(k=>villagePlant(T,k,breeze))
   const tdist=(v,u)=>Math.atan2(-u,v)
@@ -335,14 +336,14 @@ function createVillageCrops(T,scene,ground,valley,settlements){
         'vec2 stemCoord=fieldPos.xz+fieldPos.y*.034;',
         'float stalk=fieldGrain(floor(stemCoord*7.13));',
         'float grain=fieldGrain(floor(stemCoord*vec2(23.27,16.91)));',
-        'float fringe=.794+.218*stalk+.107*grain;',
-        'if(plantHeight>fringe || grain+stalk*.35<.119+plantHeight*.126)discard;',
+        'float fringe=.838+.201*stalk+.097*grain;',
+        'if(plantHeight>fringe || grain+stalk*.35<.084+plantHeight*.094)discard;',
         'diffuseColor.rgb*=.79+.27*stalk+.15*grain;',
         'float glint=sin(19.*fieldPos.y+7.*tufts.x+tufts.y)*.083;',
         'diffuseColor.rgb*=vec3(.94,.92,.9)+vec3(.23,.22,.17)*patchGrain+lodGrain*(blade*.74+glint);'
       ].join('\n'))
     }
-    mat.customProgramCacheKey=()=>'stand-grain-v4'
+    mat.customProgramCacheKey=()=>'stand-grain-v5'
     return mat
   })
   let seed=138905
@@ -362,12 +363,12 @@ function createVillageCrops(T,scene,ground,valley,settlements){
   }
   function section(b,row,s,width,join){
     const [x,y]=row(s,0),j=b.p.length/3
-    const w=width*(.442+.025*sin(x*.4+y*.34)+.039*sin(x*2.21+y*3.77))
+    const w=width*(.499+.016*sin(x*.4+y*.34)+.023*sin(x*2.21+y*3.77))
     const k=.91+.144*sin(.28*x-.37*y)+.072*cos(1.9*x+2.4*y)
     for(const a of [-1,0,1]){
       const [u,v]=row(s,a*w),z=ground(u,v)
       const light=k*(a===0?1.17:a<0?.66:.54)
-      if(!a)b.crest.push(z,.884+.089*cos(.55*x+.63*y)+.083*sin(3.11*x+2.97*y))
+      if(!a)b.crest.push(z,.958+.087*cos(.55*x+.63*y)+.077*sin(3.11*x+2.97*y))
       b.p.push(u,z+(a?-.03:.47),-v);b.c.push(light,light,light)
     }
     if(join)for(let q=j;q<j+2;q++)b.idx.push(q-3,q,q+1,q-3,q+1,q-2)
@@ -385,8 +386,11 @@ function createVillageCrops(T,scene,ground,valley,settlements){
       if(x>179&&x<193&&y>-225&&y< -216||x>235&&x<252&&y> -32&&y< -17)continue
       if(!region.clear(x,y,1.72)||hypot(x-40,y-18)<16.2||!settlements.free(x,y,2.25))continue
       const bed=add(model,x,y,u,v)
+      // Harvest addresses still refer to the original clipped sections. The
+      // extra plants live inside their own section and disappear with it.
+      const root=bed.roots[bed.roots.length-1]
+      root.span=width/n
       if(collect){
-        const root=bed.roots[bed.roots.length-1]
         Object.assign(root,{id:address+'.'+i.toString(36),row:address,parcel,crop,source:demo>=0?'plot':'wild'})
         furrows.push(root)
       }
@@ -478,7 +482,7 @@ function createVillageCrops(T,scene,ground,valley,settlements){
     const h=(key?.968:1.01)+.045*cos(.78*x-.3*y)
     const f=model%4===1?.032:0
     const cropFocus=target&&model%4===1&&(target.x-x)**2+(target.y-y)**2<.95**2
-    const width=cropFocus?size*.73:size
+    const width=size*(cropFocus?.73:spread[model%4])
     matrix.makeRotationY(angle).scale(scale.set(width,size*h*(cropFocus?.35:1),width)).setPosition(x,ground(x,y)+f,-y)
     mesh.setMatrixAt(mesh.count,matrix);mesh.setColorAt(mesh.count++,color.setRGB(shade*(1.01+.14*sin(x*.73+y)+.11*cos(5.73*x-3.99*y)),shade,shade*(1.03+.184*sin(3.22*x-17.03*y))))
   }
@@ -567,16 +571,21 @@ function createVillageCrops(T,scene,ground,valley,settlements){
       const {center:c,radius:br}=bounds,d=hypot(x-c.x,y+c.z)
       if(strip)strip.visible=models[model].active&&r<1650&&d<max(327,r*1.28)+br&&d+br>radius-3
       if(!refresh||key&&(fields?.[key]||resting.has(key))||!key&&(!radius||d>br+radius+1)||key&&d>br+116)continue
-      for(const {x:px,y:py,u,v,id} of plot.roots){
+      for(const {x:px,y:py,u,v,id,span} of plot.roots){
         if(id&&picked.has(id))continue
         const d2=(px-x)**2+(py-y)**2
         if(!key&&d2>(radius+1.44)**2)continue
         const mesh=buckets[model][d2<near*near*scale*scale&&r<30?0:1] 
         if(key){place(mesh,px,py,u,v,model,key);continue}
-        for(let i=-2;i<=2;i++){
-          const along=.448*i+.048*cos(px*43+py+i),cross=.05*sin(py*16+i)
+        // Repeated gaps on lower tiers used to erase both outer plants in
+        // every row section. Keep the full span, thinning evenly at distance.
+        const grain=model%4===0||model%4===3
+        const outer=mesh===buckets[model][1]
+        const count=state.tier===2&&d2>57?5:grain?(outer?5:6):outer&&small?6:7
+        for(let i=0;i<count;i++){
+          const along=span*((i+.5)/count-.5)+.043*cos(px*43+py+i)
+          const cross=(grain?.094:.047)*sin(py*16+i*2.47)
           const a=px+along*u-cross*v,b=py+along*v+cross*u
-          if(sin(a*76+b*51)>.997||state.tier===2&&d2>57&&Math.abs(i)===2)continue
           place(mesh,a,b,u,v,model)
         }
       }

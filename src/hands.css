@@ -1,0 +1,84 @@
+/* Keep both thumb zones in place when the nearby action changes. */
+body[data-mode=ride]:not(.clearFrame) #overlay #cabControls>button{border-radius:50%;width:51px;height:51px;min-width:0;padding:0;border:1px solid #fff9}
+body[data-mode=ride][data-manual="1"] #overlay #ridebar #exitCar{border:1px solid #fff7}
+@media(pointer:coarse){
+ body[data-mode=ride][data-manual="1"] #overlay #ridebar .row #exitCar{border-radius:50%;height:48px;width:48px;min-width:0;padding:0}
+ body[data-mode=ride][data-manual="1"] #overlay #ridebar{padding:5px 8px}
+}
+#overlay{--disk:clamp(53px,calc(16.7dvh * var(--padScale,1)),88px);--rim:1px solid #fff8dc56;--gap:clamp(8px,1.4vw,16px);--wheel:clamp(98px,calc(30dvh * var(--padScale,1)),152px)}
+#overlay :is(#leap,#boost,#pedals .disc),#overlay #wheelPad{
+ box-sizing:border-box;position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+ width:var(--disk);height:var(--disk);padding:0;min-width:0;min-height:0;border-radius:50%;touch-action:none;
+ color:#fffdec;background:radial-gradient(ellipse at 50% 15%,#39453999,#192d29bf 80%);border:1.4px solid #fffde89e;
+ box-shadow:inset 0 0 0 3px #18342940,0 2px 9px #1918062b;cursor:pointer;user-select:none;-webkit-touch-callout:none;
+ font:600 clamp(12px,3.25dvh,14px)/1.05 system-ui;z-index:5;backdrop-filter:blur(3px)
+}
+#overlay :is(#leap,#boost)[hidden],body:has(dialog[open]) #overlay :is(#leap,#boost,#pedals){display:none!important}
+#overlay .disc svg,#wheelPad svg{height:43%;width:60%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.65}
+#overlay :is(.disc,#wheelPad) kbd {display:none}
+#overlay #leap{right:calc(var(--sx) + 6px);bottom:calc(var(--sb) + var(--disk)*.27)}
+#overlay #boost{right:calc(var(--sx) + var(--disk) + var(--gap) + 6px);bottom:var(--sb);left:auto}
+#overlay #leap:is([data-action="翻墙"],[data-action="上树"],[data-action="下树"]){border:2px solid #ffdc85;background:#343619db;color:#ffe7a6}
+#overlay #boost.pressed,#overlay #leap.held,#overlay #pedals .disc.held{color:#473110;background:#ffda8b;border-color:#fff0c4;box-shadow:0 0 0 4px #ffd47555}
+body[data-footpad] #overlay #herePad{right:calc(var(--sx) + 6px);bottom:calc(var(--sb) + var(--disk)*1.27 + var(--gap))}
+body[data-footpad] #overlay #hereMain{max-width:min(35vw,246px)}
+#overlay #stick{width:var(--wheel);height:var(--wheel);touch-action:none;user-select:none;-webkit-touch-callout:none}
+#overlay #stick.held{border-color:#ffe9af;background-color:#253a313d}
+#overlay #stick.held span{background:#ffdf9dcc}
+body[data-mode=ride][data-manual="1"] #overlay #pedals{display:block;position:absolute;inset:0;pointer-events:none}
+#overlay #pedals button{pointer-events:auto;touch-action:none}
+#overlay #wheelPad{bottom:var(--sb);left:calc(var(--sx) + 8px);width:var(--wheel);height:var(--wheel);color:#fffde9d4;background:#13292170}
+#overlay #wheelPad svg{width:96%;height:96%;transition:transform .14s ease-out}
+#overlay #wheelPad.held svg{transition-duration:.04s}
+#overlay #pedals button[data-gas="1"]{bottom:calc(var(--sb) + var(--disk)*.32);right:calc(var(--sx) + 4px);border-color:#ffe7a5;background-color:#a58640b8}
+#overlay #pedals button[data-gas="-1"]{bottom:calc(var(--sb) + var(--disk) + var(--gap));right:calc(var(--sx) + var(--disk) + var(--gap) + 4px)}
+#overlay #pedals button[data-stop]{bottom:var(--sb);right:calc(var(--sx) + var(--disk) + var(--gap) + 4px);background-color:#682810a8}
+#overlay #pedals button[data-stop].held{background:#ffd1ac}
+body[data-mode=ride][data-manual="1"] #overlay #ridebar #brake{display:none}
+body[data-mode=ride][data-manual="1"] #overlay #ridebar{width:clamp(143px,33vw,360px);max-width:calc(100vw - var(--sx)*2 - var(--disk)*4 - 50px);border-radius:18px;background-color:#112b28ae}
+body[data-mode=ride][data-manual="1"] #overlay #ridebar .row:last-child{justify-content:center;gap:5px}
+body[data-mode=ride][data-manual="1"] #overlay #ridebar #exitCar{flex:0 0 auto;border-radius:24px;padding:8px 17px}
+body[data-mode=ride][data-manual="1"][data-cabin] #overlay #ridebar{background:none}
+body[data-mode=ride]:not(.clearFrame) #overlay #cabControls{left:calc(var(--sx) + var(--wheel) + 23px);bottom:calc(var(--sb) + 4px)}
+body[data-mode=ride] #overlay #cabTray{max-height:calc(100dvh - 110px)}
+@media(pointer:fine) and (min-width:850px){
+ #overlay{--disk:calc(68px * var(--padScale,1));--wheel:calc(122px * var(--padScale,1))}
+ #overlay .disc svg{height:34%}
+ #overlay :is(.disc,#wheelPad) kbd{display:block;font:600 11px/1.1 system-ui;opacity:.82;color:inherit;background:none;border:0;box-shadow:none;padding:0}
+ #overlay #wheelPad kbd{position:absolute;top:60%}
+}
+@media(max-width:930px),(max-height:510px){
+ body[data-mode=ride][data-manual="1"] #overlay #keysCar,body[data-mode=ride][data-manual="1"] #overlay #to{display:none}
+ body[data-mode=ride][data-manual="1"] #overlay #ridebar{width:auto;min-width:96px;font-size:12px}
+ body[data-mode=ride][data-manual="1"] #overlay #ridebar .row{justify-content:center}
+ body[data-mode=ride]:not(.clearFrame) #overlay #cabControls{left:calc(var(--sx) + 6px);bottom:calc(var(--sb) + var(--wheel) + 10px)}
+ body[data-mode=ride] #overlay #cabTray{left:calc(var(--wheel) + 14px);bottom:calc(-1 * var(--wheel));width:min(305px,52vw);max-height:calc(100dvh - 92px)}
+ #overlay #radar{pointer-events:none}
+}
+@media(max-width:660px),(max-height:340px){
+ #overlay{--disk:clamp(46px,calc(15.7dvh * var(--padScale,1)),58px);--wheel:clamp(88px,calc(28dvh * var(--padScale,1)),110px)}
+ body[data-footpad] #overlay #herePad #hereMain{min-height:44px;padding:6px 13px}
+ body[data-footpad] #overlay #hereMain small{font-size:10px}
+ body[data-mode=ride] #overlay #radar{display:none!important}
+}
+#mixPanel{margin:0 auto;max-width:480px}
+#mixPanel h3{margin:0 0 14px}
+#mixPanel label{font-size:14px;display:grid;grid-template-columns:88px 1fr 48px;align-items:center;gap:9px;min-height:46px}
+#mixPanel input{accent-color:#316b56;min-width:0;width:100%;height:27px}
+#mixPanel output{text-align:right;font-variant-numeric:tabular-nums}
+#mixPanel .switches{display:flex;gap:12px;margin:6px 0 10px}
+#mixPanel .switches button{flex:1;padding:12px 6px;border-radius:15px;background:#e5e9df;color:#264334;font-size:14px;font-weight:600}
+#mixPanel button[aria-pressed=true],#mixPanel button[data-tab]{background:#245944;color:#fffbea}
+#mixPanel p{font-size:13px;color:#425849;line-height:1.6;margin:7px 0 14px}
+@media(prefers-reduced-motion:no-preference){#overlay .disc{transition:box-shadow .09s ease-out,background-color .08s ease-out}}
+
+#overlay #viewMode{position:absolute;display:flex;align-items:center;gap:6px;left:calc(var(--sx) + 12px);bottom:calc(var(--sb) + var(--wheel) + 14px);border-radius:30px;min-height:43px;z-index:5;padding:0 14px;color:#fffceb;font:600 13px system-ui;background:#1d322ac4;border:1px solid #fff9;touch-action:manipulation;backdrop-filter:blur(4px);cursor:pointer}
+#overlay #viewMode svg{width:20px;stroke:currentColor;stroke-linejoin:round;fill:none;stroke-width:1.7}
+#overlay #viewMode[aria-pressed=true]{background:#604925ba;color:#ffe6a2;border-color:#ffe4aa}
+#overlay #eyeMarker{position:absolute;pointer-events:none;top:50%;left:50%;width:5px;height:5px;border:1px solid #493f2b8a;background:#fffce1dc;box-shadow:0 0 0 1px #0003;border-radius:50%;transform:translate(-50%,-50%)}
+#overlay :is(#viewMode,#eyeMarker)[hidden],body:has(dialog[open]) #overlay :is(#viewMode,#eyeMarker){display:none!important}
+body:is([data-pet],[data-seated],[data-picnic]) #overlay #viewMode{bottom:auto;top:calc(var(--sy) + 59px)}
+@media (max-height:380px){
+ #overlay #viewMode{bottom:calc(var(--sb) + var(--wheel) + 6px);min-height:38px;padding:0 10px}
+}
+@media (max-height:316px){#overlay #todayNote{display:none!important}}

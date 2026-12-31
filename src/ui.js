@@ -63,7 +63,7 @@
   function closePanel(){if(panel.open)panel.close();paused=false;last=0}
   function openPanel(tab){
     if(mode!=='play'||job||chatting||testSky)return
-    keys.clear();stick.onpointerup();cancel();sync()
+    release();cancel();sync()
     panel.classList.toggle('skySheet',tab==='calendar')
     panel.dataset.skyTone=currentSky().tone
     $('#almanac').setAttribute('aria-expanded',String(tab==='calendar'))

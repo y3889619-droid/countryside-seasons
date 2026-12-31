@@ -2,8 +2,7 @@
   const fleet=transit.fleet,boosted=()=>heldFast||keys.has('shift')
   const boot=$('#boost'),idCar=()=>fleet.id,loadList=()=>g.haul.loads[idCar()]??=[]
   const vehicles=()=>fleet.models,modelName=()=>vehicles().find(m=>m.id===idCar())?.label||'车辆'
-  boot.onpointerdown=e=>{e.preventDefault();boot.setPointerCapture(e.pointerId);heldFast=true}
-  boot.onpointerup=boot.onlostpointercapture=boot.onpointercancel=()=>heldFast=false
+
   function closeDepot(){depot.close();paused=false;last=0;release();forceFrame=true}
   function showDepot(title,sub,html){
     if(panel.open)closePanel()
@@ -185,11 +184,7 @@
   syncBags()
   function updateExtras(dt){
     fleet.tick(dt,elapsed,g)
-    const running=mode==='play'&&!job&&!inside()&&!testSky&&!chatting
-    boot.hidden=!running||!!rowSession||moveSpeed<.1&&!heldFast
-    const txt=mode==='play'?'奔跑':'提速'
-    if(boot.textContent!==txt)boot.textContent=txt
-    boot.classList.toggle('pressed',boosted()||!!gasSince&&elapsed-gasSince>.86)
+    updateHands()
     updateCat();eveTick(dt);tickField(dt);comfortTick(dt)
   }
 

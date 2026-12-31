@@ -25,7 +25,7 @@ function roadsideTufts(T,scene,valley,skyFX){
       idx.push(a,a+1,a+2,a+2,a+1,a+3)
     }
   }
-  for(let i=0;i<13;i++)blade(.07+rnd()*.109,.004+rnd()*.0055,.038+.118*rnd(),2.4*i+.64*rnd(),false)
+  for(let i=0;i<13;i++)blade(.081+rnd()*.137,.005+rnd()*.0074,.046+.143*rnd(),2.4*i+.64*rnd(),false)
   blade(.257,.002,.045,1.37,true)
   const geo=new T.BufferGeometry()
   for(const [name,arr] of [['position',p],['color',col],['normal',n]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,3))
@@ -37,13 +37,18 @@ function roadsideTufts(T,scene,valley,skyFX){
       #include <begin_vertex>
       vec3 root=instanceMatrix[3].xyz;
       float farFade=1.-smoothstep(outerCut*.52,outerCut,distance(root,cameraPosition));
-      float green=dryCycle.y+.8*dryCycle.x;
+      float green=dryCycle.y+.86*dryCycle.x;
       float tip=max(.0,position.y);
       float swell=sin(air.x*.92+root.x*1.93+root.z*1.42);
       transformed.xz+=clamp(air.yz,vec2(-1.7),vec2(1.7))*swell*tip*tip*.43;
-      float bloom=(.55+.45*green-.21*dryCycle.w)*(1.-.94*water.x);
+      // Retain full heads into early autumn, then leave dry bent stems.
+      float stand=dryCycle.x*.82+dryCycle.y+dryCycle.z*.58;
+      float bloom=(.26+.93*stand)*(1.-.94*water.x);
+      transformed.xz*=.73+.54*stand;
       transformed.y=position.y*farFade*bloom-.027*(1.-farFade);
-      vColor.rgb=mix(dot(vColor.rgb,vec3(.3,.6,.1))*vec3(1.16,.83,.44),vColor.rgb,green);
+      vec3 straw=mix(vec3(1.19,.76,.32),vec3(1.56,1.02,.37),.5+.5*sin(dot(root.xz,vec2(.93,.47))));
+      vColor.rgb=mix(dot(vColor.rgb,vec3(.3,.6,.1))*straw,vColor.rgb,green);
+      vColor.rgb*=vec3(1.+.08*dryCycle.x,1.+.12*green,1.+.09*dryCycle.y);
       vColor.rgb*=1.-.34*water.y;
       vColor.rgb=mix(vColor.rgb,vec3(.52,.58,.62),.87*water.x+.09*water.z);`)
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nif(!gl_FrontFacing)normal=-normal;')
